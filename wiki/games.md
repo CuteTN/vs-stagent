@@ -1,6 +1,6 @@
 # 🎮 Games (Phase 26) — planning
 
-> **TL;DR** A finished 📝 task or 🎓 nailed topic no longer brings a random animal: it gives a **🪙 coin**. Spend it on a short game (1–3 min, nothing hard about it) that shows 5 or 6 random animals; you clear your way to **the one you like** and win it. A miss never ends the game, it only shuffles things. Quit mid-game (F5 too) and the coin comes back. Phase 26 brings **8 games** (no cap, D-936; 3 more, D-964).
+> **TL;DR** A finished 📝 task or 🎓 nailed topic no longer brings a random animal: it gives a **🪙 coin**. Spend it on a short game (1–3 min, nothing hard about it) that shows 5 or 6 random animals; you clear your way to **the one you like** and win it. A miss never ends the game, it only shuffles things. Quit mid-game (F5 too) and the coin comes back. Phase 26 brought **8 games** (no cap, D-936; 3 more, D-964), Phase 27 ✴️ Claw Dash, Phase 28 🐾 Paw Swap + 🐙 Awaken Kraken: **11 games**.
 
 ## Decided
 
@@ -20,7 +20,8 @@
 | Pond | games reuse nothing from the 🐠 Pond (no code, physics or pieces); ideas are fine (D-888) |
 | Badges | one 🏅 family per game, counting its wins, plus 🕹️ Pro Gamer for all games together; specials and secrets from each game's mechanics (D-876, D-891, D-1031) |
 | Coins belong to items | a coin belongs to the task / 🎓 topic that earned it: the animal won becomes that item's animal; retro'd before the coin was spent → it arrives with its ✨ aura (D-940, D-941) · a game spends the oldest coin; the 🎮 page says when the next game's animal comes with an aura, never what it does (D-943, D-944) |
-| 🚩 Testing | a features.ts switch: unlimited coins; each game adds its animal as a fake task's win, marked fake, to wipe later (D-942) |
+| 🚩 Testing | a features.ts switch: unlimited coins; a test game saves nothing at all (no win, no animal, no badge), the page just says which animal you'd have got (D-1054, replaces D-942) |
+| Order | the 🎲 Random Game card first, ✴️ Claw Dash, the special one, always last (D-1055) |
 | 💟 Breaks | the break reward per win is halved (D-886) |
 | Ending | a game ends only when you reach a prize animal; that one is yours (D-926) |
 | Misses | no losing, no dying on purpose: a miss shakes things up at random, so your pick gets harder to reach (D-927) |
@@ -57,12 +58,44 @@ Dropped: 🎣 Fishing, 🐟 Reef maze, 🔍 Spot the newcomer (D-934).
 
 ## Open
 
-[open-questions.md](open-questions.md) None: Phase 26 is fully planned.
+[open-questions.md](open-questions.md) None: Phase 26 and Phase 28 (🐾 Paw Swap, 🐙 Awaken Kraken) are fully planned.
 
-## Build parts (D-939)
+## Phase 28 — 2 more games (D-1035, D-1044)
 
-| Part | What |
+### 🐾 Paw Swap — built (D-1035…D-1043) · `web/games/Paw.tsx`
+
+An 8 × 8 board of tiles, only the 5 prize animals (D-1037). Swap 2 neighbouring tiles to line up 3 or more of one animal: they pop, the tiles above fall, new ones drop in from the top.
+
+| | |
 |---|---|
-| 26a | 🪙 coins, the 🎮 page, 🧱 Brick Breaker, the 🚩 testing switch |
-| 26b | 🧠 Memory Pairs, 🌧️ Rain Catcher |
-| 26c | 🫧 Bubble Shooter, 🗿 Stone on ice (reworked into 🧊 Ice Slinger, D-955) |
+| Clear | pop tiles; every popped tile counts for its animal |
+| Miss | a swap that lines up nothing just swaps back, nothing else moves (D-1039: an exception to D-927) |
+| Aim | pop your animal's tiles, leave the others: the **first animal to 30 popped tiles** is yours (D-1038) |
+| Chains | lines made by falling tiles pop too and count (D-1040) |
+| Specials (D-1041) | at once, when made: **4 in a line** → that whole row / column clears · **5 in a line** → every tile of that animal clears · **cross or L** → 💣 the 3 × 3 square around its corner clears. Each cleared tile counts for its own animal |
+| Which special | one per group, the biggest wins: 5-line, then 💣, then 4-line (🟡 D-1043) |
+| No move left | the board reshuffles by itself; not a miss, nothing counts (🟡 D-1043) |
+| Controls | click a tile then a neighbour, or drag one onto a neighbour (🟡 D-1043) |
+| Score row | a bar per animal, `18 / 30` |
+| 🤫 Secrets (D-1042) | ➖ Four Paws (make a 4-line) · 🌊 Five Paws (a 5-line) · 💣 Crossed Paws (a cross / L); a 5-line earns only Five Paws (names: D-1063) |
+
+### 🐙 Awaken Kraken — built (D-1045…D-1053, buffed D-1056…D-1062) · `web/games/Kraken.tsx`
+
+A Kraken rises in the sea, 5 bubbles circling it, one animal in each. You're not here to fight it: you're here to save them.
+
+| | |
+|---|---|
+| You | ⛵ a little boat on the surface at the bottom, left / right only, shooting straight up. One shot per click or Space, as fast as you like, no reload (D-1056); move with the mouse or ← → / A D. No power-ups (D-1051) |
+| Clear | burst a bubble: **30 shots** on it (D-1045, D-1060) |
+| Aim | the **first bubble to burst** frees its animal, and it's yours. A shot on any bubble counts, so a stray one helps the wrong animal (D-1045) |
+| Nothing hit | the shot flies off; nothing happens (D-1046) |
+| Miss = hitting the Kraken (its body or a 🦑 tentacle) | the bubbles trade places round the circle, each keeping its animal and hits (D-1047), and the Kraken spits a **ring of ink** over all of them that moves with it (D-1045) |
+| The ink | **10 hits** anywhere on it clear the whole ring (D-1062, was 5); the game never pauses (D-1048). A shot on the ink over a bubble counts for that bubble too, whichever it is. Hitting the Kraken while it's up does nothing at all (D-1049). The score row goes dark until it's cleared (D-1052) |
+| 🦑 Tentacles | 2 of them come out through the gaps between the bubbles, sway, hold, pull back in and come out somewhere else; hitting one is hitting the Kraken (D-1057) |
+| Moves | the bubbles circle at ≈ 1 rad/s and now and then turn the other way, easing through the turn, never a snap (D-1058); the Kraken drifts in straight lines in any direction within its area (D-1050) |
+| Moods | random spells of slower or faster, eased from one to the next; a hit makes it 💢 grumpy (faster) for a few seconds, then it calms down. Never one-way harder (D-1061) |
+| The Kraken | never attacks; the ink is its only answer (D-1051). The ink looks real: soft puffs that billow, swirl into strands and thin away, plus a short jet that shoves the Kraken back (D-1059) |
+| Score row | the 5 animals with a meter each, `14 / 30` |
+| 🤫 Secrets (D-1053) | 🦑 Ink Bath (inked 5 times in one game) · 🕊️ Kraken Calmer (win without hitting the Kraken once) |
+Dropped: 🐍 Garden Snake (D-1044).
+

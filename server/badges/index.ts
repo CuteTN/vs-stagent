@@ -173,8 +173,8 @@ function napPause(at: number): boolean {
 
 /** 🤫 the game bonus badges: win from every spot, and the flags a game reports with its win */
 const ALL_SPOTS: Record<string, string> = { brick: 'topspin', bubble: 'popall', ice: 'unslipped', claw: 'elevator' };
-const FLAG_BADGE: Record<string, string> = { sticky: 'sticky', heavy: 'heavyrain', couple: 'couple', lazy: 'lazywolf', lock: 'lockcup', oneshot: 'oneshot' };
-const GAME_FAMILIES = ['brick', 'memory', 'rain', 'bubble', 'ice', 'wolves', 'pool', 'cups', 'claw'];
+const FLAG_BADGE: Record<string, string> = { sticky: 'sticky', heavy: 'heavyrain', couple: 'couple', lazy: 'lazywolf', lock: 'lockcup', oneshot: 'oneshot', calm: 'calmer' };
+const GAME_FAMILIES = ['brick', 'memory', 'rain', 'bubble', 'ice', 'wolves', 'pool', 'cups', 'paw', 'kraken', 'claw'];
 
 function handle(e: AppEvent): void {
   const now = Date.now();
@@ -280,6 +280,10 @@ function handle(e: AppEvent): void {
     case 'game:hungry': return award('hungry');
     case 'game:doubledip': return award('doubledip');
     case 'game:inspector': return award('inspector');
+    case 'game:linecut': return award('linecut');
+    case 'game:wipeout': return award('wipeout');
+    case 'game:kaboom': return award('kaboom');
+    case 'game:inkbath': return award('inkbath');
     case 'keep:quake': return void (burst('quake', now, 5, 10 * MIN) && award('quakes'));
     case 'keep:afloat': return void (e.n >= 3 && e.ms >= 3000 && award('lava'));
     default:

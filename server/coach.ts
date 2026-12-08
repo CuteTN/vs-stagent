@@ -299,7 +299,7 @@ export function coachView(now = Date.now()): CoachView {
 }
 
 // ---- 🎮 games (wiki/games.md): a coin buys one game; the animal you reach becomes its item's animal ------------
-const GAMES = ['brick', 'memory', 'rain', 'bubble', 'ice', 'wolves', 'pool', 'cups', 'claw'] as const;
+const GAMES = ['brick', 'memory', 'rain', 'bubble', 'ice', 'wolves', 'pool', 'cups', 'paw', 'kraken', 'claw'] as const;
 export type GameId = (typeof GAMES)[number];
 const PRIZES: Record<string, number> = { rain: 6, cups: 6 }; // 🌧️ eggs of 6 animals (D-937), 🥤 6 cups (D-971); the rest show 5
 /** started, not yet won: kept in memory only, so quitting or F5 just forgets it and the coin was never spent (D-883) */
@@ -318,18 +318,19 @@ export function startGame(game: unknown): { id: string; prizes: string[] } | und
 }
 
 /** the 🤫 bonus badges a game can report with its win: anything else in `flags` is dropped */
-const GAME_FLAGS: Partial<Record<GameId, string[]>> = { bubble: ['sticky'], rain: ['heavy'], memory: ['couple'], wolves: ['lazy'], cups: ['lock'], claw: ['oneshot'] };
+const GAME_FLAGS: Partial<Record<GameId, string[]>> = { bubble: ['sticky'], rain: ['heavy'], memory: ['couple'], wolves: ['lazy'], cups: ['lock'], claw: ['oneshot'], kraken: ['calm'] };
 
-/** You reached prize `pick`: the coin is spent now, and its item gets that animal (D-940; a retro'd item's ✨ follows by itself, D-941) */
-export function claimGame(id: unknown, pick: unknown, flags?: unknown): { animal: string; title: string } | undefined {
+/** You reached prize `pick`: the coin is spent now, and its item gets that animal (D-940; a retro'd item's ✨ follows by itself, D-941).
+ *  🚩 With test coins nothing is saved at all: no win, no animal, no badge (D-1054). */
+export function claimGame(id: unknown, pick: unknown, flags?: unknown): { animal: string; title: string; test?: true } | undefined {
   const g = typeof id === 'string' ? playing.get(id) : undefined;
   const animal = g && Number.isInteger(pick) ? g.prizes[pick as number] : undefined;
   if (!g || !animal) return undefined;
+  if (FEATURES.freeCoins) return playing.delete(id as string), { animal, title: '', test: true };
   const now = Date.now();
-  let w = FEATURES.freeCoins ? undefined : oldestCoin();
-  if (!FEATURES.freeCoins && !w) return undefined;
+  const w = oldestCoin();
+  if (!w) return undefined;
   playing.delete(id as string);
-  if (!w) coach().wins.push((w = { id: `fake-coin-${now}`, kind: 'task', title: '🚩 Test coin', emoji: '📝', at: now, focusMin: 0, fake: true })); // 🚩 D-942
   delete w.coin;
   w.creature = animal;
   if (animal === '🪸') w.grow = Math.round((0.55 + Math.random() * 1.1) * 100) / 100; // 🪸 every coral its own size (D-339)
@@ -337,7 +338,7 @@ export function claimGame(id: unknown, pick: unknown, flags?: unknown): { animal
   onUpdate();
   const ok = GAME_FLAGS[g.game] ?? [];
   const said = Array.isArray(flags) ? flags.filter((f): f is string => typeof f === 'string' && ok.includes(f)) : [];
-  if (!w.fake) emit({ type: 'game:won', game: g.game, animal, at: now, pick: pick as number, flags: said });
+  emit({ type: 'game:won', game: g.game, animal, at: now, pick: pick as number, flags: said });
   return { animal, title: w.title };
 }
 

@@ -19,8 +19,8 @@ export const FEATURES = {
    */
   freeBreaks: false,
   /**
-   * 🪙 testing games (server: restart): coins never run out. Every animal won with one becomes the win of a fake task
-   * ("🚩 Test coin", `fake: true` in the wins log) so they can be found and wiped later; no 🏅 badges count them.
+   * 🪙 testing games (server: restart): coins never run out, and nothing a test game wins is saved: no win, no animal
+   * in the Pond, no 🏅 badge (D-1054). The page just says which animal you'd have got.
    */
   freeCoins: false,
   /**

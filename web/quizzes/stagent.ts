@@ -903,7 +903,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Finish a 📝 task or nail a 🎓 blind spot and you earn a 🪙 coin; one coin buys one short game.',
     tags: ['stagent'],
     guide: 'games',
-    guideHash: 'ccb8f705',
+    guideHash: '3d7060e7',
     status: 'verified',
   },
   {
@@ -914,7 +914,7 @@ export const STAGENT: Quiz[] = [
     explain: 'A coin is spent only once the game gives you an animal. Quitting, another page or a reload keeps it.',
     tags: ['stagent'],
     guide: 'games',
-    guideHash: 'ccb8f705',
+    guideHash: '3d7060e7',
     status: 'verified',
   },
   {
@@ -925,7 +925,7 @@ export const STAGENT: Quiz[] = [
     explain: 'It sits at the top of the list and starts one of the games at random, for the same one coin.',
     tags: ['stagent'],
     guide: 'games',
-    guideHash: 'ccb8f705',
+    guideHash: '3d7060e7',
     status: 'verified',
   },
   {
@@ -936,7 +936,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Matching an animal’s pair takes that animal out, so keep your favourite for last.',
     tags: ['stagent'],
     guide: 'games',
-    guideHash: 'ccb8f705',
+    guideHash: '3d7060e7',
     status: 'verified',
   },
   {
@@ -947,7 +947,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Every egg you catch counts for its animal; dodge the 🪨 rocks, they break 5 eggs.',
     tags: ['stagent'],
     guide: 'games',
-    guideHash: 'ccb8f705',
+    guideHash: '3d7060e7',
     status: 'verified',
   },
   {
@@ -958,7 +958,7 @@ export const STAGENT: Quiz[] = [
     explain: 'The animal on the last sheep left is yours. Careful: the second wolf hunts on its own and may catch any sheep.',
     tags: ['stagent'],
     guide: 'games',
-    guideHash: 'ccb8f705',
+    guideHash: '3d7060e7',
     status: 'verified',
   },
   {
@@ -969,7 +969,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Pot them all and save your favourite’s balls for the last shot.',
     tags: ['stagent'],
     guide: 'games',
-    guideHash: 'ccb8f705',
+    guideHash: '3d7060e7',
     status: 'verified',
   },
   {
@@ -980,7 +980,29 @@ export const STAGENT: Quiz[] = [
     explain: 'Each of the 5 floors has an animal at its end. Leave a floor through its top or bottom to change floor; a crash just sends you back to a checkpoint.',
     tags: ['stagent'],
     guide: 'games',
-    guideHash: 'ccb8f705',
+    guideHash: '3d7060e7',
     status: 'verified',
+  },
+  {
+    id: 'stagent-094',
+    q: 'In 🐾 Paw Swap, what happens when your swap lines up nothing?',
+    choices: ['The tiles just swap back', 'Two other tiles get shuffled', 'Your favourite loses a popped tile'],
+    answer: 0,
+    explain: 'No punishment: the board is challenge enough. Line up 3 or more and every popped tile counts for its animal; the first to 30 is yours.',
+    tags: ['stagent'],
+    guide: 'games',
+    guideHash: '3d7060e7',
+    status: 'unverified',
+  },
+  {
+    id: 'stagent-095',
+    q: 'In 🐙 Awaken Kraken, what happens when your shot hits the Kraken?',
+    choices: ['The bubbles swap and ink hides them', 'The Kraken loses some of its health', 'Your boat sinks for a few seconds'],
+    answer: 0,
+    explain: 'You’re there to save the animals, not to fight it. 10 shots on the ink clear it; shots that hit a bubble under the ink still count.',
+    tags: ['stagent'],
+    guide: 'games',
+    guideHash: '3d7060e7',
+    status: 'unverified',
   },
 ];

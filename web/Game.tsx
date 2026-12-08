@@ -9,6 +9,8 @@ import { IceSlinger } from './games/Ice.tsx';
 import { HuntingWolves } from './games/Wolves.tsx';
 import { BilliardPool } from './games/Pool.tsx';
 import { CupTrackers } from './games/Cups.tsx';
+import { PawSwap } from './games/Paw.tsx';
+import { AwakenKraken } from './games/Kraken.tsx';
 import { ClawDash } from './games/Claw.tsx';
 import { nameOf, type GameProps } from './games/kit.ts';
 
@@ -22,7 +24,8 @@ interface GameInfo {
   aura: boolean;
 }
 
-/** every game: its card says one hook line, never the rules (D-949); `tip` is the one-line reminder while playing */
+/** every game: its card says one hook line, never the rules (D-949); `tip` is the one-line reminder while playing.
+ *  ✴️ Claw Dash, the special one, stays last whatever gets added. */
 const GAMES: { id: string; emoji: string; name: string; hook: string; tip: string; Play: ComponentType<GameProps> }[] = [
   { id: 'brick', emoji: '🧱', name: 'Brick Breaker', hook: 'Smash your way to the animal you want.', tip: 'The first animal the ball touches is yours.', Play: BrickBreaker },
   { id: 'memory', emoji: '🧠', name: 'Memory Pairs', hook: 'Save the best for last.', tip: 'Match pairs. The last animal left is yours.', Play: MemoryPairs },
@@ -32,6 +35,8 @@ const GAMES: { id: string; emoji: string; name: string; hook: string; tip: strin
   { id: 'wolves', emoji: '🐺', name: 'Hunting Wolves', hook: 'Two wolves, one flock. Leave your favourite for last.', tip: 'Steer with the mouse or the arrow keys. The last sheep left is yours.', Play: HuntingWolves },
   { id: 'pool', emoji: '🎱', name: 'Billiard Pool', hook: 'Pot them all. Save the best for the last shot.', tip: 'Pull back from the white ball and let go. The last ball potted is yours.', Play: BilliardPool },
   { id: 'cups', emoji: '🥤', name: 'Cups Tracker', hook: 'Keep your eye on the cup.', tip: 'Follow the cups, then pick one. The first animal found 3 times is yours.', Play: CupTrackers },
+  { id: 'paw', emoji: '🐾', name: 'Paw Swap', hook: 'Line them up. Your favourite fills up first.', tip: 'Swap 2 neighbours to line up 3 or more. The first animal to 30 popped tiles is yours.', Play: PawSwap },
+  { id: 'kraken', emoji: '🐙', name: 'Awaken Kraken', hook: 'Don’t wake the Kraken. Just get them out.', tip: 'Mouse or ← → / A D to move, click or Space to shoot. Don’t shoot the Kraken! The first bubble to burst is yours.', Play: AwakenKraken },
   { id: 'claw', emoji: '✴️', name: 'Claw Dash', hook: 'The hard one. Five floors, one hall each. Fight for yours.', tip: 'Click, Space or ↑ to jump (hold to keep jumping). The floor you’re on at the halls is yours.', Play: ClawDash },
 ];
 
@@ -46,7 +51,7 @@ const NO_COIN = [
   '🪙 Nice try. Games cost one coin, and coins come from finished 📝 tasks.',
 ];
 
-type Play = { game: string; id: string; prizes: string[] } | { won: string; title: string; game: string };
+type Play = { game: string; id: string; prizes: string[] } | { won: string; title: string; game: string; test?: boolean };
 
 /** a POST that hands back the server's reply (bits.post only says ok / not ok) */
 async function send<T>(url: string, body: unknown): Promise<T | undefined> {
@@ -67,8 +72,8 @@ export function GamePage({ coins }: { coins: number }) {
     else setErr('No coin to spend right now.');
   };
   const reached = async (game: string, id: string, pick: number, flags: string[] = []) => {
-    const r = await send<{ animal: string; title: string }>('/api/game/claim', { id, pick, flags });
-    if (r) setPlay({ won: r.animal, title: r.title, game });
+    const r = await send<{ animal: string; title: string; test?: boolean }>('/api/game/claim', { id, pick, flags });
+    if (r) setPlay({ won: r.animal, title: r.title, game, test: r.test });
     else (setPlay(undefined), setErr('That game was already over. Your coin is still yours.'));
   };
 
@@ -95,14 +100,27 @@ export function GamePage({ coins }: { coins: number }) {
       <main className="game-page">
         <div className="game-won">
           <div className="game-won-animal dark-emoji">{play.won}</div>
-          <b>
-            {play.won} {nameOf(play.won)} moved into your 🐠 Pond
-          </b>
-          <span className="muted">for “{play.title}”</span>
+          {play.test ? (
+            <>
+              <b>
+                {play.won} {nameOf(play.won)} would be yours
+              </b>
+              <span className="muted">🚩 A test coin: nothing was saved, no animal and no badge.</span>
+            </>
+          ) : (
+            <>
+              <b>
+                {play.won} {nameOf(play.won)} moved into your 🐠 Pond
+              </b>
+              <span className="muted">for “{play.title}”</span>
+            </>
+          )}
           <div className="game-won-btns">
-            <button className="btn" onClick={() => go('pond')}>
-              🐠 See it in the Pond
-            </button>
+            {!play.test && (
+              <button className="btn" onClick={() => go('pond')}>
+                🐠 See it in the Pond
+              </button>
+            )}
             {!!info?.coins && (
               <button className="btn" onClick={() => (setPlay(undefined), start(play.game))}>
                 <span className="dark-emoji">🎮</span> Play again

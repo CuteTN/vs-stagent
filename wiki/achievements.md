@@ -129,7 +129,7 @@ Dropped (D-849): 🐢 Honest snoozer · 📖 Bookworm · 💟 break ticket spend
 | new | 🌶️ **Spice rack** | try every 🌶️ spice level in Settings (D-848) |
 | new | 🛌 **Dreams job** | 2+ nap times in a day, and you go through 2 of them that day: no work in their last 3/4 (D-856, D-859, D-862) |
 | new | ⏰ **Bed pusher** | the 💤 bedtime card’s [🔜 15 more min] button 3 times in one night (D-857) |
-| new | 🎾 **Topspin Master** (D-962) | win an animal from all 5 spots in 🧱 Brick Breaker |
+| new | 🎾 **Wall to Wall** (D-962, renamed D-1063) | win an animal from all 5 spots in 🧱 Brick Breaker |
 | new | 🎈 **Pop 'em All** | win an animal from all 5 spots in 🫧 Bubble Shooter |
 | new | 💥 **Vicenary Visionary Popper** (D-963) | one 🫧 Bubble Shooter shot gets rid of 20+ bubbles (popped + dropped) |
 | new | 🍯 **Sticky Bubble** | the winning pop in 🫧 Bubble Shooter frees 2+ animals |
@@ -138,9 +138,14 @@ Dropped (D-849): 🐢 Honest snoozer · 📖 Bookworm · 💟 break ticket spend
 | new | ⛈️ **Heavy Rain** | every animal over 40 eggs at the same moment in 🌧️ Rain Catcher |
 | new | 🦥 **Lazy Wolf** (D-979) | win an animal in 🐺 Hunting Wolves without your wolf eating a single sheep |
 | new | 🍖 **Hungry Hunter** (D-981) | your own wolf catches 5 sheep within 10 s in 🐺 Hunting Wolves |
-| new | ✌️ **Double Dipper** | pot 2+ balls with one shot in 🎱 Billiard Pool |
+| new | ✌️ **Two in the Pocket** (renamed D-1063) | pot 2+ balls with one shot in 🎱 Billiard Pool |
 | new | 🔒 **Ultimate Lock-cup** | win in exactly 3 rounds of 🥤 Cups Tracker |
 | new | 🕵️ **Beverage Inspector** | find every animal at least once in one game of 🥤 Cups Tracker |
-| new | 💑 **Couple Double** | the last 4 cards in 🧠 Memory Pairs are 2 animal pairs |
-| new | 📐 **The Impossible Geometry** (D-1032) | win an animal in ✴️ Claw Dash without a single crash (test coins don't count) |
+| new | 💑 **Pair of Pairs** (renamed D-1063) | the last 4 cards in 🧠 Memory Pairs are 2 animal pairs |
+| new | 📐 **Flawless Dash** (D-1032, renamed D-1063) | win an animal in ✴️ Claw Dash without a single crash (test coins don't count) |
 | new | 🛗 **Claw Elevator** (D-1032) | win an animal from all 5 floors in ✴️ Claw Dash |
+| new | ➖ **Four Paws** (D-1042, renamed D-1063) | line up exactly 4 of an animal in 🐾 Paw Swap |
+| new | 🌊 **Five Paws** (D-1042, renamed D-1063) | line up 5 of an animal in 🐾 Paw Swap (only this one, never Four Paws too) |
+| new | 💣 **Crossed Paws** (D-1042, renamed D-1063) | make a cross or an L in 🐾 Paw Swap |
+| new | 🦑 **Ink Bath** (D-1053) | get inked 5 times in one game of 🐙 Awaken Kraken |
+| new | 🕊️ **Kraken Calmer** (D-1053) | win an animal in 🐙 Awaken Kraken without hitting the Kraken once (test coins don't count) |

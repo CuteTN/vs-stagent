@@ -193,7 +193,7 @@ export function BilliardPool({ prizes, onPrize }: GameProps) {
       if (pull && cue) pull = clampPull(x - cue.x, y - cue.y);
       else cv.style.cursor = ready() && Math.hypot(x - cue!.x, y - cue!.y) <= GRAB_R ? 'grab' : 'default';
     };
-    /** animal balls potted since the last shot: 2 = 🤫 Double Dipper */
+    /** animal balls potted since the last shot: 2 = 🤫 Two in the Pocket */
     let inShot = 0;
     const up = () => {
       if (!pull || !cue) return;

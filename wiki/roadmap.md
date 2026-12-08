@@ -404,7 +404,7 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 - [x] 🧱 Brick Breaker: 5 animals, 6 rows of bricks (the top 2 take 2 hits and show a crack), paddle by mouse or ← →, a dropped ball comes back a random way, the first animal touched is yours (D-930, D-945)
 - [x] 🏅 a 🎮 Games section on the badges page, 🧱 Brick Breaker family 1 / 10 / 30 / 100 wins; a coin's animal counts for "kinds" like any other (D-891, D-946)
 - [x] 💟 the break reward halved: default 1 min per 10, and your saved ratio doubled once on the first start (D-886, D-947)
-- [x] 🚩 `freeCoins` in shared/features.ts: unlimited coins, wins logged as "🚩 Test coin" with `fake: true`, no badges (D-942, D-948)
+- [x] 🚩 `freeCoins` in shared/features.ts: unlimited coins, wins logged as "🚩 Test coin" with `fake: true`, no badges (D-942, D-948) · since Phase 28: nothing saved at all (D-1054)
 - [x] 📖 Guide: new 🎮 Games section; Pond, coach and blind-spot lines + the tour say "coin" now; 3 + 1 quizzes changed → unverified (stagent-003, 007, 034, 041)
 - [ ] 🧪 To check on real data: finish a task → 🪙 toast + [🎮 Game] button → play → the animal in the Pond with the task's name · ⚙ break ratio shows 10 (was 5) · a retro'd task's coin → the ✨ line on the 🎮 page
 ### 26b — 🧠 Memory Pairs + 🌧️ Rain Catcher (built)
@@ -439,3 +439,11 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 - [x] 🧪 Test mode: Numpad 0 = report a problem: pause, type a note; the chunk + the joint before it are marked reported and skipped until fixed (D-999, D-1000)
 - [x] 26 chunks to start (17 with a way up); a solver of mine checked each can be stayed on and dropped from, and the way up works where there is one (not a proof: only your clean passes count)
 - [ ] 🧪 You: play in test mode (clawTest in features.ts) until enough joints are proven; Numpad 0 for anything wrong
+
+## Phase 28 — 🐾 Paw Swap + 🐙 Awaken Kraken (D-1035…D-1055, spec: [games.md](games.md) "Phase 28") — built 2026-12-09
+- [x] 🐾 Paw Swap (D-1036…D-1043) · page card + 🏅 family + 🤫 3 secrets + 📖 Guide rules
+- [x] 🐙 Awaken Kraken (D-1045…D-1053) · page card + 🏅 family + 🤫 2 secrets + 📖 Guide rules
+- [x] ✴️ Claw Dash stays last in the list (D-1055) · 🚩 test coins save nothing (D-1054) · tour line + 2 quizzes (stagent-094, 095, **unverified**: verify them)
+- [x] Tested here without your data: a bot played each game 3 times in headless Edge to a win (Paw ~1–2 min of random swaps, Kraken ~35–45 s of random shots), each win reported once, no errors; all 4 in-game secret events fire; screenshots checked (board, falling tiles, ink ring, dark score row)
+- [ ] 🧪 To check by playing: Paw Swap's length with real aiming (30 tiles), the Kraken's drift and spin speed, how big the ink ring feels
+- 🐍 Garden Snake dropped (D-1044)
