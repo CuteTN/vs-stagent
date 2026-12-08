@@ -12,8 +12,8 @@
 | Need | Check | Note |
 |------|-------|------|
 | Windows 10/11 | — | Jump uses PowerShell + Win32 to find the VSCode window |
-| VSCode + **Claude Code extension**, logged in | Claude tab opens | No Claude CLI needed |
-| `code` on PATH | `code --version` | VSCode installer adds it. If missing: VSCode → Command Palette → *Shell Command: Install 'code' command in PATH* |
+| VSCode **or VSCode Insiders** (or both) + **Claude Code extension**, logged in | Claude tab opens | No Claude CLI needed. Each session is jumped to in the edition it runs in |
+| The installed edition's CLI | `code --version` / `code-insiders --version` | The installer puts it in its default folder, where VS-Stagent finds it even off PATH. Custom install folder: VSCode → Command Palette → *Shell Command: Install 'code' command in PATH* |
 | **Node.js 20.19+** (or 22.12+) | `node -v` | |
 | **Git for Windows** (Git Bash) | `git --version` | runs `start-vs-stagent.sh` (`start-vs-stagent.cmd` uses it too); also powers the "shares git repo" warning |
 

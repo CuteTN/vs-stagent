@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { IDE_DIR, SESSIONS_DIR } from './paths.ts';
+import { editionOf, type Edition } from './vscode.ts';
 
 // Adapter: ~/.claude/sessions/<pid>.json (undocumented — fail soft) and ~/.claude/ide/<port>.lock
 
@@ -16,6 +17,7 @@ export interface LiveSession {
 export interface IdeWindow {
   pid: number;
   folders: string[];
+  edition: Edition; // Stable or Insiders, from the lock's ideName
 }
 
 function alive(pid: number): boolean {
@@ -61,7 +63,7 @@ export function readLiveSessions(): LiveSession[] {
 export function readIdeWindows(): IdeWindow[] {
   return (readJsonFiles(IDE_DIR, '.lock') as Record<string, any>[])
     .filter((w) => Array.isArray(w.workspaceFolders) && alive(w.pid))
-    .map((w) => ({ pid: w.pid, folders: w.workspaceFolders })); // authToken deliberately dropped
+    .map((w) => ({ pid: w.pid, folders: w.workspaceFolders, edition: editionOf(w.ideName) })); // authToken deliberately dropped
 }
 
 const norm = (p: string) => p.replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();

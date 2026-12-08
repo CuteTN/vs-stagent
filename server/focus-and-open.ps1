@@ -3,13 +3,16 @@
 #   2. wait until that window is really in front — the vscode:// URI goes to the LAST FOCUSED window,
 #      so firing it too early resumes a duplicate session in the wrong window
 #   3. `code --open-url vscode://anthropic.claude-code/open?session=<id>` reveals / resumes the tab
+# Insiders: `code-insiders` + `vscode-insiders://` instead (server/vscode.ts picks them).
 # Prints one word: opened | window-not-confirmed
 param(
   [Parameter(Mandatory)] [string] $Folder,
   [Parameter(Mandatory)] [ValidatePattern('^[0-9a-fA-F-]{36}$')] [string] $SessionId,
   [int] $TimeoutMs = 6000,
   [switch] $Force,
-  [string] $Prompt = '' # pre-fills the session's input box; you still press Enter
+  [string] $Prompt = '', # pre-fills the session's input box; you still press Enter
+  [string] $Cli = 'code', # the edition's CLI: a full path or a name on PATH
+  [ValidateSet('vscode', 'vscode-insiders')] [string] $Scheme = 'vscode'
 )
 $ErrorActionPreference = 'Stop'
 
@@ -22,9 +25,9 @@ public static class StagentWin {
 }
 "@
 
-& code $Folder | Out-Null
+& $Cli $Folder | Out-Null
 
-# VSCode titles look like "file.ts - my-app - Visual Studio Code" or "my-app - Visual Studio Code"
+# VSCode titles look like "file.ts - my-app - Visual Studio Code" or "my-app - Visual Studio Code - Insiders"
 $leaf = [regex]::Escape((Split-Path $Folder -Leaf))
 $pattern = "(^|\s-\s)$leaf(\s-\s|$)"
 
@@ -41,7 +44,7 @@ if ($Force) {
   Start-Sleep -Milliseconds 300 # let the window settle before the URI arrives
 }
 
-$url = "vscode://anthropic.claude-code/open?session=$SessionId"
+$url = "${Scheme}://anthropic.claude-code/open?session=$SessionId"
 if ($Prompt) { $url += '&prompt=' + [Uri]::EscapeDataString($Prompt) }
-& code --open-url $url | Out-Null
+& $Cli --open-url $url | Out-Null
 Write-Output 'opened'

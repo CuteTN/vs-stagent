@@ -397,7 +397,8 @@ export function App() {
     nowRef.current = view.now?.id;
   }, [view.now?.id]);
 
-  const pickable = useMemo(() => ({ tasks, sessions }), [tasks, sessions]); // 🚧 what a step can wait on
+  const vscodeScheme = snap?.vscodeScheme ?? 'vscode';
+  const pickable = useMemo(() => ({ tasks, sessions, vscodeScheme }), [tasks, sessions, vscodeScheme]); // 🚧 what a step can wait on (+ 💻 links' scheme)
   // 🔓 a task / session blocker cleared and it was the last 🚧 → one toast (D-422); seen ones never replay
   const readySeen = useRef(new Set<string>());
   useEffect(() => {

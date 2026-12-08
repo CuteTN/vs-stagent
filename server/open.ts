@@ -2,7 +2,9 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { JumpTarget } from '../shared/types.ts';
+import { readIdeWindows } from './live.ts';
 import { DATA_DIR, REPO_DIR } from './paths.ts';
+import { cliFor, editionFor } from './vscode.ts';
 
 // Open a task's jump target (D-66). Everything goes through Start-Process (ShellExecute) with the target
 // as a PARAMETER — never as code. Apps only from YOUR list (apps.json in your data folder); Lazer can pick, not add.
@@ -50,7 +52,8 @@ export async function openTarget(t: JumpTarget): Promise<{ ok: boolean; message?
       return startProcess(t.path);
     case 'vscode':
       if (!fs.existsSync(t.path)) return { ok: false, message: `Not found: ${t.path}` };
-      return startProcess('code', [t.path]);
+      // the edition (Stable / Insiders) that already has it open, else the one you use
+      return startProcess(cliFor(editionFor(t.path, readIdeWindows())), [t.path]);
     case 'app': {
       const a = apps()[t.app];
       if (!a) return { ok: false, message: `"${t.app}" isn't in your app list (apps.json in your data folder)` };

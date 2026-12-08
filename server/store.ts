@@ -9,6 +9,7 @@ import { hooksInstalled } from './hooks.ts';
 import { readIdeWindows, readLiveSessions, windowFolderFor, type IdeWindow, type LiveSession } from './live.ts';
 import { isActive, momaScoreFor, momaStatus, nothingForYou, recapCurrent, recapping, unblocked } from './moma.ts';
 import { apps } from './open.ts';
+import { defaultEdition, EDITIONS } from './vscode.ts';
 import { coachView, dropWin, recordWin, setWorkSource } from './coach.ts';
 import { energyView, sittingSince } from './stats.ts';
 import { careCards, jugglerCard, pastBedtime } from './nudges.ts';
@@ -300,6 +301,7 @@ export async function rebuild(): Promise<Snapshot> {
     pastBedtime: pastBedtime(now),
     ready: readyNotes(),
     apps: Object.keys(apps()),
+    vscodeScheme: EDITIONS[defaultEdition(windows)].scheme as Snapshot['vscodeScheme'],
     wellnessOff: !state.settings.waterOn && !state.settings.stretchOn, // both 💧 🧘 checkboxes off (D-652)
     generatedAt: now,
     settings: state.settings,

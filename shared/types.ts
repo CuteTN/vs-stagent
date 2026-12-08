@@ -339,6 +339,7 @@ export interface Snapshot {
   tasks: TaskView[];
   suggestions: Suggestion[];
   apps: string[]; // names from your app list, for the jump-target picker
+  vscodeScheme?: 'vscode' | 'vscode-insiders'; // the VSCode edition you use (Stable / Insiders): 💻 links' address
   wellnessOff: boolean; // 💧/🧘 reminders switched off
   generatedAt: number;
   pastBedtime?: boolean; // 🌙 a quiet line, nothing else (D-381)

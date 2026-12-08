@@ -59,6 +59,9 @@ Your data never lives in the app folder: `%LOCALAPPDATA%\VS-Stagent` (`server/pa
 - Moma, the crew, Lazer and Retrox are `claude` CLI runs on the user's own login (`claudeBin.ts`, `lazer.ts`, `retrox.ts`). Moma and Retrox always run with `--strict-mcp-config` (no MCP, ever); Lazer only gets MCP when ⚙ allows it.
 - A stream-json run's `total_cost_usd` is a **running total for the process**: count the difference (`costDelta` in `lazer.ts`).
 - Our own agents (`ownAgents.ts`): their hooks and chats never become queue items.
+- **VSCode Stable and Insiders both work**: never hardcode `code`, `vscode://` or `%APPDATA%\Code`. `server/vscode.ts`
+  holds each edition's CLI, URI scheme and data folder; a window's edition comes from its `~/.claude/ide/*.lock`
+  (`ideName`), so Jump uses the edition the session runs in (a `vscode://` URI never reaches Insiders).
 - `/api/dev/*` routes are development tools, refused unless their 🚩 flag is on.
 
 ## 🧨 Danger zone (Phase 21)

@@ -38,12 +38,12 @@ export function targetLabel(t: JumpTarget): string {
   return `${t.kind === 'url' && t.url.startsWith('mailto:') ? '' : TARGET_ICON[t.kind] + ' '}${v.length > 48 ? v.slice(0, 47) + '…' : v}`;
 }
 
-/** a link's address for a real <a> (hover preview); apps and 👽 prompts have none */
-function linkHref(t: JumpTarget): string | undefined {
+/** a link's address for a real <a> (hover preview); apps and 👽 prompts have none. `scheme` = your VSCode edition's */
+function linkHref(t: JumpTarget, scheme = 'vscode'): string | undefined {
   const file = (p: string) => p.replace(/\\/g, '/').replace(/^\/?/, '/');
   if (t.kind === 'url') return t.url;
   if (t.kind === 'path') return `file://${file(t.path)}`;
-  if (t.kind === 'vscode') return `vscode://file${file(t.path)}`;
+  if (t.kind === 'vscode') return `${scheme}://file${file(t.path)}`;
   return undefined;
 }
 
@@ -54,7 +54,7 @@ function dueLabel(due: number): string {
 }
 
 /** What a 🚧 step can point at: the page's tasks + sessions (App provides them, so rows don't thread props). */
-export const PickCtx = createContext<{ tasks: TaskView[]; sessions: SessionView[] }>({ tasks: [], sessions: [] });
+export const PickCtx = createContext<{ tasks: TaskView[]; sessions: SessionView[]; vscodeScheme?: string }>({ tasks: [], sessions: [] });
 
 /** `🚧 after Fri 21:00` · `🚧 after "Collect data"` · `🚧 after 🦊 Fox` · `🚧 Anna replies` (D-354) */
 export function blockLabel(title: string, b: Blocker, pick: { tasks: TaskView[]; sessions: SessionView[] }): string {
@@ -592,7 +592,7 @@ export function TaskItem({
       {!!t.links?.length && (
         <div className="target-chips">
           {t.links.map((l, i) => {
-            const href = linkHref(l);
+            const href = linkHref(l, pick.vscodeScheme);
             const tip = i === (t.linkSel ?? 0) ? (t.links!.length > 1 ? 'Open (Enter) · L = next link' : 'Open (Enter)') : 'Open';
             // a real <a>: hover shows the address in the browser's corner, right-click copies it. A plain click still
             // goes through the server (it opens the right app + starts the clock); Ctrl / middle-click = the browser's own

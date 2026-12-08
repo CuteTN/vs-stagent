@@ -5,6 +5,7 @@ import { windowFolderFor } from './live.ts';
 import { REPO_DIR } from './paths.ts';
 import { meta, saveState } from './state.ts';
 import { getSnapshot, getWindows } from './store.ts';
+import { cliFor, editionFor, EDITIONS } from './vscode.ts';
 
 const SCRIPT = path.join(REPO_DIR, 'server', 'focus-and-open.ps1');
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -15,9 +16,12 @@ export function jump(sessionId: string, opts: { force?: boolean; prompt?: string
   if (!UUID.test(sessionId) || !session?.cwd) {
     return Promise.resolve({ ok: false, status: 'error', message: 'Unknown session' });
   }
-  // focus the workspace folder that holds the session (its cwd may be a subfolder)
-  const folder = windowFolderFor(session.cwd, getWindows()) ?? session.cwd;
-  const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', SCRIPT, '-Folder', folder, '-SessionId', sessionId];
+  // focus the workspace folder that holds the session (its cwd may be a subfolder),
+  // in the VSCode edition (Stable / Insiders) whose window has it open
+  const windows = getWindows();
+  const folder = windowFolderFor(session.cwd, windows) ?? session.cwd;
+  const edition = editionFor(folder, windows);
+  const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', SCRIPT, '-Folder', folder, '-SessionId', sessionId, '-Cli', cliFor(edition), '-Scheme', EDITIONS[edition].scheme];
   if (opts.force) args.push('-Force');
   if (opts.prompt?.trim()) args.push('-Prompt', opts.prompt.trim().slice(0, 4000));
 
