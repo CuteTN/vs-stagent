@@ -1,0 +1,40 @@
+# VS-Stagent 🛸
+
+One localhost page for every Claude Code session in every VSCode window — and later your tasks, 🛸 Moma and 👽 Lazer.
+Design and decisions: [wiki/](wiki/README.md).
+
+## Get started in 5 min
+
+1. **You need:** Windows, VSCode with the **Claude Code** extension (logged in), **Node.js 20.19+** and **Git for Windows**.
+2. Double-click **`start-vs-stagent.cmd`** in this folder (or run `./start-vs-stagent.sh` in Git Bash). It installs, builds and opens http://127.0.0.1:4777.
+3. The page opens with a **setup check**. Anything red has a fix button (e.g. **Install** for the hooks).
+4. Take the **2-minute tour**. It runs on made-up demo data, so nothing of yours is touched.
+5. Open a **new** Claude session in VSCode and send it a prompt. It shows up as an animal. Done.
+
+Lost? Press **?** (or the ❔ button) for the tour, the guide, or the setup check again.
+
+## Run
+
+**More detail → [INSTALL.md](INSTALL.md)** (prerequisites, hooks, troubleshooting).
+
+```bash
+./start-vs-stagent.sh             # install once, build, (re)start on http://127.0.0.1:4777, open the browser
+./start-vs-stagent.sh --no-open   # same, no new browser tab
+./start-vs-stagent.sh --background  # runs on its own: close the terminal, it keeps going (log: server.log in your data folder)
+node scripts/install-hooks.mjs    # once: "needs you" / "done" from every session
+./stop-vs-stagent.sh              # stop the server (Claude sessions keep running)
+```
+
+No terminal? Double-click **`start-vs-stagent.cmd`** / **`stop-vs-stagent.cmd`**: they run the same two scripts through Git for Windows. `start-vs-stagent.cmd` starts it in the background: its window closes by itself and VS-Stagent keeps running. **`start-vs-stagent-no-open.cmd`** = the same without a new browser tab (a restart while the page is open). For a desktop / Start shortcut, give it the icon in `assets/vs-stagent.ico` (Properties → Change Icon).
+
+Dev (hot-reload UI): run `npm run server` and `npm run dev:web` → http://127.0.0.1:4778
+
+## Layout
+
+| Path | What |
+|------|------|
+| `server/` | tiny Node server: reads `~/.claude` (read-only), SSE, jump |
+| `server/focus-and-open.ps1` | focus the VSCode window, confirm it's in front, open the exact session tab |
+| `web/` | React page |
+| `shared/types.ts` | types used by both |
+| `%LOCALAPPDATA%\VS-Stagent\` | Your data: queue, tasks, wins, settings, logs, 👽 Lazer's folder (outside the app folder, D-198) |

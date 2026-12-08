@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- VS-Stagent: 🛸 Moma's saucer beaming up your queue (3 session cards in animal colours). Source of vs-stagent.ico -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a4050"/>
+      <stop offset="1" stop-color="#1b1e26"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD23F" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#FFD23F" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="hull" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#A8F5BA"/>
+      <stop offset="1" stop-color="#34A852"/>
+    </linearGradient>
+    <radialGradient id="dome" cx="0.38" cy="0.3" r="0.75">
+      <stop offset="0" stop-color="#F2FDFF"/>
+      <stop offset="1" stop-color="#4FB8DC"/>
+    </radialGradient>
+  </defs>
+  <rect x="6" y="6" width="244" height="244" rx="58" fill="url(#bg)"/>
+  <rect x="6" y="6" width="244" height="244" rx="58" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="3"/>
+  <!-- tractor beam -->
+  <path d="M98 126 L158 126 L214 228 L42 228 Z" fill="url(#beam)"/>
+  <!-- the queue, being lifted -->
+  <rect x="96" y="146" width="64" height="20" rx="10" fill="#FF8A3D"/>
+  <rect x="80" y="174" width="96" height="20" rx="10" fill="#4FD36B"/>
+  <rect x="64" y="202" width="128" height="20" rx="10" fill="#4D74FF"/>
+  <!-- glass dome (the hull covers its foot) -->
+  <path d="M84 104 A44 44 0 0 1 172 104 Z" fill="url(#dome)"/>
+  <!-- saucer -->
+  <ellipse cx="128" cy="110" rx="100" ry="28" fill="url(#hull)"/>
+  <ellipse cx="128" cy="100" rx="74" ry="9" fill="#ffffff" opacity="0.35"/>
+  <circle cx="74" cy="116" r="8" fill="#FFD23F"/>
+  <circle cx="128" cy="124" r="8" fill="#FFD23F"/>
+  <circle cx="182" cy="116" r="8" fill="#FFD23F"/>
+</svg>

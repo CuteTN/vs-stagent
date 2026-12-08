@@ -1,0 +1,2028 @@
+/* Neumorphism — wiki/ui.md. Surfaces are soft; text and badges stay high-contrast. 🌑 Dark is the original theme. */
+:root, [data-theme='dark'] {
+  --bg: #3a3f4b; /* dark-ish, not cave-dark */
+  --dark: #1f2229; /* deep shadow → layers separate */
+  --light: #4d5362; /* soft highlight */
+  --text: #f7f8fb;
+  --muted: #cdd2dd; /* still readable, just quieter */
+  --raised: 9px 9px 20px var(--dark), -7px -7px 18px var(--light);
+  --raised-sm: 5px 5px 12px var(--dark), -4px -4px 10px var(--light);
+  --pressed: inset 5px 5px 12px var(--dark), inset -4px -4px 10px var(--light);
+  --r: 22px;
+  color-scheme: dark;
+}
+/* ---- 🎨 themes (D-214…D-218): the page sets <html data-theme="…">; ⚙ picks it, 🖥 System resolves to dark / light ---- */
+:root, [data-theme='dark'] {
+  --ok: #7ce394;
+  --ok-strong: #4fd36b;
+  --ok-soft: #a8e8b6;
+  --ok-pale: #c8f2d2;
+  --glow: #7dff9b;
+  --warn: #ffe08a;
+  --warn-strong: #ffd23f;
+  --err: #ff8a93;
+  --err-strong: #ff4f5e;
+  --err-pale: #ffc2c7;
+  --accent: #c3b5ff;
+  --accent-strong: #b48cff;
+  --info: #4cc3ff;
+  --info-soft: #a8dcff;
+  --task: #c7cdd9;
+  --on-color: #1d2129; /* text on a coloured pill */
+}
+[data-theme='blue'] { /* 🌌 Dark blue: deep navy */
+  --bg: #1f2b45;
+  --dark: #111a2d;
+  --light: #2c3b5e;
+  --text: #eef3ff;
+  --muted: #b8c3dc;
+  color-scheme: dark;
+}
+[data-theme='light'] { /* ☀️ Light: classic neumorphism, cool grey */
+  --bg: #e6e9ef;
+  --dark: #c3c8d3;
+  --light: #ffffff;
+  --text: #1e2330;
+  --muted: #4c5466;
+  color-scheme: light;
+  --ok: #1d7f3e;
+  --ok-strong: #2e9e52;
+  --ok-soft: #22703f;
+  --ok-pale: #1f6b3b;
+  --glow: #2e9e52;
+  --warn: #8a5d00;
+  --warn-strong: #d29a00;
+  --err: #c22a3a;
+  --err-strong: #e0384a;
+  --err-pale: #ad2433;
+  --accent: #5b3fc4;
+  --accent-strong: #7448de;
+  --info: #0a6fa8;
+  --info-soft: #155f94;
+  --task: #6d7486;
+  --on-color: #ffffff;
+}
+[data-theme='pink'] { /* 🌸 Pastel pink: soft pink surfaces, darker text, pink-tinted shadows */
+  --bg: #f7e6ee;
+  --dark: #dfc0cf;
+  --light: #fffafc;
+  --text: #3b2130;
+  --muted: #74505f;
+  color-scheme: light;
+  --ok: #1d7f3e;
+  --ok-strong: #2e9e52;
+  --ok-soft: #22703f;
+  --ok-pale: #1f6b3b;
+  --glow: #2e9e52;
+  --warn: #8a5d00;
+  --warn-strong: #d29a00;
+  --err: #c22a3a;
+  --err-strong: #e0384a;
+  --err-pale: #ad2433;
+  --accent: #a23a74;
+  --accent-strong: #c04a8c;
+  --info: #0a6fa8;
+  --info-soft: #155f94;
+  --task: #8a6676;
+  --on-color: #ffffff;
+}
+/* shadows are built from each theme's own --dark / --light: recomputed wherever a theme is set (the page, or a ⚙ preview card) */
+[data-theme] {
+  --raised: 9px 9px 20px var(--dark), -7px -7px 18px var(--light);
+  --raised-sm: 5px 5px 12px var(--dark), -4px -4px 10px var(--light);
+  --pressed: inset 5px 5px 12px var(--dark), inset -4px -4px 10px var(--light);
+}
+/* 🦊 an outline around the animal's own shape on light themes (D-218), so pale ones (🐑 silver, 🐝 yellow) still read.
+   text-stroke can't touch colour emoji, but drop-shadows trace the drawn pixels: four 1px shadows = an outline. */
+[data-theme='light'], [data-theme='pink'] {
+  --outline: color-mix(in srgb, var(--text) 55%, transparent);
+}
+:is([data-theme='light'], [data-theme='pink']) :is(.glyph, .chip .emoji, .g-emoji) {
+  display: inline-block; /* filters need a box */
+  filter: drop-shadow(1px 0 0 var(--outline)) drop-shadow(-1px 0 0 var(--outline)) drop-shadow(0 1px 0 var(--outline)) drop-shadow(0 -1px 0 var(--outline));
+}
+
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 17px/1.5 'Segoe UI', system-ui, sans-serif;
+}
+
+button { font: inherit; color: inherit; cursor: pointer; }
+/* 🔗 NavLink (web/NavLink.tsx): in-app links dressed as tabs / buttons / chips. :where() = no specificity, so every class's own look wins */
+:where(a.nav) { display: inline-block; color: inherit; text-decoration: none; cursor: pointer; }
+a.nav.help-btn { display: inline-grid; place-items: center; vertical-align: middle; } /* a button centres its glyph by itself; a link has to be told */
+
+.app { padding: 20px 24px calc(var(--foot-h, 68px) + 12px); } /* the header spans the whole page on every tab (no jump when switching to the Quorum) */
+/* content stays 1032 px wide, except the Quorum, the Pond and 🪬 Retrox (chat + chart side by side), which get the whole width */
+/* the page column. Every full-screen layer (position: fixed) must be listed here, or it gets squeezed into the column too */
+.app:not(:has(.quorum-tab, .pond-tab, .retrox-tab)) > :not(.top, .toast, .tip-layer, .keys, .tour-layer, .demo-pill, .setup-wrap, .quiz-wrap, .confirm-wrap, .float-stack) { max-width: 1032px; margin-left: auto; margin-right: auto; }
+
+/* ---- top bar ---- */
+/* 📌 sticks while you scroll: full-bleed over the page's padding, same spot in the flow as before (12 + 12 = the old 24 px gap).
+   z 60: over the page and its menus, under every overlay (popups 92+, tooltips 130) */
+.top {
+  display: flex; align-items: center; gap: 24px;
+  position: sticky; top: 0; z-index: 60; background: var(--bg);
+  box-shadow: 0 9px 18px -9px var(--dark); /* the theme's own neumorphic dark, bottom edge only: the page slides under it, not into it */
+  margin: -20px -24px 12px; padding: 20px 24px 12px;
+}
+/* 🎀 a day off (sand) / a 💟 break (purple): the header takes the colour, strongest in the corner where the sash says
+   why (D-657). The sash is drawn over the header and clipped to it: no layout moves, clicks go straight through. */
+:root { --mood-dayoff: #f2c46d; --mood-break: #b48cff; --mood-nap: #6fd6c4; } /* ⛱️ sand · 💟 purple · 🎐 wind-chime teal: the header, its sash and the floating chips share them */
+.top.mood-dayoff, .dayoff-chip { --mood: var(--mood-dayoff); }
+.top.mood-break, .break-chip { --mood: var(--mood-break); }
+.top.mood-nap, .nap-card { --mood: var(--mood-nap); }
+.top:is(.mood-dayoff, .mood-break, .mood-nap) {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--mood) 30%, var(--bg)), color-mix(in srgb, var(--mood) 11%, var(--bg)) 38%, color-mix(in srgb, var(--mood) 11%, var(--bg)));
+}
+/* the floating ⛱️ / 💟 chips: the header's tint (strongest where the border is) + a 4 px border in the same colour */
+:is(.dayoff-chip, .break-chip, .toast.nap-card) {
+  border-left: 4px solid var(--mood);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--mood) 30%, var(--bg)), color-mix(in srgb, var(--mood) 11%, var(--bg)) 60%);
+}
+.top-sash-clip { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.top-sash {
+  position: absolute; top: 22px; left: -42px; width: 172px; padding: 4px 0; transform: rotate(-45deg);
+  text-align: center; font-size: 11px; font-weight: 800; letter-spacing: 1.5px; white-space: nowrap;
+  background: var(--mood); color: #1b1d23; box-shadow: 0 3px 8px var(--dark);
+}
+/* 🕯️ the day bar (D-783, D-784): a candle on the header's bottom edge. Warm = what's left of the day, dim = burnt,
+   the flame = now. Absolute, so the header's height and its 📐 fit steps never change */
+.day-bar { position: absolute; left: 24px; right: 24px; bottom: 5px; height: 6px; border-radius: 4px; background: linear-gradient(90deg, #ffcf70, #ff8a3c); z-index: 2; animation: fade 400ms var(--ease); }
+.top:has(.day-bar) { padding-bottom: 22px; } /* room between the buttons and the bar, only while the bar shows */
+.day-burnt { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: color-mix(in srgb, var(--muted) 22%, var(--bg)); transition: width 800ms var(--ease); }
+.day-now { position: absolute; top: 50%; width: 13px; height: 13px; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 50% 40%, #fff6c8, #ffb347 55%, #ff7a2c); box-shadow: 0 0 8px #ffb347; cursor: help; transition: left 800ms var(--ease); }
+.day-bar.late .day-now { background: radial-gradient(circle at 50% 40%, #ffe0e0, #ff6b6b 60%); box-shadow: 0 0 8px #ff6b6b; }
+/* hour ticks: hairlines through the bar; every 6th (00, 06, 12, 18) pokes out a bit so you can count */
+.day-hour { position: absolute; top: 0; bottom: 0; width: 2px; transform: translateX(-50%); background: color-mix(in srgb, var(--text) 35%, transparent); pointer-events: none; }
+.day-hour.big { top: -3px; bottom: -3px; background: color-mix(in srgb, var(--muted) 70%, transparent); }
+/* a mark = a dot; its hover area is bigger than the dot so it's easy to catch */
+.day-mark { position: absolute; top: 50%; width: 20px; height: 20px; transform: translate(-50%, -50%); cursor: help; --mk: var(--muted); }
+.day-mark::after { content: ''; position: absolute; left: 4px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--mk); box-shadow: 0 0 0 2px var(--bg); transition: box-shadow 160ms var(--ease); }
+.day-mark:hover::after { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px color-mix(in srgb, var(--mk) 40%, transparent); }
+.day-mark.past::after { opacity: 0.4; }
+.day-mark.reminder { --mk: #c58cff; }
+.day-mark.due { --mk: #ff6b6b; }
+.day-mark.startBy { --mk: var(--warn); }
+.day-mark.blocker { --mk: var(--info); }
+.day-mark.bedtime { --mk: #8fa8ff; }
+html { scroll-padding-top: calc(var(--top-h, 0px) + 12px); } /* scrollIntoView (a picked card, a Guide link) stops below the header */
+.brand { font-weight: 700; font-size: 22px; letter-spacing: 0.3px; }
+.logo { margin-right: 4px; }
+/* 📐 nothing in the header wraps (a two-line "40 / min" or "VS- / Stagent" looked broken); instead App.tsx steps
+   data-fit up while the header overflows, and each step hides one more bit of text, least useful first */
+/* nowrap on the labels only: it inherits, and the ❔ / 💟 menus that open from here must still wrap */
+.top :is(.brand, .tab, .bank-chip, .lens-chip, .energy-chip, .moma-switch label) { white-space: nowrap; }
+.top :is(.brand, .tabs, .tab, .meta, .meta > *) { flex-shrink: 0; }
+.top[data-fit="1"] .fit-1,
+.top[data-fit="2"] :is(.fit-1, .fit-2),
+.top[data-fit="3"] :is(.fit-1, .fit-2, .fit-3),
+.top[data-fit="4"] :is(.fit-1, .fit-2, .fit-3, .fit-4) { display: none; }
+.top[data-fit="1"] .logo, .top[data-fit="2"] .logo, .top[data-fit="3"] .logo, .top[data-fit="4"] .logo { margin-right: 0; }
+.top[data-fit="4"] .tab { padding-inline: 14px; }
+.tabs { display: flex; gap: 10px; }
+.tab { background: var(--bg); border: 0; border-radius: 14px; padding: 8px 18px; box-shadow: var(--raised-sm); }
+.tab.on { box-shadow: var(--pressed); font-weight: 600; }
+.meta { margin-left: auto; color: var(--muted); font-size: 15px; }
+
+/* ---- queue ---- */
+.search {
+  width: 100%; border: 0; outline: 0; border-radius: 16px; padding: 12px 18px; margin-bottom: 22px;
+  background: var(--bg); color: var(--text); box-shadow: var(--pressed); font: inherit;
+}
+.search::placeholder { color: var(--muted); }
+
+section { margin-bottom: 22px; }
+h2 { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.8px; color: var(--muted); margin: 0 0 16px 4px; }
+
+.empty { padding: 28px; border-radius: var(--r); box-shadow: var(--pressed); color: var(--muted); text-align: center; }
+
+/* the one card that rises */
+.card {
+  border-radius: var(--r); padding: 20px 22px; background: var(--bg); box-shadow: var(--raised);
+  border-left: 4px solid var(--c); cursor: default;
+}
+.card.now { box-shadow: var(--raised), 0 0 32px -8px var(--c); }
+.card.now .name { font-size: 20px; }
+.card.now .title { font-size: 18px; }
+.item-head { display: flex; align-items: center; gap: 14px; }
+@keyframes pulse { 50% { box-shadow: var(--raised), 0 0 48px 4px var(--c); } }
+.halo {
+  font-size: 36px; width: 66px; height: 66px; display: grid; place-items: center; border-radius: 50%;
+  box-shadow: var(--pressed), 0 0 0 2px color-mix(in srgb, var(--c) 55%, transparent);
+}
+.who { flex: 1; min-width: 0; }
+.name { font-weight: 700; }
+.branch { margin-left: 10px; font-size: 14px; color: var(--muted); font-weight: 400; }
+.title { color: var(--muted); }
+.card .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.who .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* a session's line 1 carries its title now: long ones trim */
+.who .title .branch:first-child { margin-left: 0; }
+.prompt { margin-top: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.prompt.small { margin-top: 2px; -webkit-line-clamp: 1; font-size: 15px; }
+.actions { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; } /* wraps: 7 task buttons never push ▴ Fold out of sight */
+.actions .fold-btn { margin-left: auto; } /* ▴ Fold always last, on the right */
+
+/* quieter rows — on hover the panel grows open smoothly and the buttons fade in */
+.row {
+  padding: 12px 16px; margin-bottom: 20px;
+  border-radius: 16px; background: var(--bg); box-shadow: var(--raised-sm); border-left: 3px solid var(--c);
+}
+.row.ended, .row.is-archived { opacity: 0.8; border-left-color: color-mix(in srgb, var(--c) 45%, var(--bg)); }
+.row .emoji { font-size: 26px; }
+.row .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; }
+
+.sel { outline: 2px solid color-mix(in srgb, var(--c) 70%, white); outline-offset: 3px; }
+
+.badge { font-size: 14px; font-weight: 600; padding: 5px 12px; border-radius: 999px; box-shadow: var(--pressed); white-space: nowrap; }
+.badge.needs-you { color: var(--err); }
+.badge.done { color: var(--ok); }
+.badge.working { color: var(--info-soft); }
+.badge.background { color: var(--accent); } /* ⏳ a job runs; Claude wakes when it's done */
+.badge.idle { color: var(--text); }
+.badge.ended { color: var(--muted); }
+
+.score { font-size: 14px; color: var(--muted); white-space: nowrap; }
+.prio {
+  border: 0; border-radius: 10px; padding: 4px 10px; background: var(--bg); box-shadow: var(--raised-sm);
+  font-weight: 700; font-size: 14px; min-width: 52px;
+}
+
+/* what Claude needs / said — the line that matters most */
+.detail { margin-top: 10px; padding: 8px 12px; border-radius: 12px; box-shadow: var(--pressed); font-size: 15px;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.detail.needs-you { color: var(--err-pale); }
+.detail.done { color: var(--ok-pale); }
+.shares { margin-top: 8px; font-size: 14px; color: var(--warn); }
+.warn-dot { color: var(--warn); }
+
+/* inline editors: prefill / archive reason / priority */
+.editor { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.editor textarea, .editor input {
+  flex: 1; min-width: 200px; border: 0; outline: 0; border-radius: 12px; padding: 10px 14px;
+  background: var(--bg); color: var(--text); box-shadow: var(--pressed); font: inherit; resize: vertical;
+}
+.editor .prio-input { flex: 0 0 120px; min-width: 0; }
+
+.count { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--on-color); }
+.count.red { background: var(--err-strong); }
+.count.green { background: var(--ok-strong); }
+
+.btn {
+  border: 0; border-radius: 12px; padding: 7px 14px; background: var(--bg); box-shadow: var(--raised-sm);
+  white-space: nowrap; font-weight: 600;
+}
+.btn:hover { color: var(--c, var(--text)); }
+.btn:active { box-shadow: var(--pressed); }
+.btn:disabled { opacity: 0.5; cursor: progress; }
+.btn.pager:disabled { cursor: default; } /* first / last page: nothing is loading, there is just no page there */
+
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip {
+  border: 0; border-radius: 999px; padding: 7px 14px; background: var(--bg); box-shadow: var(--raised-sm);
+  border-left: 3px solid var(--c);
+}
+.chip .emoji { font-size: 20px; }
+
+.fold { border: 0; background: none; color: var(--muted); padding: 4px; margin-bottom: 8px; }
+.fold:hover { color: var(--text); }
+
+.muted { color: var(--muted); }
+.small { font-size: 15px; }
+
+/* ---- lazer placeholder ---- */
+.lazer-soon { text-align: center; padding: 80px 0; }
+.lazer-soon .big { font-size: 96px; filter: drop-shadow(0 0 24px color-mix(in srgb, var(--glow) 33%, transparent)); }
+
+/* ---- footer + toast ---- */
+.keys {
+  position: fixed; left: 0; right: 0; bottom: 0; padding: 12px; text-align: center;
+  color: var(--muted); background: var(--bg); font-size: 14px;
+  box-shadow: 0 -9px 18px -9px var(--dark); /* the sticky header's shadow, mirrored: the page slides under it */
+}
+kbd { padding: 1px 6px; border-radius: 6px; box-shadow: var(--raised-sm); font-family: inherit; }
+
+.toast {
+  position: fixed; right: 24px; bottom: 48px; max-width: 460px; display: flex; gap: 14px; align-items: center;
+  padding: 14px 18px; border-radius: 16px; background: var(--bg); box-shadow: var(--raised);
+}
+.toast.ok { border-left: 4px solid var(--ok-strong); }
+.toast.warn { border-left: 4px solid var(--warn-strong); }
+.toast.err { border-left: 4px solid var(--err-strong); }
+.toast button { border: 0; border-radius: 10px; padding: 6px 12px; background: var(--bg); box-shadow: var(--raised-sm); white-space: nowrap; }
+
+/* ---- hook status (footer) + one-time setup notice ---- */
+.meta { display: flex; align-items: center; gap: 14px; }
+.hook { font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; box-shadow: var(--raised-sm); cursor: help; }
+.hook.on { color: var(--ok); }
+.hook.wait { color: var(--warn); }
+.hook.off { color: var(--err); }
+
+/* raised + accent stripe → reads as a message, not as an input like the (pressed) search box */
+.notice {
+  display: flex; gap: 14px; align-items: flex-start; margin-bottom: 22px; padding: 14px 18px;
+  border-radius: 16px; background: var(--bg); box-shadow: var(--raised); border-left: 4px solid var(--warn-strong);
+}
+.notice-icon { font-size: 24px; line-height: 1; }
+.notice code { color: var(--warn); }
+
+/* ---- motion: smooth, short, never in the way ---- */
+:root { --ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* board changes morph: cards glide to their new place (View Transitions) */
+::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: var(--ease); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
+/* Named cards are drawn in the transition's own layer, above the rest of the page (the "root"): without names of their
+   own, the sticky header, the footer and every popup would sit under the gliding cards, then snap back on top when it
+   ends. Named layers keep their usual stacking order there. One element each: a name must be unique on the page. */
+.top { view-transition-name: top-bar; }
+.keys { view-transition-name: key-footer; }
+.float-stack { view-transition-name: float-stack; }
+.tour-layer { view-transition-name: tour-layer; }
+.demo-pill { view-transition-name: demo-pill; }
+.setup-wrap { view-transition-name: setup-wrap; }
+.quiz-wrap { view-transition-name: quiz-wrap; }
+.confirm-wrap { view-transition-name: confirm-wrap; }
+.tip-layer { view-transition-name: tip-layer; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes slide-in { from { opacity: 0; transform: translateX(24px); } }
+
+main { animation: fade 220ms var(--ease); }
+.row, .card, .chip, .notice, .empty { animation: rise 280ms var(--ease) both; }
+.suggestion.flash { --c: var(--info); animation: pulse 1.4s ease-in-out 2; } /* 👻 📬 just opened from the header: this is where it went */
+.card.pulse { animation: rise 280ms var(--ease) both, pulse 1.6s ease-in-out 280ms 3; }
+.detail { animation: rise 200ms var(--ease) both; }
+/* editors grow open; overflow is hidden ONLY during the animation (in the keyframes) → afterwards nothing clips shadows */
+.editor { animation: open 260ms var(--ease) backwards; }
+@keyframes open { from { opacity: 0; max-height: 0; margin-top: 0; overflow: hidden; } to { opacity: 1; max-height: 240px; overflow: hidden; } }
+.toast { animation: slide-in 260ms var(--ease) both; }
+
+.row, .chip, .btn, .tab, .prio, .hook, .card {
+  transition: box-shadow 200ms var(--ease), transform 200ms var(--ease), color 200ms var(--ease), opacity 200ms var(--ease);
+}
+.row:hover, .chip:hover { box-shadow: 7px 7px 16px var(--dark), -5px -5px 12px var(--light), 0 0 0 1px color-mix(in srgb, var(--c) 35%, transparent); }
+.btn:hover, .tab:hover, .prio:hover { transform: translateY(-1px); }
+.btn:active, .tab:active, .prio:active { transform: translateY(1px); }
+.badge { transition: color 300ms var(--ease); }
+
+
+
+/* labelled buttons (Now card): pick up the session colour too, so they don't look dull */
+.btn:hover { color: var(--c, var(--text)); box-shadow: var(--raised-sm), 0 0 0 2px color-mix(in srgb, var(--c, #fff) 55%, transparent), 0 0 18px -6px var(--c, #fff); }
+
+/* ---- row actions: panel grows open (height animates 0 → auto) and buttons fade in ---- */
+.actions-wrap { display: grid; grid-template-rows: 1fr; }          /* Now card: always open */
+.actions-inner { overflow: hidden; min-height: 0; }
+/* the clip box (actions-inner) needs room for the buttons' soft shadows (~14–17px): widen it into the row's side padding, pad inside */
+.row .actions-inner { margin: 0 -16px; }
+.row .actions { margin: 0; padding: 14px 16px 16px; }
+.card .actions-inner { overflow: visible; } /* Now card never animates → never clips */
+
+.row .actions-wrap { grid-template-rows: 0fr; transition: grid-template-rows 280ms var(--ease) 60ms; }
+.row:hover .actions-wrap, .row.sel .actions-wrap, .row:has(.editor) .actions-wrap {
+  grid-template-rows: 1fr;
+  transition-delay: 120ms; /* hover intent: passing over a row doesn't open it */
+}
+/* closed, the last line sits on the edge: extra room at the bottom, handed over to the actions as they open */
+.row {
+  padding-bottom: 20px;
+  transition: box-shadow 200ms var(--ease), transform 200ms var(--ease), color 200ms var(--ease), opacity 200ms var(--ease), padding-bottom 280ms var(--ease) 60ms;
+}
+.row:hover, .row.sel, .row:has(.editor), .row:focus-within { padding-bottom: 12px; transition-delay: 0ms, 0ms, 0ms, 0ms, 120ms; }
+.row.folded.folded { padding-bottom: 20px; transition-delay: 0ms; }
+
+.row .actions .btn { opacity: 0; transform: translateY(-6px); transition: opacity 200ms var(--ease), transform 220ms var(--ease), box-shadow 200ms var(--ease), color 200ms var(--ease); }
+.row:hover .actions .btn, .row.sel .actions .btn, .row:has(.editor) .actions .btn { opacity: 1; transform: none; transition-delay: 200ms; }
+.row:hover .actions .btn:nth-child(2), .row.sel .actions .btn:nth-child(2) { transition-delay: 240ms; }
+.row:hover .actions .btn:nth-child(3), .row.sel .actions .btn:nth-child(3) { transition-delay: 280ms; }
+.row:hover .actions .btn:nth-child(4), .row.sel .actions .btn:nth-child(4) { transition-delay: 320ms; }
+
+.toast span { white-space: pre-wrap; }
+
+/* ======================= 🛸 Moma ======================= */
+
+/* header: auto switch + "now" */
+.moma-switch { display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px 4px 10px; border-radius: 999px; background: var(--bg); box-shadow: var(--raised-sm); } /* even sides now that the "now" button is gone */
+.moma-switch { position: relative; }
+/* 💤 "I switched myself off" — hangs under the switch, grows down (height reveal + fade, no scale) */
+.sleep-bubble {
+  position: absolute; top: calc(100% + 16px); right: 0; width: 340px; z-index: 30;
+  display: grid; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--bg);
+  box-shadow: var(--raised), inset 0 0 0 1px color-mix(in srgb, var(--ok) 27%, transparent); font-size: 14px; font-weight: 400; line-height: 1.45;
+  animation: sleep-in 320ms var(--ease) backwards, sleep-nudge 2.4s ease-in-out 1s 3;
+}
+.sleep-bubble::before { /* little arrow up to the 🛸 */
+  content: ''; position: absolute; top: -9px; right: 40px; border: 9px solid transparent; border-top: 0; border-bottom-color: var(--ok);
+}
+.sleep-actions { display: flex; gap: 8px; justify-content: flex-end; }
+@keyframes sleep-in {
+  from { opacity: 0; clip-path: inset(-40px -40px 100% -40px); }
+  to { opacity: 1; clip-path: inset(-40px); }
+}
+@keyframes sleep-nudge { 0%, 100% { box-shadow: var(--raised), inset 0 0 0 1px color-mix(in srgb, var(--ok) 27%, transparent); } 50% { box-shadow: var(--raised), inset 0 0 0 1px var(--ok), 0 0 22px -4px var(--ok); } }
+.moma-switch label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; font-weight: 700; }
+.moma-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.moma-switch .knob {
+  width: 34px; height: 18px; border-radius: 999px; box-shadow: var(--pressed); position: relative;
+  transition: background 220ms var(--ease);
+}
+.moma-switch .knob::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--muted); transition: transform 220ms var(--ease), background 220ms var(--ease);
+}
+.moma-switch.on .knob { background: color-mix(in srgb, var(--ok) 25%, transparent); }
+.moma-switch.on .knob::after { transform: translateX(16px); background: var(--ok); }
+.moma-switch.off { color: var(--muted); }
+@keyframes hover-ufo { 50% { transform: translateY(-3px) rotate(-6deg); } }
+.moma-switch.thinking .ufo { display: inline-block; animation: hover-ufo 900ms ease-in-out infinite; }
+
+/* steering notes */
+.steering { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 18px; }
+.note { display: inline-flex; align-items: center; gap: 6px; padding: 5px 6px 5px 12px; border-radius: 999px; box-shadow: var(--raised-sm); font-size: 15px; animation: rise 220ms var(--ease) both; }
+.note button { border: 0; background: none; color: var(--muted); padding: 0 6px; }
+.note button:hover { color: var(--err); }
+.note-input { flex: 1; min-width: 220px; border: 0; outline: 0; border-radius: 999px; padding: 6px 14px; background: var(--bg); color: var(--text); box-shadow: var(--pressed); font: inherit; font-size: 15px; }
+.note-input::placeholder { color: var(--muted); }
+
+/* score badge + crew votes tooltip */
+.score { position: relative; }
+.score.moma { color: var(--text); font-weight: 700; cursor: help; outline: 0; padding: 4px 10px; border-radius: 999px; box-shadow: var(--raised-sm); }
+.score.moma.contested { box-shadow: var(--raised-sm), 0 0 0 1px color-mix(in srgb, var(--warn) 53%, transparent); }
+.score .spread { margin-left: 4px; font-size: 12px; color: var(--warn); font-weight: 600; }
+.score .votes {
+  position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 20; width: 340px; display: grid; gap: 6px; /* above: the cursor sits below */
+  padding: 12px 14px; border-radius: 14px; background: var(--bg); box-shadow: var(--raised); font-size: 14px; font-weight: 400; white-space: normal;
+  opacity: 0; transform: translateY(4px); pointer-events: none; transition: opacity 180ms var(--ease) 150ms, transform 180ms var(--ease) 150ms;
+}
+.score.moma:hover .votes, .score.moma:focus .votes { opacity: 1; transform: none; }
+.votes .why { color: var(--text); font-style: italic; }
+.votes .vote { color: var(--muted); }
+.votes .vote b { color: var(--text); margin-right: 2px; }
+
+.effort { font-size: 14px; color: var(--muted); white-space: nowrap; }
+.effort .dots { letter-spacing: 1px; font-size: 10px; vertical-align: 2px; color: color-mix(in srgb, var(--c) 70%, var(--muted)); }
+.pick { margin-top: 6px; font-size: 13px; font-weight: 700; color: color-mix(in srgb, var(--c) 75%, white); }
+
+/* recap */
+.recap { margin-top: 10px; padding: 10px 14px; border-radius: 12px; box-shadow: var(--pressed); font-size: 15px; animation: rise 220ms var(--ease) both; }
+.recap-head { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+.recap ul { margin: 6px 0 0; padding-left: 18px; }
+.recap li { margin: 2px 0; }
+.recap .needs { margin-top: 6px; color: var(--warn); }
+/* ⚠️ an out-of-date recap (D-580): kept, faded, with the warning + a mini "recap now" on top */
+.recap-old { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--warn); }
+.recap.old .recap-head, .recap.old ul, .recap.old .needs { opacity: 0.55; }
+.btn.mini { padding: 2px 9px; border-radius: 9px; font-size: 12px; }
+.done-hint { color: var(--ok); text-transform: none; letter-spacing: 0; }
+.stuck-hint { color: var(--err); text-transform: none; letter-spacing: 0; }
+.island-hint { color: var(--muted); text-transform: none; letter-spacing: 0; }
+
+/* agents */
+.agents-chip {
+  margin-top: 10px; border: 0; border-radius: 999px; padding: 5px 12px; background: var(--bg); box-shadow: var(--raised-sm);
+  font-size: 14px; font-weight: 600; color: var(--muted);
+}
+.agents-chip:hover, .agents-chip.open { color: var(--text); box-shadow: var(--raised-sm), 0 0 0 1px color-mix(in srgb, var(--c) 50%, transparent); }
+
+/* time ledger */
+.ledger { margin-left: 10px; border: 0; border-radius: 999px; padding: 2px 10px; background: var(--bg); box-shadow: var(--raised-sm); font-size: 13px; color: var(--muted); }
+.ledger:hover { color: var(--text); }
+
+/* footer status */
+.moma-line { margin-bottom: 6px; color: var(--muted); }
+/* footer: row 1 = Moma's line + 🔌 hooks + live count (wraps on narrow screens) · row 2 = the keys */
+.foot-row { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 6px; }
+.foot-row .moma-line { margin: 0; }
+.foot-status { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); }
+.err-text { color: var(--err); }
+.notice .btn { margin-left: auto; align-self: center; }
+
+/* ======================= ⚖️ Quorum tab ======================= */
+.quorum-scroll { overflow: auto; border-radius: var(--r); box-shadow: var(--pressed); padding: 10px; max-height: calc(100vh - var(--top-h, 88px) - var(--foot-h, 68px) - 44px); }
+.quorum-canvas { position: relative; margin: 0 auto; }
+.edges { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.edges path { fill: none; stroke-width: 2.5; opacity: 0.75; transition: d 320ms var(--ease); }
+.edges .pick-edge { stroke-dasharray: 3 7; stroke-width: 2; opacity: 0.55; }
+.edges .moma-edge { stroke-width: 3; }
+/* something is working along this line → it flows */
+@keyframes flow { to { stroke-dashoffset: -28; } }
+.edges .flow { stroke-dasharray: 8 6; animation: flow 1s linear infinite; opacity: 1; }
+
+.gnode {
+  position: absolute; display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+  border-radius: 18px; background: var(--bg); box-shadow: var(--raised); font-size: 15px; overflow: hidden;
+  animation: rise 280ms var(--ease) both; transition: box-shadow 200ms var(--ease), left 320ms var(--ease), top 320ms var(--ease);
+}
+.gnode .small { font-size: 13px; }
+.gnode b { white-space: nowrap; }
+.g-text { min-width: 0; flex: 1; }
+.ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 🤖 Quorum cards: wrap up to N lines, then … (the full text is in the hover) */
+.clamp-2, .clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; line-height: 1.3; overflow-wrap: anywhere; }
+.clamp-2 { -webkit-line-clamp: 2; }
+.clamp-3 { -webkit-line-clamp: 3; }
+.gnode b.clamp-3 { white-space: normal; } /* beats `.gnode b { nowrap }` */
+
+/* 🛸 Moma: the mothership, top centre */
+.moma-node { border: 2px solid color-mix(in srgb, var(--ok) 45%, transparent); }
+.moma-node.off { border-color: var(--light); opacity: 0.8; }
+.moma-node .ufo { font-size: 40px; display: inline-block; animation: hover-ufo 3.2s ease-in-out infinite; }
+.moma-node.thinking .ufo { animation-duration: 0.9s; }
+.moma-node.thinking { box-shadow: var(--raised), 0 0 30px -6px var(--ok); }
+.moma-node .next-run { color: var(--ok-soft); margin-top: 2px; }
+
+/* 🌏 you: human input, left of Moma */
+.earth-node { border: 2px solid color-mix(in srgb, var(--warn-strong) 40%, transparent); transition: box-shadow 300ms var(--ease); cursor: pointer; }
+.earth-node:hover { box-shadow: var(--raised), 0 0 0 1px color-mix(in srgb, var(--warn-strong) 40%, transparent); }
+.earth-node .earth { font-size: 36px; display: inline-block; animation: earth-bob 5s ease-in-out infinite; }
+.earth-node.speaking { box-shadow: var(--raised), 0 0 30px -6px var(--warn-strong); }
+.earth-node.speaking .earth { animation-duration: 1.2s; }
+@keyframes earth-bob { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-3px) rotate(6deg); } }
+
+/* her 4 minds */
+.mind-node { border-top: 3px solid var(--c); }
+.mind-node .mind-emoji { font-size: 30px; }
+.mind-node.thinking { box-shadow: var(--raised), 0 0 22px -8px var(--c); }
+.mind-text { min-width: 0; }
+
+/* sessions + agents */
+.session-node { border-left: 4px solid var(--c); cursor: pointer; }
+.session-node:hover, .session-node.focus { box-shadow: var(--raised), 0 0 0 2px color-mix(in srgb, var(--c) 60%, transparent), 0 0 26px -8px var(--c); }
+.session-node.needs-you { box-shadow: var(--raised), 0 0 0 2px color-mix(in srgb, var(--err-strong) 53%, transparent); }
+.session-node .g-emoji { font-size: 30px; }
+.agent-node { background: color-mix(in srgb, var(--c) 9%, var(--bg)); box-shadow: var(--raised-sm); border-left: 3px solid color-mix(in srgb, var(--c) 60%, transparent); }
+.agent-node.fin { opacity: 0.65; }
+.agent-node .g-act { font-size: 22px; }
+@keyframes busy-glow { 50% { box-shadow: var(--raised-sm), 0 0 18px -6px var(--c); } }
+.agent-node.busy { animation: rise 280ms var(--ease) both, busy-glow 2.4s ease-in-out infinite; }
+
+.quorum-empty { position: absolute; left: 0; text-align: center; color: var(--muted); }
+
+/* rows: one line of "what needs you"; the full recap lives in the hover panel (grows open with the buttons) */
+.gist { margin-top: 6px; font-size: 15px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gist.needs-you { color: var(--err-pale); }
+.gist.done { color: var(--ok-pale); }
+.row .recap { margin: 12px 16px 0; animation: none; }
+.recap:not(.fresh) .recap-head { color: color-mix(in srgb, var(--muted) 80%, transparent); }
+.row .recap { opacity: 0; transform: translateY(-6px); transition: opacity 220ms var(--ease), transform 240ms var(--ease); }
+.row:hover .recap, .row.sel .recap, .row:has(.editor) .recap { opacity: 1; transform: none; transition-delay: 180ms; }
+
+/* ======================= 📝 tasks ======================= */
+.search-row { display: flex; gap: 14px; margin-bottom: 22px; }
+.search-row .search { margin-bottom: 0; flex: 1.2; }
+.quick-add {
+  flex: 1; border: 0; outline: 0; border-radius: 16px; padding: 12px 18px; background: var(--bg); color: var(--text);
+  box-shadow: var(--pressed), inset 0 0 0 1px color-mix(in srgb, var(--task) 25%, transparent); font: inherit;
+}
+.quick-add::placeholder { color: var(--muted); }
+
+.due { font-size: 14px; font-weight: 700; padding: 4px 10px; border-radius: 999px; box-shadow: var(--raised-sm); white-space: nowrap; }
+.due.overdue { color: var(--err); box-shadow: var(--raised-sm), 0 0 0 1px color-mix(in srgb, var(--err-strong) 53%, transparent); }
+.badge.task-todo { color: var(--text); }
+.badge.task-doing { color: var(--warn); }
+.badge.task-done { color: var(--ok); }
+.row.task.done, .card.task.done { opacity: 0.75; }
+
+.subs { margin-top: 8px; font-size: 15px; color: var(--muted); }
+.subs b { color: var(--text); }
+/* 📝 steps on the card (D-411, D-433): the folded line is a button; open = the list grows in (height + fade) */
+button.subs { display: block; border: 0; background: none; padding: 0; text-align: left; font: inherit; font-size: 15px; color: var(--muted); cursor: pointer; }
+.steps.open .sub-list { margin-top: 10px; animation: open 0.25s ease-out; }
+.steps.open .sub-list > input { border: 0; border-radius: 12px; padding: 6px 12px; background: var(--bg); color: var(--text); box-shadow: var(--pressed); font: inherit; }
+.steps-add, .checkpoint-add { display: inline-block; margin-right: 10px; cursor: pointer; } /* the same chips as the links */
+/* 🐾 is dark brown: the same 4-shadow outline as the animals on light themes, but in the text colour so it reads on dark */
+.steps-add .paw { display: inline-block; --outline: color-mix(in srgb, var(--text) 70%, transparent); filter: drop-shadow(1px 0 0 var(--outline)) drop-shadow(-1px 0 0 var(--outline)) drop-shadow(0 1px 0 var(--outline)) drop-shadow(0 -1px 0 var(--outline)); }
+.dark-emoji { display: inline-block; --outline: color-mix(in srgb, var(--text) 70%, transparent); filter: drop-shadow(1px 0 0 var(--outline)) drop-shadow(-1px 0 0 var(--outline)) drop-shadow(0 1px 0 var(--outline)) drop-shadow(0 -1px 0 var(--outline)); }
+/* 📍 the checkpoint note (D-410, D-412): 2 lines + ▸ more; click = edit in place */
+.checkpoint { margin-top: 8px; font-size: 15px; color: var(--warn); cursor: text; }
+.vacation-hint { margin: 10px 0 2px; color: var(--warn); } /* 🏖️ a daily repeat due on a day off: the way out, right above [Skip this one] */
+.checkpoint .cp-text { white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.checkpoint:not(.editing) { display: flex; gap: 6px; align-items: flex-start; }
+.checkpoint.open .cp-text { display: block; }
+.checkpoint .link { flex: 0 0 auto; font-size: 13px; }
+.checkpoint.editing { display: flex; gap: 8px; align-items: flex-start; animation: open 0.25s ease-out; }
+.checkpoint.editing textarea { flex: 1; border: 0; outline: 0; border-radius: 12px; padding: 8px 12px; resize: vertical; background: var(--bg); color: var(--text); box-shadow: var(--pressed); font: inherit; font-size: 15px; }
+.target-chip {
+  margin-top: 10px; border: 0; border-radius: 999px; padding: 5px 12px; background: var(--bg); box-shadow: var(--raised-sm);
+  font-size: 14px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.target-chip:hover { color: var(--text); box-shadow: var(--raised-sm), 0 0 0 1px color-mix(in srgb, var(--c) 50%, transparent); }
+.target-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; min-width: 0; }
+.target-chips .target-chip { margin-top: 0; }
+.target-chip { transition: color 200ms var(--ease), box-shadow 200ms var(--ease); }
+a.target-chip { display: inline-block; text-decoration: none; } /* a real link (hover preview), same chip look */
+/* the highlighted link: Enter opens it, L moves it */
+.target-chip.on { color: var(--text); box-shadow: var(--raised-sm), 0 0 0 2px color-mix(in srgb, var(--c) 70%, transparent); }
+
+/* 📦 tasks wrap sessions (D-135) — a linked session's task: its own line above the summary */
+.task-line { margin-top: 10px; }
+.task-chip {
+  border: 0; border-radius: 999px; padding: 4px 12px; background: var(--bg); box-shadow: var(--raised-sm);
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; vertical-align: middle; cursor: pointer; transition: opacity 200ms var(--ease), color 200ms var(--ease), box-shadow 200ms var(--ease);
+}
+.task-chip:hover { color: var(--text); box-shadow: var(--raised-sm), 0 0 0 1px color-mix(in srgb, var(--task) 67%, transparent); }
+.task-chip.closed { color: var(--muted); font-weight: 400; opacity: 0.7; }
+.task-line { display: flex; align-items: center; gap: 8px; }
+.task-edit {
+  border: 0; border-radius: 999px; width: 30px; height: 30px; background: var(--bg); box-shadow: var(--raised-sm); color: var(--muted);
+  font-size: 14px; cursor: pointer; transition: color 150ms var(--ease), box-shadow 150ms var(--ease);
+}
+.task-edit:hover, .task-edit.on { color: var(--text); box-shadow: var(--raised-sm), 0 0 0 1px color-mix(in srgb, var(--task) 67%, transparent); }
+.task-edit.on { box-shadow: var(--pressed); }
+.task-sessions { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sess-chip {
+  border: 0; border-radius: 999px; padding: 4px 12px; background: var(--bg); box-shadow: var(--raised-sm); font: inherit; font-size: 14px;
+  color: var(--text); cursor: pointer; white-space: nowrap; transition: box-shadow 200ms var(--ease);
+}
+.sess-chip:hover { box-shadow: var(--raised-sm), 0 0 0 1px color-mix(in srgb, var(--task) 67%, transparent); }
+.sess-chip.arch { opacity: 0.6; }
+
+/* task editor — grows open like every other panel (saved motion preference) */
+.task-editor { display: grid; gap: 12px; grid-template-columns: 1fr; animation-name: open-tall; }
+@keyframes open-tall { from { opacity: 0; max-height: 0; overflow: hidden; } to { opacity: 1; max-height: 900px; overflow: hidden; } }
+.task-editor label, .task-editor .field { display: grid; grid-template-columns: 70px 1fr; gap: 12px; align-items: start; }
+.task-editor label > span, .task-editor .field > span { padding-top: 10px; font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+.task-editor select {
+  border: 0; outline: 0; border-radius: 12px; padding: 10px 12px; background: var(--bg); color: var(--text); box-shadow: var(--raised-sm); font: inherit;
+}
+.target-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.target-row input { flex: 1; }
+.sub-list { display: grid; gap: 8px; }
+.sub { display: grid; gap: 6px; }
+.sub-line { display: flex; align-items: center; gap: 10px; }
+/* 🚧 a blocker step (D-385): the switch lights up, its small editor opens under it (height + fade, never a jump) */
+.sub .sub-block-btn { opacity: 0.35; filter: grayscale(1); }
+.sub .sub-block-btn:hover { opacity: 0.8; filter: none; color: inherit; }
+.sub .sub-block-btn.on { opacity: 1; filter: none; }
+.sub.blocker:not(.done) .sub-title { box-shadow: var(--pressed), inset 3px 0 0 var(--warn); }
+.sub-block { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-left: 52px; animation: open 0.25s ease-out; }
+.sub-block select, .sub-block input { border: 0; border-radius: 10px; padding: 6px 10px; background: var(--bg); color: var(--text); box-shadow: var(--pressed); font: inherit; font-size: 14px; }
+.blocked-chip { font-size: 13px; font-weight: 700; padding: 3px 9px; border-radius: 999px; box-shadow: var(--raised-sm); white-space: nowrap; color: var(--warn); cursor: help; }
+.blocked-chip.ahead { color: var(--muted); font-weight: 600; }
+.sub .sub-title { flex: 1; padding: 6px 12px; border: 0; outline: 0; border-radius: 12px; background: var(--bg); color: var(--text); box-shadow: var(--pressed); font: inherit; } /* neumorphic on the card too, not only in the editor */
+.sub.done .sub-title { text-decoration: line-through; color: var(--muted); }
+.sub button { border: 0; background: none; color: var(--muted); }
+.sub button:hover { color: var(--err); }
+
+/* 💡 suggestions */
+.suggestions { display: grid; gap: 12px; }
+.suggestion {
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 16px; background: var(--bg);
+  box-shadow: var(--raised-sm); border-left: 3px dashed var(--warn-strong); animation: rise 280ms var(--ease) both;
+}
+.suggestion.wellness { border-left-color: var(--info); }
+.s-emoji { font-size: 26px; }
+.s-text { flex: 1; min-width: 0; }
+.link { border: 0; background: none; color: var(--muted); font-size: 13px; text-decoration: underline; }
+.link:hover { color: var(--text); }
+
+/* quorum: tasks + steps */
+.task-node { border-left: 4px solid var(--c); cursor: pointer; }
+.task-node.doing { box-shadow: var(--raised), 0 0 0 2px color-mix(in srgb, var(--warn) 40%, transparent); }
+.task-node.focus { box-shadow: var(--raised), 0 0 0 2px color-mix(in srgb, var(--c) 60%, transparent); }
+.sub-node { background: color-mix(in srgb, var(--c) 7%, var(--bg)); box-shadow: var(--raised-sm); }
+.sub-node.fin { opacity: 0.6; text-decoration: line-through; }
+.sub-node.busy { animation: rise 280ms var(--ease) both, busy-glow 2.4s ease-in-out infinite; }
+
+/* one page-wide tooltip, always ABOVE the hovered element (never under the cursor) */
+.tip-layer {
+  position: fixed; z-index: 130; max-width: 320px; padding: 8px 12px; /* on top of everything: popups (115, 120) included */ /* placed by TooltipLayer: above, else beside */
+  border-radius: 12px; background: var(--bg); box-shadow: var(--raised); color: var(--text);
+  font-size: 14px; line-height: 1.4; white-space: pre-line; pointer-events: none;
+  animation: tip-in 160ms var(--ease) both;
+}
+@keyframes tip-in { from { opacity: 0; transform: translateY(4px); } }
+.app-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.app-chip { border: 0; border-radius: 999px; padding: 6px 12px; background: var(--bg); box-shadow: var(--raised-sm); font-size: 14px; font-weight: 600; color: var(--muted); }
+.app-chip:hover { color: var(--text); }
+.app-chip.on { color: var(--text); box-shadow: var(--pressed), 0 0 0 1px color-mix(in srgb, var(--ok) 53%, transparent); }
+
+/* ======================= 🗯 the crew's debate ======================= */
+.debate { display: grid; gap: 6px; margin-top: 4px; }
+.dline { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 1.4; }
+.dline .who { flex: 0 0 22px; font-size: 16px; text-align: center; }
+.dline .say { flex: 1; padding: 5px 10px; border-radius: 12px; box-shadow: var(--pressed); color: var(--text); }
+.dline.blaze .say { border-left: 3px solid #ff7a45; }
+.dline.drift .say { border-left: 3px solid var(--info); }
+.dline.sage .say { border-left: 3px solid var(--accent-strong); }
+.dline.moma .say { border-left: 3px solid var(--ok); font-weight: 600; }
+.dline .flip { color: var(--warn); white-space: nowrap; }
+.score .votes .debate { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--light); }
+
+/* Now card: the fight grows open (height + fade, never a jump) */
+.debate-toggle { margin-top: 10px; }
+/* 🪵 Lazer's work log on a card (D-764): the fight's toggle, its own list */
+.worklog-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; opacity: 0; transition: opacity 260ms var(--ease); }
+.debate-toggle.open .worklog-list { opacity: 1; transition-delay: 120ms; }
+.worklog-list li { padding: 8px 12px; border-radius: 12px; box-shadow: var(--pressed); display: flex; flex-direction: column; gap: 3px; white-space: pre-wrap; }
+.history-list { list-style: none; margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; box-shadow: var(--pressed); display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow-y: auto; opacity: 0; transition: opacity 260ms var(--ease); }
+.debate-toggle.open .history-list { opacity: 1; transition-delay: 120ms; }
+.history-list li { font-size: 0.92em; line-height: 1.4; overflow-wrap: anywhere; }
+.debate-btn { border: 0; border-radius: 999px; padding: 5px 12px; background: var(--bg); box-shadow: var(--raised-sm); font-size: 14px; font-weight: 600; color: var(--muted); }
+.debate-btn:hover, .debate-toggle.open .debate-btn { color: var(--text); }
+.debate-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 300ms var(--ease); }
+.debate-toggle.open .debate-wrap { grid-template-rows: 1fr; }
+.debate-inner { overflow: hidden; min-height: 0; }
+.debate-inner .debate { padding: 10px 4px 4px; opacity: 0; transform: translateY(-6px); transition: opacity 220ms var(--ease), transform 240ms var(--ease); }
+.debate-toggle.open .debate-inner .debate { opacity: 1; transform: none; transition-delay: 120ms; }
+
+/* Quorum tab: the latest fight above the map */
+.fold-row { display: flex; align-items: center; gap: 14px; }
+.fold-row .fold { margin-bottom: 8px; }
+.fold-row .link { margin-bottom: 8px; }
+.fold-row .link:hover { color: var(--err); }
+
+/* quorum: whatever is working hops like Moma's UFO (same move, Moma's "thinking" speed) */
+.session-node.working .g-emoji,
+.session-node.background .g-emoji,
+.agent-node.busy .g-act,
+.task-node.doing .g-emoji,
+.sub-node.busy .g-act { display: inline-block; animation: hover-ufo 0.9s ease-in-out infinite; }
+
+/* quorum: 💧 ripple when something finishes — two soft rings + a short glow on the card */
+.ripple-at { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 5; }
+.ripple-at .ring {
+  position: absolute; left: 0; top: 0; border-radius: 50%; border: 3px solid var(--c);
+  box-shadow: 0 0 12px -2px var(--c); animation: ripple 1.5s cubic-bezier(0.1, 0.6, 0.3, 1) forwards;
+}
+.ripple-at .ring.r2 { animation-delay: 280ms; opacity: 0; }
+@keyframes ripple {
+  from { width: 24px; height: 24px; margin: -12px 0 0 -12px; opacity: 0.95; border-width: 3px; }
+  to { width: 260px; height: 260px; margin: -130px 0 0 -130px; opacity: 0; border-width: 1px; }
+}
+@keyframes done-glow { 30% { box-shadow: var(--raised), 0 0 0 2px var(--c), 0 0 34px -4px var(--c); } }
+.gnode.just-done { animation: done-glow 1.6s ease-out; }
+.task-node.done { opacity: 0.75; }
+
+/* quorum: 🗯 speech bubbles from the speakers (minds below their node, Moma beside the UFO) */
+.bubble {
+  position: absolute; z-index: 6; padding: 8px 12px; border-radius: 14px; background: var(--bg); box-shadow: var(--raised);
+  border-top: 3px solid var(--c, var(--ok)); font-size: 13px; line-height: 1.35; color: var(--text);
+  overflow: visible; /* the tail sits outside the box */
+  opacity: 0.8; transition: opacity 300ms var(--ease), box-shadow 300ms var(--ease);
+  animation: rise 320ms var(--ease) both;
+}
+.bubble::before { /* the tail, pointing at whoever is talking */
+  content: ''; position: absolute; top: -11px; left: 50%; margin-left: -8px;
+  border: 8px solid transparent; border-bottom-color: var(--c, var(--ok)); border-top: 0;
+}
+.bubble.side, .bubble.side-left { translate: 0 -50%; } /* centred on the node beside it (top = its middle); translate, not transform → the pop-in still works */
+.bubble.side { border-top: 0; border-left: 3px solid var(--ok); font-weight: 600; }
+.bubble.side::before { top: 50%; left: -11px; margin: -8px 0 0; border: 8px solid transparent; border-right-color: var(--ok); border-left: 0; }
+.bubble.now { opacity: 1; box-shadow: var(--raised), 0 0 22px -6px var(--c, var(--ok)); }
+.bubble .flip { color: var(--warn); white-space: nowrap; }
+
+/* debate replies: "↩ 🔥" = answering Blaze; the arc runs speaker → target while the line plays */
+.reply-to { opacity: 0.8; font-weight: 700; margin-right: 2px; }
+.edges .reply-arc { fill: none; stroke-width: 2.5; stroke-dasharray: 6 6; opacity: 0.9; animation: flow 0.9s linear infinite, fade-in 300ms var(--ease) both; }
+@keyframes fade-in { from { opacity: 0; } }
+
+/* 🎤 you in the fight (D-117): yellow bubble LEFT of Moma, tail pointing at the UFO */
+.bubble.you { border-top: 0; border-right: 3px solid var(--warn-strong); font-weight: 600; }
+.bubble.side-left::before { top: 50%; left: auto; right: -11px; margin: -8px 0 0; border: 8px solid transparent; border-left-color: var(--warn-strong); border-right: 0; }
+.dline.you .say { border-left: 3px solid var(--warn-strong); font-weight: 600; }
+/* 💭 waiting for my turn / the crew is thinking: muted, dots fill in (clip only — nothing moves) (D-223) */
+.bubble.thinking { font-weight: 500; font-style: italic; color: var(--muted); opacity: 1; }
+.bubble.thinking .dots { display: inline-block; animation: dots 1.4s steps(4, jump-none) infinite; }
+@keyframes dots { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+.fight-bar {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; padding: 10px 16px;
+  border-radius: 16px; box-shadow: var(--raised-sm); font-size: 15px; animation: rise 280ms var(--ease) both;
+}
+.jump-in {
+  flex: 1; min-width: 260px; border: 0; outline: 0; border-radius: 999px; padding: 8px 16px; background: var(--bg); color: var(--text);
+  box-shadow: var(--pressed), inset 0 0 0 1px color-mix(in srgb, var(--warn-strong) 27%, transparent); font: inherit; font-size: 14px;
+}
+.jump-in::placeholder { color: var(--muted); }
+/* 🌏 clicked → the box glows yellow twice so your eyes land on it */
+.jump-in.call-me { animation: call-me 1.1s var(--ease) 2; }
+@keyframes call-me {
+  0%, 100% { box-shadow: var(--pressed), inset 0 0 0 1px color-mix(in srgb, var(--warn-strong) 27%, transparent); }
+  40% { box-shadow: var(--pressed), inset 0 0 0 2px var(--warn-strong), 0 0 22px 2px color-mix(in srgb, var(--warn-strong) 53%, transparent); }
+}
+.jump-in:disabled { opacity: 0.7; cursor: progress; }
+.debate-inner .jump-in { width: 100%; margin-top: 10px; }
+
+/* Quorum: the fight bar grows open / closes — the chart below glides instead of jumping (saved motion preference) */
+.fight-bar-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 320ms var(--ease); }
+.fight-bar-wrap.open { grid-template-rows: 1fr; }
+.fight-bar-inner { overflow: hidden; min-height: 0; padding: 0 12px; margin: 0 -12px; } /* room for the bar's shadow */
+.fight-bar-wrap .fight-bar { margin: 6px 0 14px; opacity: 0; transform: translateY(-6px); transition: opacity 220ms var(--ease), transform 240ms var(--ease); animation: none; }
+.fight-bar-wrap.open .fight-bar { opacity: 1; transform: none; transition-delay: 140ms; }
+.jump-in-wrap { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 4px; }
+.jump-in-wrap .jump-in { width: 100%; }
+.jump-note { font-size: 13px; color: var(--warn); padding-left: 16px; animation: rise 220ms var(--ease) both; }
+.fight-what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+
+/* rows: the compact fight lives in the hover panel and fades in with it (D-121) — the score tooltip stays short */
+.row .debate-toggle { margin: 12px 16px 0; opacity: 0; transform: translateY(-6px); transition: opacity 220ms var(--ease), transform 240ms var(--ease); }
+.row:hover .debate-toggle, .row.sel .debate-toggle, .row:has(.editor) .debate-toggle, .row:focus-within .debate-toggle { opacity: 1; transform: none; transition-delay: 200ms; }
+.row:focus-within .actions-wrap { grid-template-rows: 1fr; } /* typing in the 🎤 box keeps the panel open */
+.row:focus-within .actions .btn { opacity: 1; transform: none; }
+
+/* quick-add: what it understood shows INSIDE the box (overlay → no layout jump while typing) — D-124 */
+.quick-add-wrap { position: relative; flex: 1; display: flex; }
+.quick-add-wrap .quick-add { flex: 1; padding-right: 230px; }
+.quick-hint {
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none;
+  font-size: 13px; font-weight: 700; color: var(--ok); white-space: nowrap; animation: fade-in 200ms var(--ease) both;
+}
+.repeat, .drag { font-size: 13px; font-weight: 700; padding: 3px 9px; border-radius: 999px; box-shadow: var(--raised-sm); white-space: nowrap; }
+.repeat { color: var(--info-soft); }
+/* ♾️ a Redox profile fits this task (D-733): looks like the other chips, presses like a button */
+.redox-fit { font: inherit; font-size: 13px; font-weight: 700; padding: 3px 9px; border: 0; border-radius: 999px; box-shadow: var(--raised-sm); white-space: nowrap; color: var(--accent); background: var(--bg); cursor: pointer; }
+.redox-fit:active { box-shadow: var(--pressed); }
+.drag { color: #c98f55; cursor: help; }
+
+/* ======================= 👽 Lazer tab ======================= */
+.lazer-tab { display: flex; flex-direction: column; height: calc(100vh - var(--top-h, 88px) - var(--foot-h, 68px) - 24px); min-height: 360px; gap: 12px; }
+.lazer-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px; border-radius: 16px; box-shadow: var(--raised-sm); }
+.lazer-head select { border: 0; outline: 0; border-radius: 10px; padding: 6px 10px; background: var(--bg); color: var(--text); box-shadow: var(--raised-sm); font: inherit; font-size: 14px; }
+.lazer-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.lazer-face { font-size: 26px; display: inline-block; }
+.lazer-face.thinking { animation: hover-ufo 0.9s ease-in-out infinite; }
+.lazer-face.waiting { filter: drop-shadow(0 0 8px var(--err-strong)); }
+
+.lazer-list { flex: 1; overflow-y: auto; padding: 22px 24px; border-radius: var(--r); box-shadow: var(--pressed); display: flex; flex-direction: column; gap: 24px; }
+.lazer-list > .tool-line + .tool-line { margin-top: -14px; } /* a run of tool lines stays one tight group */
+/* every scrollbar (the page's too): a pressed groove with a raised pill, in the theme's own colours.
+   Slim by default; the 👽 Lazer chat (and .neu-scroll without .thin) gets the wide one.
+   Trap: an element with `scrollbar-width` / `scrollbar-color` set ignores all of this in Chrome, so don't set those. */
+::-webkit-scrollbar { width: 20px; height: 20px; }
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-track {
+  margin: 14px 0; border-radius: 999px; background: var(--bg);
+  border: 4px solid transparent; background-clip: padding-box;
+  box-shadow: inset 2px 2px 4px var(--dark), inset -2px -2px 4px var(--light);
+}
+::-webkit-scrollbar-track:horizontal { margin: 0 14px; }
+::-webkit-scrollbar-thumb {
+  border-radius: 999px; border: 6px solid transparent; background-clip: padding-box;
+  background-image: linear-gradient(135deg, color-mix(in srgb, var(--text) 30%, var(--bg)), color-mix(in srgb, var(--text) 8%, var(--bg)));
+  box-shadow: inset 1px 1px 1px color-mix(in srgb, var(--text) 13%, transparent), inset -1px -1px 2px #00000055;
+}
+::-webkit-scrollbar-thumb:hover { background-image: linear-gradient(135deg, color-mix(in srgb, var(--text) 42%, var(--bg)), color-mix(in srgb, var(--text) 16%, var(--bg))); }
+::-webkit-scrollbar-thumb:active { background-image: linear-gradient(135deg, color-mix(in srgb, var(--text) 55%, var(--bg)), color-mix(in srgb, var(--text) 24%, var(--bg))); }
+:is(.lazer-list, .neu-scroll:not(.thin))::-webkit-scrollbar { width: 26px; }
+:is(.lazer-list, .neu-scroll:not(.thin))::-webkit-scrollbar-track { margin: 18px 0; border-width: 5px; }
+:is(.lazer-list, .neu-scroll:not(.thin))::-webkit-scrollbar-thumb { border-width: 8px; }
+.lazer-empty { margin: auto; text-align: center; color: var(--muted); }
+.lazer-empty .big { font-size: 64px; filter: drop-shadow(0 0 20px color-mix(in srgb, var(--glow) 33%, transparent)); }
+.starters { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 12px; }
+
+.msg { max-width: 80%; padding: 10px 14px; border-radius: 16px; line-height: 1.5; animation: rise 220ms var(--ease) both; }
+.msg.you {
+  align-self: flex-end; white-space: pre-wrap;
+  background: color-mix(in srgb, var(--text) 6%, var(--bg)); /* grey, a touch lighter than the chat */
+  border-left: 4px solid var(--warn-strong); /* your yellow = 🌏 You on the Quorum, card-style accent */
+  box-shadow: var(--raised-sm);
+}
+.msg.lazer { align-self: flex-start; display: flex; gap: 10px; box-shadow: var(--raised-sm); border-left: 4px solid var(--ok); /* 👽 green, card-style like yours */ }
+.msg.lazer .who { font-size: 20px; flex: none; } /* never squeezed → text can't slide under the 👽 */
+.msg.lazer .md { flex: 1 1 auto; }
+.md table { display: block; max-width: 100%; overflow-x: auto; } /* wide tables scroll inside the bubble */
+.lazer-list > * { flex-shrink: 0; } /* a long chat must not squash tool lines into empty bars */
+.msg.lazer.streaming .md::after { content: '▍'; animation: fade-in 600ms ease-in-out infinite alternate; color: var(--ok); }
+.md { min-width: 0; overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md table { border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+.md th, .md td { border: 1px solid var(--light); padding: 4px 8px; text-align: left; }
+.md code { background: var(--dark); padding: 1px 5px; border-radius: 6px; font-size: 0.92em; }
+.md pre { background: var(--dark); padding: 10px 12px; border-radius: 10px; overflow-x: auto; }
+.md pre code { background: none; padding: 0; }
+.md a { color: var(--info-soft); }
+
+.tool-line { align-self: flex-start; max-width: 90%; font-size: 13px; padding: 4px 10px; border-radius: 10px; box-shadow: var(--pressed); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tool-line.bad { color: var(--err); }
+.tool-line pre { white-space: pre-wrap; max-height: 240px; overflow: auto; margin: 6px 0 2px; font-size: 12px; }
+
+.perm { align-self: stretch; padding: 12px 16px; border-radius: 14px; box-shadow: var(--raised); border-left: 4px solid var(--err-strong); display: grid; gap: 8px; animation: rise 240ms var(--ease) both; }
+.perm.allowed { border-left-color: var(--ok-strong); opacity: 0.75; box-shadow: var(--raised-sm); }
+.perm.denied, .perm.gone { border-left-color: var(--light); opacity: 0.7; box-shadow: var(--raised-sm); }
+.perm code { display: block; margin-top: 6px; background: var(--dark); padding: 6px 10px; border-radius: 8px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.perm-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+.lazer-note { align-self: center; font-size: 13px; color: var(--muted); }
+
+.lazer-input { display: flex; gap: 12px; align-items: flex-end; }
+/* 🪵 "Working on" + [Auto log], at the top of Lazer's chat (D-752, D-725) */
+.working-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 6px 16px; border-radius: 14px; box-shadow: var(--pressed); font-size: 14px; }
+.working-bar .neu-select-btn { max-width: 520px; }
+.working-bar .neu-select-btn > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.working-bar .neu-select-list { max-height: 320px; overflow-y: auto; }
+.working-bar .check-row { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; }
+/* 🪵 Undo while a log isn't written yet (D-754): fades in, never snaps */
+.pending-logs { display: flex; flex-direction: column; gap: 6px; }
+.pending-log { display: flex; gap: 10px; align-items: center; padding: 6px 14px; border-radius: 12px; box-shadow: var(--raised-sm); font-size: 14px; animation: fade-up 220ms var(--ease) backwards; }
+.pending-log .btn { margin-left: auto; }
+@keyframes fade-up { from { opacity: 0; transform: translateY(6px); } }
+/* 🔮 templates (D-712): a raised list growing up out of its button */
+/* 🔮 right of the box, above Send: one column, the button as wide as Send */
+.lazer-side { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.tpl { position: relative; }
+.tpl > .btn { width: 100%; height: 40px; padding: 0; font-size: 18px; }
+.tpl > .btn.on { box-shadow: var(--pressed); }
+.tpl-menu {
+  position: absolute; right: 0; bottom: calc(100% + 10px); width: min(460px, 80vw); max-height: 60vh; overflow-y: auto; z-index: 30;
+  padding: 10px; border-radius: 16px; background: var(--bg); box-shadow: var(--raised); display: flex; flex-direction: column; gap: 4px;
+  animation: menu-up 200ms var(--ease) backwards; /* the "/" menu's own animation, below */
+}
+.tpl-menu .search { margin-bottom: 6px; }
+.tpl-row { display: flex; gap: 6px; align-items: center; }
+.tpl-pick { flex: 1; display: flex; flex-direction: column; gap: 2px; text-align: left; border: 0; border-radius: 10px; padding: 8px 10px; background: var(--bg); color: var(--text); font: inherit; cursor: pointer; }
+.tpl-pick:hover, .tpl-pick:focus-visible { background: color-mix(in srgb, var(--info) 14%, var(--bg)); box-shadow: var(--pressed); outline: none; }
+.tpl-own { display: flex; gap: 4px; }
+.tpl-new { align-self: flex-start; margin-top: 6px; }
+.tpl-edit { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.tpl-edit input, .tpl-edit textarea { border: 0; outline: 0; border-radius: 10px; padding: 8px 10px; background: var(--bg); color: var(--text); box-shadow: var(--pressed); font: inherit; resize: vertical; }
+.tpl-edit-btns { display: flex; gap: 8px; }
+.lazer-box { flex: 1; position: relative; display: flex; }
+/* "/" skills · "@" tasks & sessions — grows UP out of the box (height reveal + fade, no scale) */
+.lazer-menu {
+  position: absolute; left: 0; bottom: calc(100% + 12px); width: min(640px, 100%); z-index: 20;
+  padding: 8px; border-radius: 16px; background: var(--bg); box-shadow: var(--raised), inset 0 0 0 1px color-mix(in srgb, var(--glow) 13%, transparent);
+  display: grid; gap: 2px; animation: menu-up 200ms var(--ease) backwards;
+}
+@keyframes menu-up {
+  from { opacity: 0; clip-path: inset(100% -40px -40px -40px); }
+  to { opacity: 1; clip-path: inset(-40px); }
+}
+:is(.lazer-menu, .pick-menu) .opt {
+  display: grid; grid-template-columns: 26px auto 1fr; gap: 10px; align-items: baseline; padding: 7px 10px; border-radius: 10px; cursor: pointer;
+  transition: background 120ms var(--ease), box-shadow 120ms var(--ease);
+}
+:is(.lazer-menu, .pick-menu) .opt b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+:is(.lazer-menu, .pick-menu) .opt .muted { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+:is(.lazer-menu, .pick-menu) .opt.on { background: color-mix(in srgb, var(--glow) 10%, var(--bg)); box-shadow: var(--pressed); }
+:is(.lazer-menu, .pick-menu) .opt-icon { text-align: center; }
+:is(.lazer-menu, .pick-menu) .opt-hint { font-size: 12px; color: var(--muted); padding: 4px 10px 0; opacity: 0.8; }
+/* 🪬 the same menu in Retrox's box: his blue, not Lazer's green (only the menu: the rest of his tab keeps the glow) */
+.retrox-tab .lazer-menu { --glow: var(--info); }
+.retrox-tab .lazer-menu .opt.on { background: color-mix(in srgb, var(--glow) 16%, var(--bg)); }
+/* 📦 the task picker = the same menu, sitting in the card (not floating) */
+.pick-menu {
+  display: grid; gap: 2px; margin-top: 12px; padding: 8px; border-radius: 16px; background: var(--bg);
+  box-shadow: var(--raised), inset 0 0 0 1px color-mix(in srgb, var(--glow) 13%, transparent);
+}
+.pick-menu .pick-input {
+  min-width: 0; margin-bottom: 6px; border-radius: 12px; padding: 10px 14px;
+  box-shadow: var(--pressed), inset 0 0 0 1px color-mix(in srgb, var(--glow) 20%, transparent);
+}
+.pick-menu .opt.new b { color: var(--ok-soft); }
+.pick-menu .opt.unlink b, .pick-menu .opt.unlink .opt-icon { color: var(--err); }
+.lazer-input textarea {
+  flex: 1; border: 0; outline: 0; border-radius: 16px; padding: 12px 16px; resize: none; background: var(--bg); color: var(--text);
+  box-shadow: var(--pressed), inset 0 0 0 1px color-mix(in srgb, var(--glow) 20%, transparent); font: inherit; line-height: 1.45;
+}
+.lazer-dot { margin-left: 6px; font-size: 13px; }
+/* 🪬 Retrox thinking: a slowly turning ❄️ reads as "loading" (it turns in place, never scales) */
+.snow-spin { display: inline-block; line-height: 1; animation: snow-spin 2.4s linear infinite; }
+@keyframes snow-spin { to { transform: rotate(360deg); } }
+.lazer-dot.waiting { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--err-strong); box-shadow: 0 0 8px var(--err-strong); animation: fade-in 700ms ease-in-out infinite alternate; }
+.lazer-review { margin-top: 10px; padding: 10px 14px; border-radius: 12px; box-shadow: var(--pressed); border-left: 3px solid var(--ok); display: grid; gap: 6px; }
+
+/* Now card: more air between its sections (rows stay compact) */
+.card.now .item-head + * { margin-top: 18px; }
+.card.now :is(.task-line, .debate-toggle, .subs, .steps, .task-sessions, .target-chips, .checkpoint, .recap, .detail, .prompt, .lazer-review, .shares) { margin-top: 16px; }
+.card.now .task-sessions { gap: 10px; }
+.card.now .actions { margin-top: 22px; }
+
+/* ▴ Fold: shut the row's panel (it animates closed) and keep it shut until the mouse leaves the row */
+.row.folded.folded .actions-wrap { grid-template-rows: 0fr; transition-delay: 0ms; }
+.row.folded.folded :is(.actions .btn, .debate-toggle, .recap) { opacity: 0; transform: translateY(-6px); transition-delay: 0ms; }
+
+/* task editor footer: a clear way out (it saves as you go) */
+.editor-foot { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding-top: 6px; }
+
+/* ---- 🏆 💟 🧘 coach (Phase 7) ---- */
+.wins-strip { margin-bottom: 18px; padding: 10px 16px; border-radius: 14px; box-shadow: var(--pressed); font-size: 14px; animation: rise 260ms var(--ease) both; }
+.wins-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wins-line b { color: var(--warn-strong); }
+.wins-moma { margin-top: 4px; color: var(--muted); font-size: 13px; }
+.now-h { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; } /* the NOW card's glow needs room */
+.now-ticket { font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--accent); padding: 3px 10px; border-radius: 999px; box-shadow: var(--raised-sm); cursor: help; }
+.now-ticket.warming { color: var(--muted); font-weight: 500; }
+.bank { position: relative; }
+.bank-chip, .alarm-btn { border: 0; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 700; background: var(--bg); box-shadow: var(--raised-sm); color: var(--accent); }
+.alarm-btn { color: var(--muted); }
+.alarm-btn:hover { color: var(--text); }
+.bank-menu {
+  position: absolute; right: 0; top: calc(100% + 10px); z-index: 50; display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+  border-radius: 14px; background: var(--bg); box-shadow: var(--raised); white-space: nowrap;
+  opacity: 0; transform: translateY(-6px); pointer-events: none; transition: opacity 180ms var(--ease), transform 200ms var(--ease);
+}
+.bank-menu.open { opacity: 1; transform: none; pointer-events: auto; }
+.toast.ticket { bottom: 120px; border-left-color: var(--accent); }
+/* 🧘 the free-roaming break (D-372…D-374): the 💟 ticket floats in the stack, the Queue turns 👿 */
+.toast.break-ticket { flex-direction: column; align-items: stretch; gap: 16px; padding: 20px 22px; width: min(380px, calc(100vw - 48px)); border-left: 4px solid var(--accent); pointer-events: auto; }
+.break-ticket-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.break-head-right { display: inline-flex; align-items: center; gap: 10px; }
+.break-min { padding: 2px 10px; }
+.break-ticket-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.break-ticket-btns > * { flex: 1; justify-content: center; text-align: center; }
+/* ▾ shrunk: a chip like ⛱️ Day off; the stack lets clicks through, the chip takes them */
+.break-chip { pointer-events: auto; }
+.break-chip .break-time { font-size: 18px; }
+.break-ticket .quiz-q { font-size: 15px; margin: 0; }
+.break-ticket .quiz-fact { font-size: 14px; } /* same size as the answers: the toast's own 16 px looked too big here */
+.break-ticket .quiz-card { gap: 16px; } /* more air between the parts of a quiz; the answers keep their own tight gap */
+.break-ticket .quiz-choice { padding: 7px 11px; font-size: 14px; white-space: normal; } /* long answers wrap: `.toast button` is nowrap */
+.break-ticket > * { min-width: 0; } /* nothing inside may push the ticket wider than its 380 px */
+.break-queue { display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 48px; text-align: center; }
+.break-queue .suggestions { width: 100%; text-align: left; }
+.break-devil { font-size: 72px; }
+.break-line { color: var(--muted); max-width: 520px; }
+.break-sos { margin-top: 12px; }
+
+.break-time { font-size: 22px; font-weight: 700; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+.away-card { border-left-color: var(--accent); animation: rise 260ms var(--ease) both; }
+.away-body { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.link-btn { border: 0; background: none; padding: 0; color: var(--text); text-decoration: underline dotted; }
+.link-btn:hover { color: var(--accent); }
+
+/* ---- 🐠 the Pond (D-159…D-163) ---- */
+.pond-tab { display: flex; flex-direction: column; gap: 12px; }
+.pond-head { display: flex; align-items: center; gap: 14px; }
+.pond-head .pond-note { flex: 1; text-align: right; color: var(--accent); }
+.pond-clock { display: flex; align-items: center; gap: 8px; }
+.pond-clock .btn { animation: fade-in 200ms ease both; }
+.pond-clock-time { font-variant-numeric: tabular-nums; min-width: 112px; }
+.pond-clock-input {
+  border: 0; border-radius: 12px; padding: 6px 12px; background: var(--bg); box-shadow: var(--pressed); color: var(--text);
+  font: inherit; font-weight: 600; color-scheme: dark; animation: fade-in 200ms ease both;
+}
+.pond-scroll { position: relative; display: flex; height: calc(100vh - var(--top-h, 88px) - var(--foot-h, 68px) - 124px); min-height: 260px; overflow-x: auto; overflow-y: hidden; border-radius: 20px; box-shadow: var(--pressed); } /* sideways: a crowded pond grows wider (D-572) */
+.pond-scroll .pond-canvas { position: sticky; left: 0; top: 0; display: block; flex: none; }
+.pond-scroll > div:not(.pond-tip):not(.pond-say) { flex: none; height: 1px; }
+.pond-scroll { scrollbar-width: none; overscroll-behavior: contain; } /* no scrollbars: the wheel scrolls it sideways */
+.pond-scroll::-webkit-scrollbar { display: none; }
+.pond-scroll.bg { position: absolute; inset: 0; height: auto; border-radius: 0; box-shadow: none; overflow: hidden; opacity: 0.55; pointer-events: none; }
+.pond-tip {
+  position: absolute; z-index: 2; transform: translate(-50%, calc(-100% - 14px)); pointer-events: none; white-space: nowrap;
+  padding: 6px 10px; border-radius: 10px; background: var(--bg); box-shadow: var(--raised); font-size: 13px; animation: fade-in 150ms ease both;
+}
+/* 💬 an animal's thank-you (D-788): follows the animal (left / top set every frame), grows open + fades, never scales */
+.pond-say { position: absolute; z-index: 3; left: 0; top: 0; transform: translate(-50%, calc(-100% - 10px)); width: max-content; max-width: 300px; pointer-events: auto; cursor: pointer; transition: opacity 600ms ease; }
+.pond-say.going { opacity: 0; }
+.pond-say-in { padding: 8px 12px; border-radius: 14px; background: var(--bg); box-shadow: var(--raised); font-size: 13px; line-height: 1.4; animation: open 350ms ease-out both; }
+.pond-say-from { display: block; margin-top: 4px; font-size: 11px; opacity: 0.65; }
+
+/* ---- 📊 Stats + 🔋 energy (D-178…D-184) ---- */
+.energy-chip { border: 0; border-radius: 999px; padding: 4px 10px; font-size: 13px; background: var(--bg); box-shadow: var(--raised-sm); letter-spacing: -2px; }
+.energy-chip .small { letter-spacing: 0; }
+.pond-chip { border: 0; border-radius: 999px; padding: 4px 12px; font-size: 13px; background: var(--bg); box-shadow: var(--raised-sm); } /* same size as its 🔋 / 💟 neighbours */
+.pond-chip.on { box-shadow: var(--pressed); }
+.stats-tab { display: flex; flex-direction: column; gap: 14px; }
+.stats-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.seg { display: flex; gap: 6px; }
+.btn.on { box-shadow: var(--pressed); color: var(--text); }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px; }
+.stat-card { padding: 16px 18px; border-radius: 18px; background: var(--bg); box-shadow: var(--raised); display: flex; flex-direction: column; gap: 10px; min-width: 0; animation: rise 260ms var(--ease) both; }
+.stat-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.stat-empty { padding: 18px 4px; }
+.stat-table summary { cursor: pointer; }
+.stat-table table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+.stat-table th, .stat-table td { text-align: left; padding: 3px 6px; border-bottom: 1px solid color-mix(in srgb, var(--text) 6%, transparent); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.tile { padding: 10px 12px; border-radius: 12px; box-shadow: var(--pressed); }
+.tile-v { font-size: 18px; font-weight: 700; }
+.heat { display: grid; grid-template-columns: 34px repeat(24, 1fr); gap: 2px; }
+.heat-h { font-size: 10px; text-align: left; }
+.heat-d { align-self: center; }
+.heat-c { height: 16px; border-radius: 3px; box-shadow: var(--pressed); }
+.heat-c.on { box-shadow: none; } /* filled cells show their true colour (the inset shadow darkened the ramp) */
+.ramp-legend { display: flex; align-items: center; gap: 2px; }
+.ramp-legend span { width: 14px; height: 10px; border-radius: 2px; display: inline-block; }
+.hbars { display: flex; flex-direction: column; gap: 6px; }
+.hbar { display: grid; grid-template-columns: minmax(90px, 38%) 1fr auto; align-items: center; gap: 10px; font-size: 13px; }
+.hbar-l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hbar-track { height: 10px; border-radius: 999px; box-shadow: var(--pressed); overflow: hidden; }
+.hbar-fill { display: block; height: 100%; border-radius: 4px; }
+.hbar-v { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vbars { display: grid; gap: 2px; height: 140px; align-items: end; }
+.vbar { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; height: 100%; min-width: 0; }
+.vbar-fill { display: block; border-radius: 4px 4px 0 0; min-height: 0; }
+.vbar-v { text-align: center; color: var(--text); height: 16px; line-height: 16px; flex: none; margin-bottom: 6px; } /* a little air between the number and its bar */
+.vbar-area { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; } /* label + bar; the bar never grows into the label */
+.vbar-x { font-size: 10px; text-align: center; height: 14px; white-space: nowrap; overflow: visible; }
+.vbars.pairs .pair { display: flex; gap: 2px; align-items: flex-end; flex: 1; }
+.vbars.pairs .pair .vbar-fill { flex: 1; }
+.vbars .stack { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; } /* 🛸 crew + Moma stacked in one bar (D-229) */
+.vbars .stack .vbar-fill { flex: none; border-radius: 0; }
+.vbars .stack .vbar-fill:first-child { border-radius: 4px 4px 0 0; }
+.hero { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.hero-v { font-size: 30px; font-weight: 700; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.stack-row { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 10px; }
+.stack { display: flex; gap: 2px; height: 22px; }
+.stack-seg { display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #1d2129; border-radius: 4px; white-space: nowrap; overflow: hidden; min-width: 0; }
+
+/* ---- 👋 Phase 8: tour · ❔ menu · 📖 guide · 🔧 setup ---- */
+.btn.primary { background: var(--info); color: var(--on-color); }
+.btn.primary:hover { color: var(--on-color); filter: brightness(1.08); }
+.btn.small { padding: 4px 10px; font-size: 13px; }
+.toast { z-index: 110; } /* above the tour curtain */
+
+.tour-layer { position: fixed; inset: 0; z-index: 95; pointer-events: none; }
+.tour-dim { position: absolute; inset: 0; }
+.tour-shade { fill: rgba(14, 16, 21, 0.72); animation: fade 240ms var(--ease); }
+.tour-hole, .tour-ring { transition: x 380ms var(--ease), y 380ms var(--ease), width 380ms var(--ease), height 380ms var(--ease), left 380ms var(--ease), top 380ms var(--ease); }
+.tour-ring { position: absolute; border-radius: 12px; box-shadow: 0 0 0 2px var(--info), 0 0 28px 2px color-mix(in srgb, var(--info) 40%, transparent); }
+.tour-bubble {
+  position: absolute; pointer-events: auto; padding: 16px 18px 12px; border-radius: 18px; background: var(--bg); box-shadow: var(--raised);
+  transition: top 380ms var(--ease), left 380ms var(--ease);
+}
+.tour-body { animation: fade 260ms var(--ease) both; }
+.tour-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 17px; }
+.tour-say { margin: 8px 0; line-height: 1.45; }
+.tour-line { margin: 8px 0 12px; color: var(--muted); line-height: 1.4; }
+.tour-who { font-size: 20px; margin-right: 2px; }
+.tour-btns { display: flex; align-items: center; gap: 8px; }
+.tour-btns .link { margin-right: auto; white-space: nowrap; }
+.tour-dots { display: flex; flex-wrap: wrap; gap: 3px; margin-right: 6px; min-width: 0; }
+.tour-btns .btn { flex: 0 0 auto; }
+.tour-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--light); }
+.tour-dots span.on { background: var(--info); }
+.demo-pill {
+  position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 97; padding: 6px 14px; border-radius: 999px;
+  background: var(--warn-strong); color: var(--on-color); font-size: 13px; font-weight: 600; pointer-events: none; animation: fade 240ms var(--ease);
+}
+
+.help { position: relative; }
+.help-btn { border: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--bg); box-shadow: var(--raised-sm); font-size: 16px; }
+.help-btn.on { box-shadow: var(--pressed); }
+.help-menu {
+  position: absolute; right: 0; top: calc(100% + 10px); z-index: 50; width: 380px; max-height: 70vh; overflow: auto; padding: 8px;
+  border-radius: 16px; background: var(--bg); box-shadow: var(--raised); animation: fade 180ms var(--ease);
+}
+.help-item { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 7px 10px; border-radius: 10px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.help-item:hover { background: var(--light); }
+.help-item.main { font-size: 15px; }
+.help-sep { height: 1px; margin: 6px 4px; background: var(--light); }
+
+.guide { max-width: 760px; margin: 0 auto; padding-bottom: 120px; }
+.guide h1 { margin-bottom: 4px; }
+.guide-toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 24px; }
+.guide-toc a { color: var(--text); text-decoration: none; padding: 5px 12px; border-radius: 999px; box-shadow: var(--raised-sm); font-size: 14px; }
+/* 📖 Guide page: the contents chips sit in a sunken box on the left and stay in view while you scroll (Settings keeps its row) */
+.guide.guide-page { max-width: 1040px; display: grid; grid-template-columns: 240px minmax(0, 760px); gap: 32px; justify-content: center; }
+.guide-toc.guide-side {
+  order: -1; position: sticky; top: calc(var(--top-h, 0px) + 16px); align-self: start; flex-direction: column; align-items: flex-start; flex-wrap: nowrap; gap: 8px;
+  margin: 76px 0 0; padding: 16px 6px 16px 16px; border-radius: var(--r); box-shadow: var(--pressed); overflow-y: auto;
+  max-height: calc(100vh - var(--top-h, 0px) - var(--foot-h, 68px) - 28px); /* below the sticky header, above the fixed footer (measured) */
+}
+.guide-toc.guide-side a { padding: 3px 11px; font-size: 13.5px; }
+@media (max-width: 1100px) { .guide.guide-page { display: flex; flex-direction: column; gap: 0; max-width: 760px; } .guide-toc.guide-side { order: -1; position: static; flex-direction: row; flex-wrap: wrap; margin: 0 0 18px; max-height: none; overflow: visible; } }
+.guide-sec { padding: 14px 20px; margin-bottom: 18px; border-radius: var(--r); box-shadow: var(--raised-sm); scroll-margin-top: calc(var(--top-h, 0px) + 16px); }
+.guide-sec.focus { box-shadow: var(--raised-sm), 0 0 0 2px var(--info); }
+.guide-sec h2 { display: flex; align-items: center; gap: 12px; margin: 4px 0 8px; font-size: 20px; }
+.guide-sec h2 .btn { margin-left: auto; }
+.guide-sec p { line-height: 1.5; }
+.guide-who { line-height: 1.5; margin: 0; padding-left: 1.2em; }
+.guide-who li { margin: 6px 0; }
+.guide-author { margin-top: 40px; }
+
+.setup-wrap { position: fixed; inset: 0; z-index: 92; display: grid; place-items: center; background: rgba(14, 16, 21, 0.6); animation: fade 220ms var(--ease); }
+.setup-card { width: min(600px, 92vw); padding: 22px 26px; border-radius: var(--r); background: var(--bg); box-shadow: var(--raised); animation: rise 260ms var(--ease) both; }
+.setup-card h2 { margin: 0 0 6px; }
+.setup-list { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 10px; }
+.setup-list li { display: grid; grid-template-columns: 28px 190px 1fr auto; align-items: center; gap: 10px; }
+.setup-mark { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: var(--on-color); }
+.setup-mark.ok { background: var(--ok-strong); }
+.setup-mark.no { background: var(--err-strong); }
+.setup-mark.unk { background: var(--light); color: var(--text); }
+.setup-name { font-weight: 600; }
+.setup-btns { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 8px; }
+.setup-btns .link { margin-right: auto; }
+.guide-sec h2 { text-transform: none; letter-spacing: normal; color: var(--text); }
+.msg-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.msg-warn { margin-right: auto; font-size: 13px; line-height: 1.35; }
+.send-wrap { position: relative; }
+.send-confirm { /* above the button: the cursor sits below */
+  position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 30; width: 320px; display: grid; gap: 6px; padding: 12px 14px;
+  border-radius: 14px; background: var(--bg); box-shadow: var(--raised); border-left: 4px solid var(--warn-strong); animation: fade 160ms var(--ease);
+}
+.send-confirm-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+/* ---- ⚙ Settings (D-197) ---- */
+.settings .guide-sec .seg { flex-wrap: wrap; margin: 6px 0 4px; }
+.settings-hours { display: flex; gap: 18px; margin-top: 12px; }
+.settings-hours select {
+  margin-left: 6px; border: 0; border-radius: 10px; padding: 6px 10px; background: var(--bg); box-shadow: var(--pressed); color: var(--text); font: inherit; color-scheme: dark;
+}
+.settings-row { display: flex; align-items: center; gap: 14px; margin: 8px 0; flex-wrap: wrap; }
+.settings-row > span:first-child, .settings-row > .check-row:first-child { min-width: 150px; }
+/* unticked (D-654): its related inputs are disabled; no dimming, a dim line read as "the whole row is dead" */
+.settings-row input:disabled { cursor: not-allowed; }
+.check-row:has(> input:disabled) { cursor: not-allowed; }
+.settings-num { display: inline-flex; align-items: center; gap: 8px; }
+.settings-num input {
+  width: 74px; border: 0; border-radius: 10px; padding: 6px 10px; background: var(--bg); box-shadow: var(--pressed); color: var(--text); font: inherit; color-scheme: dark;
+}
+
+/* ---- 🎨 ⚙ theme preview cards: each one is painted in its own theme ---- */
+.theme-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; margin-top: 10px; }
+.theme-card { border: 0; padding: 0; border-radius: 16px; background: none; box-shadow: var(--raised-sm); overflow: hidden; text-align: left; }
+.theme-card.on { box-shadow: var(--pressed), 0 0 0 2px var(--info); }
+.theme-card .mini { display: block; padding: 12px; background: var(--bg); color: var(--text); }
+.theme-card .mini-row { display: flex; align-items: center; gap: 8px; }
+.theme-card .mini-btn { padding: 2px 10px; border-radius: 10px; box-shadow: var(--raised-sm); font-size: 13px; font-weight: 600; }
+.theme-card .mini-dots { display: flex; gap: 5px; margin-top: 10px; }
+.theme-card .mini-dots i { width: 10px; height: 10px; border-radius: 50%; }
+.theme-card .mini-muted { color: var(--muted); font-size: 12px; margin-top: 6px; }
+.theme-card .split { display: grid; grid-template-columns: 1fr 1fr; }
+.theme-card .name { display: block; padding: 8px 12px; font-weight: 600; font-size: 14px; color: var(--text); background: var(--bg); }
+
+/* ---- header, right side: as big as the tabs on the left (same padding, corners, font size → same height) ---- */
+/* ⛽ Claude's plan limits, footer only (D-649, D-650): dims when the number is old, red near the ⚙ warning line */
+.usage-line { transition: opacity 200ms var(--ease), color 200ms var(--ease); }
+.usage-line.hot { color: var(--err); }
+.usage-line.stale { opacity: 0.55; }
+.meta :is(.energy-chip, .lens-chip, .pond-chip, .bank-chip, .alarm-btn, .moma-switch, .ghost-btn) { padding: 8px 16px; border-radius: 14px; font-size: 17px; line-height: 1.5; }
+.meta .moma-switch label { font-size: 17px; }
+.meta .help-btn { width: auto; height: auto; min-width: 46px; padding: 8px 12px; border-radius: 14px; font-size: 17px; line-height: 1.5; }
+
+/* ---- 🏷️ tags + 🕶️ lenses (Phase 12, wiki/tags.md) ------------------------------------------------------------- */
+.sq-purple { --sq: #a57bff; } .sq-brown { --sq: #b07a4a; } .sq-red { --sq: #ff4f5e; } .sq-blue { --sq: #4c8dff; }
+.sq-yellow { --sq: #ffd23f; } .sq-orange { --sq: #ff8a3d; } .sq-green { --sq: #4fd36b; }
+/* a luggage tag (D-248): pointed end + a punched hole, tinted by its square; from the task = faded + 📦 */
+.ltag {
+  position: relative; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px 0 19px;
+  font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; border-radius: 0 7px 7px 0;
+  background: color-mix(in srgb, var(--sq) 34%, var(--bg));
+  clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%);
+  transition: opacity 200ms var(--ease), background 200ms var(--ease);
+}
+.ltag::before {
+  content: ''; position: absolute; left: 9px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%;
+  background: var(--bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sq) 80%, var(--text));
+}
+.ltag-sq { font-size: 11px; line-height: 1; }
+.ltag.from-task { background: color-mix(in srgb, var(--sq) 14%, var(--bg)); color: var(--muted); font-weight: 500; opacity: 0.8; }
+.ltag-box { font-size: 11px; }
+.ltag-x { border: 0; background: none; padding: 0 0 0 2px; color: var(--muted); font-size: 11px; cursor: pointer; }
+.ltag-x:hover { color: var(--text); }
+/* at the bottom of the card, above the buttons — never inline in the title row */
+.tag-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.tag-row.editing { align-items: flex-start; } /* the ✓ and faded chips stay level with the box while the options list hangs below */
+/* rows: the panel is widened 16px into the card padding (button shadows) → step back in, like the debate toggle; fades in with it */
+.row .actions-inner > .tag-row { margin: 12px 16px 0; opacity: 0; transform: translateY(-6px); transition: opacity 220ms var(--ease), transform 240ms var(--ease); }
+.row:hover .actions-inner > .tag-row, .row.sel .actions-inner > .tag-row, .row:has(.editor) .actions-inner > .tag-row, .row:focus-within .actions-inner > .tag-row { opacity: 1; transform: none; transition-delay: 200ms; }
+.tag-edit {
+  border: 0; border-radius: 999px; padding: 5px 12px; background: var(--bg); box-shadow: var(--raised-sm); color: var(--muted);
+  font: inherit; font-size: 14px; cursor: pointer; transition: color 150ms var(--ease), box-shadow 150ms var(--ease);
+}
+.tag-edit:hover, .tag-edit.on { color: var(--text); box-shadow: var(--raised-sm), 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
+
+/* THE picker (D-255): chips + a box, options below; inline (editor, ⚙) = options only while you're in it */
+.tag-picker { display: grid; gap: 2px; min-width: 0; }
+.tag-picked { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tag-picked .pick-input { flex: 1; min-width: 180px; margin-bottom: 0; }
+.inline-pick { flex: 1; }
+.inline-pick .pick-input {
+  border: 0; outline: 0; border-radius: 12px; padding: 8px 12px; background: var(--bg); color: var(--text); box-shadow: var(--pressed); font: inherit;
+}
+/* the inline ✓: same height + corners as the box beside it (padding + font match), raised where the box is sunken */
+.tag-done { flex: 0 0 auto; border: 0; border-radius: 12px; padding: 8px 14px; background: var(--bg); color: var(--ok); box-shadow: var(--raised-sm); font: inherit; font-weight: 700; cursor: pointer; }
+.tag-done:hover { box-shadow: var(--raised-sm), 0 0 0 1px color-mix(in srgb, var(--ok) 60%, transparent); }
+.tag-done:active { box-shadow: var(--pressed); }
+.tag-picker .opt {
+  display: grid; grid-template-columns: 26px auto 1fr; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 10px; cursor: pointer;
+  transition: background 120ms var(--ease), box-shadow 120ms var(--ease);
+}
+.tag-picker .opt.on { background: var(--bg); box-shadow: var(--pressed); }
+.tag-picker .opt .muted { font-size: 12px; }
+.tag-picker .opt-icon { text-align: center; }
+.tag-picker .opt-hint { font-size: 12px; color: var(--muted); padding: 4px 10px 0; opacity: 0.8; }
+.inline-pick .opt, .inline-pick .opt-hint { display: none; }
+.inline-pick:focus-within .opt { display: grid; animation: fade-in 160ms var(--ease) both; }
+.squares { display: inline-flex; gap: 2px; }
+.sq { border: 0; background: none; padding: 2px 4px; border-radius: 7px; font-size: 16px; line-height: 1.2; cursor: pointer; opacity: 0.7; transition: opacity 120ms var(--ease), box-shadow 120ms var(--ease); }
+.sq:hover { opacity: 1; }
+.sq.on { opacity: 1; box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 70%, transparent); }
+
+/* 🕶️ the header chip (D-250) + its menu */
+.lens-chip { border: 0; border-radius: 999px; padding: 4px 12px; font-size: 13px; background: var(--bg); box-shadow: var(--raised-sm); color: var(--text); white-space: nowrap; }
+.lens-chip.on { box-shadow: var(--pressed); color: var(--accent); font-weight: 700; }
+.lens-menu { flex-direction: column; align-items: stretch; gap: 4px; min-width: 220px; }
+.lens-opt {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border: 0; border-radius: 10px; padding: 8px 12px;
+  background: var(--bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: box-shadow 120ms var(--ease);
+}
+.lens-opt:hover { box-shadow: var(--raised-sm); }
+.lens-opt.on { box-shadow: var(--pressed); font-weight: 700; }
+.lens-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lens-opt.new { color: var(--muted); }
+
+/* ⚙ 🕶️ Lenses + tags */
+.lens-list { display: grid; gap: 12px; margin-bottom: 8px; justify-items: start; }
+.lens-card { justify-self: stretch; padding: 12px 16px; border-radius: 18px; box-shadow: var(--raised-sm); transition: box-shadow 200ms var(--ease); }
+.lens-card.on { box-shadow: var(--raised-sm), 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
+.lens-card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+:is(.lens-name, .tag-name) {
+  border: 0; outline: 0; border-radius: 10px; padding: 6px 10px; background: var(--bg); color: var(--text); box-shadow: var(--pressed); font: inherit;
+}
+.lens-name { flex: 1; min-width: 140px; font-weight: 700; }
+.tag-name { width: 170px; }
+/* one grid for all rows (display: contents) → chip · name · colours · 🗑 line up whatever the name length */
+.tag-admin { display: grid; grid-template-columns: auto auto auto auto auto; justify-content: start; align-items: center; gap: 8px 12px; }
+.tag-admin-row { display: contents; }
+.tag-admin .ltag { justify-self: start; max-width: 260px; }
+.ltag-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 🏷️ quick-add: the tags it will get, in a pill floating under the box (overlays, never pushes the page) */
+.quick-tags {
+  position: absolute; left: 14px; top: calc(100% + 6px); z-index: 30; pointer-events: none; max-width: calc(100% - 28px);
+  padding: 4px 12px; border-radius: 999px; background: var(--bg); box-shadow: var(--raised-sm);
+  font-size: 13px; font-weight: 700; color: var(--ok); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  animation: fade-in 200ms var(--ease) both;
+}
+.quick-tags.warn { color: var(--warn); }
+/* ⚙ lens card: each label on its own line, its picker under it (both pickers line up) */
+.lens-field { display: grid; gap: 6px; margin-top: 12px; }
+.lens-label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.lens-copy, .help-q {
+  border: 0; border-radius: 999px; min-width: 26px; height: 26px; padding: 0 6px; background: var(--bg); box-shadow: var(--raised-sm);
+  color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: color 150ms var(--ease), box-shadow 150ms var(--ease), opacity 150ms var(--ease);
+}
+.lens-copy:hover:not(:disabled), .help-q:hover { color: var(--text); box-shadow: var(--raised-sm), 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
+.lens-copy:disabled { opacity: 0.4; cursor: default; }
+.help-q { cursor: help; }
+.card.now > .tag-row { margin-top: 16px; } /* same rhythm as the Now card's other lines */
+.tag-admin .btn.off { opacity: 0.35; cursor: default; box-shadow: none; } /* 🕶️ + when a lens with that name exists: greyed, keeps its tooltip */
+.settings .tags-h { margin-top: 32px; } /* breathing room after the lens cards */
+
+/* ---- 🧮 lens rules (Phase 12b, D-260…D-269) ---------------------------------------------------------------------- */
+/* ⬜ untagged = the system tag (D-262): its square follows the theme */
+.sq-untagged { --sq: #e4e7ee; }
+:root:is([data-theme="light"], [data-theme="pink"]) .sq-untagged { --sq: #2b303b; }
+.sys-sq::before { content: '⬜'; }
+:root:is([data-theme="light"], [data-theme="pink"]) .sys-sq::before { content: '⬛'; }
+/* the rule box: the input's own text is see-through; the copy behind it paints each piece (same font + padding = same spots) */
+.expr-box { display: grid; gap: 4px; }
+.expr-wrap { position: relative; border-radius: 12px; background: var(--bg); box-shadow: var(--pressed); transition: box-shadow 160ms var(--ease); }
+.expr-wrap.bad { box-shadow: var(--pressed), inset 0 0 0 1px color-mix(in srgb, var(--err) 55%, transparent); }
+.expr-mirror, .expr-input {
+  font: inherit; font-size: 15px; line-height: 22px; letter-spacing: normal; padding: 9px 14px; white-space: pre; border: 0; margin: 0;
+}
+.expr-mirror { position: absolute; inset: 0; overflow: hidden; color: var(--text); pointer-events: none; }
+.expr-input { position: relative; display: block; width: 100%; box-sizing: border-box; background: transparent; color: transparent; caret-color: var(--text); outline: 0; }
+.expr-input::placeholder { color: var(--muted); opacity: 0.7; }
+.expr-input::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: transparent; }
+.ex-tag { border-radius: 4px; background: color-mix(in srgb, var(--sq) 32%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--sq) 32%, transparent); }
+.ex-op { color: var(--accent); }
+.ex-paren { color: var(--muted); }
+.ex-unknown { color: var(--err); }
+.ex-err { text-decoration: underline wavy var(--err-strong); text-decoration-skip-ink: none; text-underline-offset: 5px; }
+.expr-sugg {
+  position: absolute; left: 8px; top: calc(100% + 6px); z-index: 30; display: grid; gap: 2px; padding: 6px; border-radius: 14px;
+  background: var(--bg); box-shadow: var(--raised); animation: fade-in 140ms var(--ease) both;
+}
+.expr-sugg .opt { padding: 4px 8px; border-radius: 9px; cursor: pointer; }
+.expr-sugg .opt.on { box-shadow: var(--pressed); }
+.expr-line { min-height: 18px; padding-left: 4px; }
+.lens-warn { color: var(--warn); padding-left: 4px; }
+.lens-rule { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ======================= 🧶 stuck + 📚 learning (Phase 13) ======================= */
+.new-to-me { font-size: 13px; font-weight: 700; padding: 3px 9px; border-radius: 999px; box-shadow: var(--raised-sm); white-space: nowrap; color: var(--ok); cursor: help; }
+.feel-chip { font-size: 13px; font-weight: 700; padding: 3px 9px; border-radius: 999px; box-shadow: var(--raised-sm); white-space: nowrap; cursor: help; animation: fade 260ms var(--ease); } /* 🥪 D-774 */
+.feel-chip.ugh { color: var(--warn); }
+.feel-chip.like { color: #ff8fc7; }
+.effort .learn-min { color: var(--ok); }
+/* ☑️ new to me: a real checkbox + a plain caption (the editor's label / input styles would turn it into a text box) */
+.task-editor .check-line { display: flex; align-items: center; gap: 10px; padding-top: 6px; cursor: pointer; }
+.task-editor .check-line > span { padding: 0; font-size: 14px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); }
+.spots { display: grid; gap: 10px; }
+.spot-add { padding: 10px 14px; border: 0; border-radius: 12px; background: var(--bg); color: var(--text); font: inherit; box-shadow: var(--pressed); }
+.spot-list { display: grid; gap: 6px; }
+.spot-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 12px; box-shadow: var(--raised-sm); animation: open-tall 220ms var(--ease) both; }
+.spot-row .spot-text { flex: 1; min-width: 0; cursor: text; }
+.spot-row input.spot-text { padding: 6px 10px; border: 0; border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; box-shadow: var(--pressed); }
+.spot-row .spot-meta { white-space: nowrap; }
+.spot-pages { display: flex; align-items: center; gap: 10px; }
+/* 🗑 every delete is red (the rows' own muted ✕ rules lose to these) */
+.btn.danger, .link.danger, .note button.danger, .sub button.danger { color: var(--err); }
+.link.danger:hover, .note button.danger:hover, .sub button.danger:hover { color: var(--err-strong); }
+/* ⠿ reorder steps: drag the grip, or ▲ ▼ */
+.sub-grip { cursor: grab; color: var(--muted); user-select: none; padding: 0 2px; }
+.sub.dragging { opacity: 0.45; }
+.sub.drop-here { box-shadow: inset 0 2px 0 var(--info); border-radius: 6px; }
+.sub button:disabled { opacity: 0.3; cursor: default; }
+.tag-pick-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.tag-pick-foot .opt-hint { flex: 1; min-width: 200px; }
+
+/* 🧱 the floating stack (D-431, D-474): toasts, the 💟 ticket and the ⛱️ chip stack bottom-right, newest on top */
+.float-stack { position: fixed; right: 24px; bottom: 48px; z-index: 110; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
+.float-stack > * { pointer-events: auto; }
+.float-stack .toast { position: static; }
+.float-stack .toast.ticket { bottom: auto; }
+.dayoff-chip { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 16px; border-radius: 999px; box-shadow: var(--raised); font-weight: 700; animation: fade 260ms var(--ease); }
+.dayoff-chip .btn { padding: 4px 10px; }
+/* 🎃 trick of the week (D-776): a foldable section above the queue; open = a card that grows in (height + fade, never a scale) */
+.trick-sec { margin-bottom: 22px; }
+.trick-sec .fold { margin-bottom: 4px; }
+.trick-sec .fold b { color: var(--text); }
+.trick-card { display: flex; align-items: flex-start; gap: 14px; padding: 12px 16px; border-radius: 16px; background: var(--bg); box-shadow: var(--raised-sm); border-left: 3px solid #ff9a3c; }
+.trick-body { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.trick-try { color: var(--text); }
+.trick-why { display: block; margin-top: 6px; font-style: italic; }
+a.nav.trick-more, .trick-more { justify-self: start; font-size: 13px; color: var(--accent); }
+.trick-acts { display: flex; gap: 8px; }
+.trick-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 320ms var(--ease), opacity 260ms var(--ease); }
+.trick-fold.open { grid-template-rows: 1fr; opacity: 1; }
+/* overflow clips the card shadow: pad the clip box out (and pull it back with negative margins) so the shadow fits */
+.trick-fold-in { overflow: hidden; min-height: 0; padding: 4px 14px 14px; margin: -4px -14px -14px; }
+
+/* 📅 the Calendar tab (D-427, D-457): a month grid, icons only in the cells; the chosen day's list below */
+.calendar-tab { display: flex; flex-direction: column; gap: 16px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 20px; }
+.cal-nav { display: flex; gap: 8px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+.cal-wd { text-align: center; font-size: 13px; color: var(--muted); }
+.cal-day { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 72px; padding: 8px 10px; border: 0; border-radius: 14px; background: var(--bg); color: var(--text); box-shadow: var(--raised-sm); font: inherit; cursor: pointer; text-align: left; }
+/* a lit top-left edge: the cards stand out from the page on every theme */
+.cal-day { border-top: 1px solid color-mix(in srgb, var(--text) 16%, transparent); border-left: 1px solid color-mix(in srgb, var(--text) 16%, transparent); }
+.cal-day:hover { box-shadow: var(--raised); }
+.cal-day.other { opacity: 0.4; }
+.cal-day.weekend .cal-num { color: var(--muted); }
+.cal-day.today .cal-num { color: var(--accent); font-weight: 800; }
+.cal-day.today { box-shadow: var(--raised-sm), inset 0 0 0 2px var(--accent); }
+.cal-day.sel, .cal-day.range { box-shadow: var(--pressed); }
+.cal-day.off { background: color-mix(in srgb, var(--warn) 10%, var(--bg)); }
+.cal-num { font-size: 14px; }
+.cal-icons { display: flex; flex-wrap: wrap; gap: 3px; font-size: 15px; }
+.cal-list { animation: open 0.25s ease-out; }
+.cal-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 6px 0 12px; }
+.cal-items { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.cal-items .hidden-item { color: var(--muted); font-style: italic; opacity: 0.7; }
+.cal-wins { font-size: 20px; letter-spacing: 2px; }
+.warn-text { color: var(--warn); font-size: 13px; }
+
+/* 🪬 Retrox (D-514): chat left, live chart right; ⇥ Full width folds the chat away */
+.retrox-tab { display: flex; flex-direction: column; height: calc(100vh - var(--top-h, 88px) - var(--foot-h, 68px) - 24px); min-height: 360px; gap: 12px; width: 100%; max-width: 1680px; margin: 0 auto; }
+.retro-item { font-weight: 600; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.retrox-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 18px; transition: grid-template-columns 320ms var(--ease), gap 320ms var(--ease); }
+.retrox-tab.wide .retrox-body { grid-template-columns: minmax(0, 0fr) minmax(0, 1fr); gap: 0; }
+/* clipped so the chat can fold to 0 width (⇥ Full width); the clip reaches 20px past the edge, or it cuts the buttons'
+   raised shadows off (overflow: hidden did) */
+.retrox-chat { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow: clip; overflow-clip-margin: 20px; transition: opacity 240ms var(--ease); }
+.retrox-tab.wide .retrox-chat { opacity: 0; pointer-events: none; }
+.retrox-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.retrox-side-head { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 4px; }
+.retrox-wide-btn { margin-left: auto; }
+.retrox-side-body { flex: 1; min-height: 0; overflow: auto; border-radius: var(--r); box-shadow: var(--pressed); padding: 22px; }
+.msg.retrox { align-self: flex-start; display: flex; gap: 10px; box-shadow: var(--raised-sm); border-left: 4px solid var(--info); /* 🪬 cold blue */ }
+.msg.retrox .who { font-size: 20px; flex: none; }
+.msg.retrox .md { flex: 1 1 auto; min-width: 0; display: grid; gap: 8px; justify-items: start; }
+.msg.retrox.streaming .md::after { content: '▍'; animation: fade-in 600ms ease-in-out infinite alternate; color: var(--info); }
+.msg.retrox blockquote { margin: 6px 0; padding-left: 10px; border-left: 2px solid var(--info); color: var(--muted); }
+.retro-final { white-space: nowrap; }
+.flow-warn { color: var(--warn); font-size: 13px; }
+.ok-text { color: var(--ok); }
+
+/* the first "message": finished items, searchable (D-492); ✅ retro'd · ❗ chats gone · hidden by the lens (D-561) */
+.retro-pick { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.retro-pick-intro { margin: 4px 6px 0; color: var(--muted); }
+.retro-pick-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--r); box-shadow: var(--pressed); }
+/* choosing ≠ starting (a retro costs tokens): the chosen row stays pressed in, ▶ Start below does it */
+.retro-opt:not(:disabled):not(.on):hover { background: color-mix(in srgb, var(--info) 6%, var(--bg)); }
+.retro-pick-go { display: flex; gap: 14px; align-items: center; padding: 4px 6px 2px; min-height: 44px; }
+.retro-pick-chosen { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: opacity 200ms var(--ease); }
+.retro-start { --c: var(--info); flex: none; height: 40px; padding: 0 18px; font-weight: 600; }
+.retro-pick-go.ready .retro-start:not(:disabled) { color: var(--info); }
+.retro-opt {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; flex-shrink: 0;
+  text-align: left; border: 0; background: var(--bg); color: var(--text); font: inherit; padding: 10px 14px; border-radius: 12px; cursor: pointer; box-shadow: var(--raised-sm);
+}
+.retro-opt b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 🪬 his blue, like the "/" menu in his box (Lazer's lists are green) */
+.retro-opt.on { box-shadow: var(--pressed); background: color-mix(in srgb, var(--info) 14%, var(--bg)); }
+/* 🔁 one row per repeating series; its older copies grow open below it, indented (D-604) */
+.retro-series { display: flex; flex-direction: column; flex-shrink: 0; }
+.retro-series-head { display: flex; gap: 10px; align-items: center; }
+.retro-series-head .retro-opt { flex: 1; min-width: 0; }
+.retro-series-toggle { flex: none; align-self: stretch; min-width: 34px; font-size: 14px; }
+.retro-series-count { color: var(--info); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.retro-series-wrap { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 280ms var(--ease), opacity 280ms var(--ease); }
+.retro-series-wrap.open { grid-template-rows: 1fr; opacity: 1; }
+/* the padding gives the rows' raised shadows room inside the clip */
+.retro-series-wrap > div { overflow: hidden; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 0 44px 0 28px; }
+.retro-series-wrap.open > div { padding-top: 10px; padding-bottom: 6px; }
+.retro-pick-search { display: flex; gap: 16px; align-items: center; margin-bottom: 10px; }
+.retro-pick-search .search { flex: 1; margin: 0; }
+.retro-filter { display: flex; gap: 8px; align-items: center; white-space: nowrap; cursor: pointer; user-select: none; }
+.retro-opt:disabled { cursor: default; box-shadow: none; color: var(--muted); font-style: italic; opacity: 0.7; }
+.retro-opt-emoji { font-size: 20px; text-align: center; }
+.retro-opt-marks { display: flex; gap: 4px; }
+
+/* 🗺️ the chart (D-499, D-500, D-515): agent steps share one colour, 🚧 their own, our arrows on dagre's points */
+.flow { display: flex; flex-direction: column; gap: 12px; }
+.flow-crumb { display: flex; gap: 10px; align-items: center; }
+.flow-canvas { position: relative; margin: 0 auto; flex: none; animation: fade-in 260ms var(--ease) both; }
+.flow-svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.flow-edge { fill: none; stroke: color-mix(in srgb, var(--text) 45%, var(--bg)); stroke-width: 1.6; }
+.flow-edge.back { stroke: var(--accent); }
+.flow-edge.jump { stroke: var(--warn); stroke-dasharray: 6 5; }
+.flow-head { fill: color-mix(in srgb, var(--text) 55%, var(--bg)); }
+.flow-diamond { fill: var(--bg); stroke: color-mix(in srgb, var(--accent) 75%, var(--bg)); stroke-width: 1.6; }
+.flow-node {
+  position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px 12px;
+  border: 0; border-radius: 12px; font: inherit; font-size: 13px; line-height: 18px; background: var(--bg); color: var(--text); box-shadow: var(--raised-sm);
+}
+.flow-node :is(.flow-icon) { margin-right: 4px; }
+.flow-node.k-agent, .flow-node.k-check { background: color-mix(in srgb, var(--info) 24%, var(--bg)); }
+.flow-node.k-wait { background: color-mix(in srgb, var(--warn) 26%, var(--bg)); }
+/* 🗺️ Redox's chart for one task vs its profile (D-699): an outline, never a size change */
+.flow-node.mark-new { outline: 2.5px solid var(--ok); outline-offset: 3px; }
+.flow-node.mark-changed { outline: 2.5px dashed var(--warn); outline-offset: 3px; }
+.flow-node.k-cond { background: none; box-shadow: none; padding: 0; }
+.flow-node.k-cond > span { max-width: 54%; } /* a diamond's text sits in its middle half */
+.flow-node:is(.k-start, .k-end) { border-radius: 999px; font-weight: 600; }
+.flow-node.k-call { cursor: pointer; outline: 2px dashed color-mix(in srgb, var(--info) 65%, var(--bg)); outline-offset: -5px; }
+.flow-node.k-call:hover { box-shadow: var(--pressed); }
+.flow-prompt { cursor: help; margin-left: 4px; }
+/* 🔰 🌟 the small labels under a step (D-892…D-898) */
+.flow-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 5px; margin-top: 8px; }
+/* flat on purpose: a shadow on each label spilled over the row next to it */
+.flow-tag { display: inline-block; padding: 0 7px; border-radius: 999px; font-size: 11px; line-height: 16px; white-space: nowrap; color: var(--text); background: color-mix(in srgb, var(--text) 12%, transparent); }
+.flow-tag.inherited { opacity: 0.75; font-style: italic; } /* 🔰 from the main chat, not the step itself */
+/* ▶️ a live run (D-901): now = outlined, needs you = red outline, done = calm, not reached = faded */
+.flow-live { display: block; margin-top: 4px; font-size: 11px; font-weight: 700; line-height: 16px; }
+/* soft motion only (no scale): working breathes blue, needs-you breathes red, slower; a step just done glows green once */
+.flow-node.live-now { outline: 3px solid var(--info); outline-offset: 3px; animation: live-breathe 2.4s ease-in-out infinite; --glow: var(--info); }
+.flow-node.live-needs-you { outline: 3px solid var(--err); outline-offset: 3px; animation: live-breathe 3.2s ease-in-out infinite; --glow: var(--err); }
+.flow-node.live-done { opacity: 0.85; animation: live-done 1.6s ease-out; }
+@keyframes live-breathe { 50% { box-shadow: var(--raised-sm), 0 0 22px -2px var(--glow); outline-color: color-mix(in srgb, var(--glow) 55%, transparent); } }
+@keyframes live-done { from { box-shadow: var(--raised-sm), 0 0 26px -2px var(--ok); opacity: 1; } }
+/* the status line fades in each time it changes (it is keyed by its state) */
+.flow-live { animation: fade-in 500ms var(--ease); }
+/* the arrows into a working step flow, like the Quorum's busy lines */
+.flow-edge.live-in { stroke: var(--info); stroke-dasharray: 8 6; animation: flow 1.2s linear infinite; }
+.flow-node.live-todo { opacity: 0.5; }
+.flow-node:is(.live-now, .live-needs-you, .live-done, .live-todo) { transition: opacity 400ms var(--ease), outline-color 400ms var(--ease); }
+.flow-bar { position: absolute; border-radius: 4px; background: color-mix(in srgb, var(--text) 50%, var(--bg)); }
+
+/* ❓ the legend: the chart's own boxes, in the page's flow instead of placed by dagre */
+.legend-btn { margin-left: auto; min-width: 28px; font-weight: 700; }
+.legend-btn.on { box-shadow: var(--pressed); color: var(--accent); }
+.legend-btn + .retrox-wide-btn { margin-left: 0; }
+.legend-wrap { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 300ms var(--ease), opacity 300ms var(--ease), margin 300ms var(--ease); }
+.legend-wrap.open { grid-template-rows: 1fr; opacity: 1; margin-bottom: 20px; }
+.legend-wrap > div { overflow: hidden; min-height: 0; padding: 0 8px; }
+.legend-wrap.open > div { padding: 8px; }
+.flow-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px 22px; padding: 14px 16px; border-radius: 14px; box-shadow: var(--pressed); font-size: 13px; line-height: 1.45; }
+.legend-row { display: grid; grid-template-columns: 132px 1fr; gap: 12px; align-items: center; }
+.legend-sample { display: flex; justify-content: center; align-items: center; min-height: 40px; }
+.flow-node.legend { position: static; display: inline-flex; padding: 5px 10px; font-size: 12px; white-space: nowrap; }
+.flow-node.legend.k-call { padding: 7px 12px; }
+.flow-bar.legend { position: static; display: block; width: 64px; height: 5px; }
+.legend-bars { display: flex; flex-direction: column; gap: 14px; }
+.flow-cluster.legend { position: relative; display: block; width: 112px; height: 34px; margin-top: 8px; }
+.flow-cluster.legend > span { font-size: 11px; }
+.legend-arrow { position: relative; display: inline-flex; align-items: center; }
+.legend-arrow svg { overflow: visible; }
+.flow-elabel.legend { left: 26px; top: -4px; }
+.legend-q { fill: var(--text); font-size: 13px; font-weight: 700; }
+.flow-elabel { position: absolute; transform: translate(-50%, -50%); font-size: 11px; line-height: 16px; padding: 0 7px; border-radius: 8px; background: var(--bg); color: var(--muted); box-shadow: var(--raised-sm); white-space: nowrap; }
+.flow-elabel.back { color: var(--accent); }
+.flow-elabel[title] { cursor: help; } /* 🌀 its tooltip explains the limit */
+.flow-elabel.jump { color: var(--warn); }
+.flow-cluster { position: absolute; border: 2px dashed color-mix(in srgb, var(--ok) 55%, var(--bg)); border-radius: 16px; }
+/* 🎬 → a skill (D-766): on the frame's top edge, right side, above the boxes */
+.flow-cluster > .flow-skill { position: absolute; top: -14px; right: 14px; z-index: 2; white-space: nowrap; }
+.flow-cluster > span { position: absolute; top: -11px; left: 14px; padding: 0 8px; font-size: 12px; font-weight: 600; background: var(--bg); color: var(--ok); white-space: nowrap; }
+
+/* ♾️ every change before Write (D-559) */
+.redox-changes { display: flex; flex-direction: column; gap: 16px; }
+.redox-file { border-radius: 14px; box-shadow: var(--raised-sm); overflow: hidden; }
+.redox-file-head { padding: 9px 14px; display: flex; gap: 10px; align-items: baseline; }
+.redox-diff { margin: 0; padding: 8px 0; font-size: 12.5px; line-height: 1.5; overflow-x: auto; box-shadow: var(--pressed); }
+.redox-diff > div { padding: 0 14px; white-space: pre-wrap; word-break: break-word; }
+.redox-diff .d-add { background: color-mix(in srgb, var(--ok) 16%, transparent); }
+.redox-diff .d-del { background: color-mix(in srgb, var(--err) 16%, transparent); }
+.redox-diff .d-fold { color: var(--muted); font-style: italic; }
+.redox-write { display: flex; gap: 12px; align-items: center; position: sticky; bottom: -22px; padding: 12px 0; background: var(--bg); }
+/* one row, every piece the same height (36px) and centred on the same line */
+.redox-profile { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; }
+.redox-profile > * { margin: 0; }
+.redox-profile-label { font-weight: 600; white-space: nowrap; }
+.redox-profile .btn { height: 36px; padding: 0 14px; display: inline-flex; align-items: center; }
+.redox-name { width: 240px; height: 36px; padding: 0 14px; border: 0; outline: 0; border-radius: 12px; background: var(--bg); color: var(--text); box-shadow: var(--pressed); font: inherit; }
+/* "or pick another profile ▾": a raised menu like the "/" one, growing down out of its button (height reveal + fade) */
+.profile-pick { position: relative; }
+.profile-pick > .btn.on { box-shadow: var(--pressed); color: var(--info); }
+.profile-menu {
+  position: absolute; left: 0; top: calc(100% + 10px); min-width: 100%; max-height: 300px; overflow-y: auto; z-index: 20;
+  padding: 8px; border-radius: 16px; background: var(--bg); box-shadow: var(--raised), inset 0 0 0 1px color-mix(in srgb, var(--info) 18%, transparent);
+  display: grid; gap: 2px; animation: menu-down 200ms var(--ease) backwards;
+}
+@keyframes menu-down {
+  from { opacity: 0; clip-path: inset(-40px -40px 100% -40px); }
+  to { opacity: 1; clip-path: inset(-40px); }
+}
+.profile-menu .opt { display: flex; gap: 8px; align-items: center; border: 0; border-radius: 10px; padding: 8px 12px; background: var(--bg); color: var(--text); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+.profile-menu .opt:hover, .profile-menu .opt:focus-visible { background: color-mix(in srgb, var(--info) 16%, var(--bg)); box-shadow: var(--pressed); outline: none; }
+.redox-line { margin: 0; color: var(--muted); font-style: italic; }
+/* ♾️ D-921: a profile's use count + strongest model as labels, Retrox's cold blue on the left (not dim text) */
+.redox-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+.redox-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 8px; border-left: 4px solid var(--info); box-shadow: var(--raised-sm); font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; }
+.redox-chip.warn { border-left-color: var(--warn); }
+/* ▶️ "♾️ step 3/8: …" on a session running a Redox flow (D-903) */
+.run-label { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; padding: 4px 12px; border-radius: 10px; border-left: 5px solid var(--info); box-shadow: var(--raised-sm); font-size: 14px; font-weight: 700; line-height: 18px; color: var(--text); text-decoration: none; }
+/* the Quorum's session box has a fixed size: a notch smaller there */
+.session-node .run-label { font-size: 13px; padding: 3px 10px; margin-top: 3px; }
+.run-label:hover { box-shadow: var(--pressed); }
+/* ▶️ a profile's runs (D-902) */
+.redox-runs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.redox-runs li { padding: 4px 10px; border-radius: 10px; }
+.redox-runs li.on { box-shadow: var(--pressed); }
+/* 🧪 the checks above the diff (D-690) · 🔀 a profile that changed under him (D-756) */
+.redox-checks { border-radius: 14px; box-shadow: var(--raised-sm); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
+.redox-checks-head { display: flex; gap: 10px; align-items: baseline; }
+.redox-check { display: grid; grid-template-columns: 26px 1fr; gap: 8px; padding: 6px 8px; border-radius: 10px; }
+.redox-check.bad { background: color-mix(in srgb, var(--err) 12%, transparent); }
+.redox-check-label { font-size: 16px; text-align: center; }
+.redox-stale { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 14px; border-radius: 14px; box-shadow: var(--pressed); color: var(--warn-strong, var(--text)); }
+.redox-notes { display: flex; flex-direction: column; gap: 4px; align-self: flex-start; }
+/* 🎬 Retrox's skill suggestion, handed to 👽 Lazer (D-743) */
+.skill-card { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 10px; padding: 10px 14px; border-radius: 14px; box-shadow: var(--raised-sm); }
+.skill-card .btn { margin-left: auto; }
+.redox-prof-name { color: var(--text); text-decoration: none; }
+.redox-prof-name:hover b { text-decoration: underline; }
+/* 📖 a profile's own page (D-697) */
+.redox-page { max-width: 1100px; margin: 0 auto; padding: 18px 22px 60px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+.redox-page-head { display: flex; gap: 14px; align-items: center; }
+.redox-page-head h1 { margin: 0; font-size: 24px; }
+.redox-page-head .legend-btn { margin-left: auto; }
+.redox-page-sec { border-radius: 16px; box-shadow: var(--raised-sm); padding: 4px 18px; }
+.redox-sec-head { display: flex; gap: 10px; align-items: center; width: 100%; padding: 10px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.redox-sec-head h2 { margin: 0; font-size: 17px; }
+.redox-sec-arrow { width: 14px; color: var(--muted); }
+/* grows open (height + fade), never snaps */
+.redox-sec-wrap { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 300ms var(--ease), opacity 300ms var(--ease); }
+.redox-page-sec.open > .redox-sec-wrap { grid-template-rows: 1fr; opacity: 1; }
+.redox-sec-body { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
+.redox-page-sec.open .redox-sec-body { overflow-x: auto; padding-bottom: 14px; }
+.mark-key { padding: 1px 8px; border-radius: 8px; }
+.mark-key.new { outline: 2px solid var(--ok); }
+.mark-key.changed { outline: 2px dashed var(--warn); }
+.redox-notes li { padding: 3px 0; }
+
+/* ♾️ the profile list on the Retrox start page (D-594) */
+.redox-profiles { display: flex; flex-direction: column; gap: 14px; }
+.redox-prof { border-radius: 14px; box-shadow: var(--raised-sm); padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; outline: 2px solid transparent; outline-offset: 2px; transition: outline-color 220ms var(--ease), box-shadow 220ms var(--ease); }
+/* the card under the mouse: a soft outline + glow in Retrox's blue, never a scale */
+.redox-prof:hover { outline-color: color-mix(in srgb, var(--info) 60%, transparent); box-shadow: var(--raised-sm), 0 0 18px -6px var(--info); }
+.redox-prof-head { display: flex; gap: 10px; align-items: center; }
+/* red like every delete button; the 🗑️ emoji can't take a text colour, so the button itself is tinted */
+.redox-prof-del { margin-left: auto; background: color-mix(in srgb, var(--err) 30%, var(--bg)); transition: background 200ms var(--ease); }
+.redox-prof-del:hover { background: color-mix(in srgb, var(--err) 50%, var(--bg)); }
+.redox-prof-wrap { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 280ms var(--ease), opacity 280ms var(--ease); }
+.redox-prof-wrap.open { grid-template-rows: 1fr; opacity: 1; }
+.redox-prof-wrap > ul { overflow: hidden; min-height: 0; margin: 0; padding: 0 0 0 26px; }
+.redox-prof-wrap.open > ul { padding-top: 6px; }
+.redox-prof-items li { padding: 2px 0; }
+.vbar.off .vbar-x::before { content: '⛱️'; }
+
+/* 🤐 shut up (D-301, D-397): a muted mind fades on the Quorum, its switch stays bright so you can bring it back */
+.mute-btn {
+  border: 0; background: none; padding: 0 2px; font-size: 15px; line-height: 1; cursor: pointer; opacity: 0.55;
+  /* 🗣️ is a dark silhouette: the same 4-shadow outline as 🐾 so it reads on dark themes */
+  --outline: color-mix(in srgb, var(--text) 70%, transparent);
+  filter: drop-shadow(1px 0 0 var(--outline)) drop-shadow(-1px 0 0 var(--outline)) drop-shadow(0 1px 0 var(--outline)) drop-shadow(0 -1px 0 var(--outline));
+}
+/* 🗣️ on a crew card: pinned top-right, out of the flow (in the row it squeezed the mind's text into 3 broken lines).
+   Only there: the ⚙ 🤐 row uses the same button inline, and absolute would fly it to the page corner */
+.mind-node .mute-btn { position: absolute; top: 6px; right: 8px; padding: 0; font-size: 14px; }
+.mind-node .mind-text { padding-right: 14px; } /* keep the text clear of the 🗣️ corner */
+.mute-btn:hover { opacity: 1; }
+.mute-btn.on { opacity: 1; }
+.mute-btn:disabled { opacity: 0.2; cursor: not-allowed; }
+.mind-node.muted > :not(.mute-btn) { opacity: 0.35; filter: grayscale(0.8); }
+.mute-row { display: flex; flex-wrap: wrap; gap: 14px; }
+.mute-pick { display: inline-flex; align-items: center; gap: 4px; }
+.mute-pick.on { opacity: 0.6; }
+.stage-line { font-size: 13px; color: var(--muted); font-style: italic; animation: fade 260ms var(--ease); }
+/* 🎤 @ autocomplete (D-401): just above the box */
+.jump-in-wrap { position: relative; }
+.mention-menu { position: absolute; left: 12px; bottom: calc(100% + 6px); display: flex; gap: 6px; padding: 6px; border-radius: 12px; background: var(--bg); box-shadow: var(--raised); z-index: 20; animation: fade 160ms var(--ease); }
+.mention-opt { border: 0; border-radius: 8px; padding: 4px 8px; background: var(--bg); color: var(--text); box-shadow: var(--raised-sm); font: inherit; font-size: 13px; cursor: pointer; }
+.mention-opt:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* 🧱 the Queue tab's card count (D-470): its colour = the most important card */
+.count.cards { margin-left: 4px; }
+.count.cards.warn { background: var(--warn-strong); }
+.count.cards.info { background: var(--info); }
+.count.cards.calm { background: var(--muted); }
+/* 🌙 past bedtime: a quiet line, nothing else (D-381) · ⏰ overtime: quiet, visual only (D-378) */
+.past-bed { margin-left: 12px; font-size: 14px; font-weight: 400; color: var(--muted); }
+.overtime { font-size: 13px; font-weight: 700; padding: 3px 9px; border-radius: 999px; box-shadow: var(--raised-sm); white-space: nowrap; color: var(--warn); cursor: help; }
+/* 💤 🎗️ settings */
+.time-in { border: 0; border-radius: 10px; padding: 6px 10px; background: var(--bg); color: var(--text); box-shadow: var(--pressed); font: inherit; }
+
+/* 📅 our own date / time boxes (D-203): plain text in dd/MM/yyyy HH:mm, never the browser's locale */
+.time-field { text-align: center; min-width: 0; }
+.date-field { position: relative; display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.date-field input[type='text'] {
+  width: 17ch; min-width: 0; border: 0; outline: 0; border-radius: 10px; padding: 6px 10px; background: var(--bg); color: var(--text);
+  box-shadow: var(--pressed); font: inherit; font-variant-numeric: tabular-nums;
+}
+.editor .date-field { flex: 1; min-width: 200px; }
+.editor .date-field input[type='text'] { flex: 1; width: auto; padding: 10px 14px; border-radius: 12px; }
+.date-pick { flex: none; border: 0; border-radius: 10px; padding: 6px 9px; background: var(--bg); box-shadow: var(--raised-sm); cursor: pointer; line-height: 1; }
+.date-pick:hover { transform: translateY(-1px); }
+.date-pick:active { box-shadow: var(--pressed); transform: translateY(1px); }
+/* the browser's calendar, only there to open its popup (showPicker): never seen, never tabbed into */
+.date-field .date-native { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; min-width: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; box-shadow: none; flex: none; }
+.check-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; cursor: pointer; }
+.rem-del {
+  width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--bg); box-shadow: var(--raised-sm); color: var(--err);
+  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: color 150ms var(--ease), box-shadow 150ms var(--ease);
+}
+.rem-del:hover { color: var(--err-strong); box-shadow: var(--raised-sm), 0 0 0 1px color-mix(in srgb, var(--err) 60%, transparent); }
+.rem-del:active { box-shadow: var(--pressed); }
+.check-row.sub-option { margin-left: 28px; } /* belongs to the row above; indented so the box doesn't read as that row's icon */
+/* ⚙ unrelated groups of rows get air between them */
+.settings-group + .settings-group { margin-top: 26px; }
+.reminder-list { display: grid; gap: 10px; margin-top: 8px; }
+.settings-row.reminder { flex-wrap: wrap; gap: 10px; }
+.rem-text { flex: 1; min-width: 180px; border: 0; border-radius: 10px; padding: 6px 12px; background: var(--bg); color: var(--text); box-shadow: var(--pressed); font: inherit; }
+.rem-tags { flex-basis: 100%; padding-left: 28px; }
+
+/* ❓ "Are you sure?" (D-555): small, centred, fades in; Shift+Y / N / Esc */
+.confirm-wrap { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; background: rgba(14, 16, 21, 0.45); animation: fade 160ms var(--ease); }
+.confirm-box { display: grid; gap: 12px; max-width: 420px; padding: 20px 24px; border-radius: 18px; background: var(--bg); box-shadow: var(--raised); animation: rise 200ms var(--ease); }
+.confirm-buttons { display: flex; gap: 10px; justify-content: flex-end; }
+.confirm-buttons kbd { margin-left: 6px; font-size: 11px; opacity: 0.7; }
+.danger-btn { color: var(--err); }
+/* ⌨️ only the keys that work now (D-332), grouped (D-335) */
+.key-help .kh { margin-right: 10px; white-space: nowrap; }
+.key-help .kh-sep { margin-right: 10px; opacity: 0.4; }
+.msg.you .sent-at { font-size: 11px; opacity: 0.6; margin-bottom: 4px; }
+
+/* 📊 foldable stats sections (D-567): the heading folds its cards (height + fade, never a jump) */
+.stat-sec { display: flex; flex-direction: column; gap: 12px; }
+.stat-sec-h { align-self: flex-start; border: 0; background: none; padding: 4px 0; font: inherit; font-size: 18px; font-weight: 700; color: var(--text); cursor: pointer; }
+.stat-sec.open > .stats-grid { animation: open 0.3s ease-out; }
+.hidden-name { font-style: italic; opacity: 0.55; } /* 🙈 toward the background on any theme (D-318) */
+
+/* 📝 a task card: row 1 = name + deadline; the chips wrap on their own row (titles never squeeze into a column) */
+.item-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.item-chips:empty { display: none; }
+
+/* 📝 a card's sections breathe: chips, steps, the 📍 note, sessions, links each get their own room */
+.row :is(.item-chips, .steps, .steps-add, .checkpoint, .checkpoint-add, .task-sessions, .target-chips, .lazer-review, .gist, .prompt, .recap) { margin-top: 14px; }
+
+/* 🧩 quizzes (Phase 16): the card (popup + 💟 ticket), the popup, the bank page */
+.quiz-wrap { position: fixed; inset: 0; z-index: 115; display: grid; place-items: center; background: rgba(14, 16, 21, 0.45); animation: fade 160ms var(--ease); }
+.quiz-pop { width: min(540px, calc(100vw - 32px)); padding: 24px 30px 28px; border-radius: 18px; background: var(--bg); box-shadow: var(--raised); animation: rise 200ms var(--ease); }
+.quiz-pop-head { display: flex; align-items: center; justify-content: space-between; font-weight: 700; margin-bottom: 14px; }
+/* the popup breathes more than the small card inside the 💟 ticket: question → choices → topics → fact */
+.quiz-pop .quiz-card { gap: 14px; }
+.quiz-pop .quiz-q { margin-bottom: 8px; }
+.quiz-pop .quiz-choices { margin-bottom: 8px; }
+.quiz-pop .quiz-card > .quiz-tags { margin-bottom: 4px; }
+.quiz-x { border: 0; background: var(--bg); width: 30px; height: 30px; border-radius: 50%; box-shadow: var(--raised-sm); color: var(--muted); }
+.quiz-x:active { box-shadow: var(--pressed); }
+.quiz-card { display: grid; gap: 10px; }
+.quiz-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.quiz-card > .quiz-tags { animation: fade 220ms var(--ease); } /* arrives with the fact */
+.quiz-tag { border: 0; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--bg); color: var(--text); box-shadow: var(--raised-sm); }
+button.quiz-tag { cursor: pointer; }
+button.quiz-tag.on { box-shadow: var(--pressed); color: var(--ok); }
+.quiz-unverified { font-size: 12px; color: var(--warn); }
+.quiz-ok { font-size: 12px; color: var(--ok); }
+.quiz-q { margin: 2px 0; font-size: 17px; font-weight: 600; line-height: 1.4; }
+.quiz-choices { display: grid; gap: 8px; }
+.quiz-choice { text-align: left; border: 0; padding: 10px 14px; border-radius: 12px; background: var(--bg); box-shadow: var(--raised-sm); line-height: 1.35; transition: box-shadow 150ms var(--ease), color 150ms var(--ease); }
+.quiz-choice:not(:disabled):hover { box-shadow: var(--raised-sm), 0 0 0 2px color-mix(in srgb, var(--text) 18%, transparent); }
+.quiz-choice:disabled { cursor: default; opacity: 0.6; }
+.quiz-choice.right { opacity: 1; box-shadow: var(--pressed); color: var(--ok); font-weight: 700; }
+.quiz-choice.right::before { content: '✓ '; }
+.quiz-choice.wrong { opacity: 1; box-shadow: var(--pressed); color: var(--err); text-decoration: line-through; }
+.quiz-fact { line-height: 1.5; animation: fade 220ms var(--ease); }
+.quiz-source { margin-left: 8px; font-size: 13px; color: var(--muted); }
+.quiz-foot { display: flex; gap: 10px; align-items: center; }
+.quiz-foot .next { margin-left: auto; }
+.quiz-filters { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin: 14px 0 10px; }
+.quiz-filters .search { flex: 1; min-width: 220px; margin-bottom: 0; }
+/* ▾ NeuSelect (web/bits.tsx): a raised button that presses in while open; its list floats raised over the page */
+.neu-select { position: relative; display: inline-block; }
+.neu-select-btn { display: inline-flex; align-items: center; gap: 12px; border: 0; border-radius: 14px; padding: 10px 16px; background: var(--bg); color: var(--text); box-shadow: var(--raised-sm); font: inherit; cursor: pointer; white-space: nowrap; transition: box-shadow 150ms var(--ease); }
+.neu-select-btn:hover { box-shadow: var(--raised-sm), 0 0 0 2px color-mix(in srgb, var(--text) 14%, transparent); }
+.neu-select-btn.open { box-shadow: var(--pressed); }
+.neu-select-caret { font-size: 11px; color: var(--muted); transition: transform 200ms var(--ease); }
+.neu-select-btn.open .neu-select-caret { transform: rotate(180deg); }
+.neu-select-list { position: absolute; z-index: 30; top: calc(100% + 10px); right: 0; min-width: 100%; margin: 0; padding: 8px; list-style: none; display: grid; gap: 4px; border-radius: 16px; background: var(--bg); box-shadow: var(--raised); white-space: nowrap; animation: fade 160ms var(--ease); }
+.neu-select-list li { padding: 8px 14px; border-radius: 10px; cursor: pointer; transition: box-shadow 150ms var(--ease); }
+.neu-select-list li:hover { box-shadow: var(--raised-sm); }
+.neu-select-list li.on { box-shadow: var(--pressed); color: var(--ok); font-weight: 600; }
+.quiz-topic-filter { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.quiz-list { display: grid; gap: 0; }
+.quiz-row { display: grid; gap: 8px; width: 100%; text-align: left; border: 0; background: var(--bg); color: var(--text); cursor: pointer; }
+.quiz-row:active { box-shadow: var(--pressed); }
+.quiz-row-q { font-weight: 600; }
+.quiz-row-meta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.quiz-pages { display: flex; gap: 12px; align-items: center; justify-content: center; margin-top: 8px; }
+
+/* 🎨 a task's card colour (D-565): the same 12 as sessions */
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { width: 24px; height: 24px; border: 0; border-radius: 50%; padding: 0; cursor: pointer; box-shadow: var(--raised-sm); transition: box-shadow 150ms var(--ease); }
+.swatch.on { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--text); }
+.swatch:not(.on):hover { box-shadow: var(--raised-sm), 0 0 0 2px color-mix(in srgb, var(--text) 30%, transparent); }
+/* 🚩 dev: verifier comment + Verify / Unverify */
+.quiz-dev { display: grid; gap: 8px; padding-top: 10px; border-top: 1px dashed color-mix(in srgb, var(--muted) 45%, transparent); }
+.quiz-dev-note { border: 0; outline: 0; border-radius: 12px; padding: 8px 12px; resize: vertical; background: var(--bg); color: var(--text); box-shadow: var(--pressed); font: inherit; font-size: 14px; }
+.quiz-dev-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+/* ---- 🌀 spinning (Phase 20, D-628): a chip + a slow glow, never on a card's first row ---- */
+.spin-line { margin: 4px 0 2px; }
+.spin-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--warn, #ffb02e); background: var(--bg); box-shadow: var(--pressed); white-space: nowrap; }
+@keyframes spin-glow { 0%, 100% { box-shadow: var(--raised-sm), 0 0 0 0 transparent; } 50% { box-shadow: var(--raised-sm), 0 0 14px 2px color-mix(in srgb, var(--warn, #ffb02e) 45%, transparent); } }
+.row.spinning, .card.spinning, .run-chip.spinning { animation: spin-glow 2.6s ease-in-out infinite; }
+
+/* ---- Running strip: the chat's name, then a quiet line with the workspace + 🦊 Face on tab ---- */
+.run-chip { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; text-align: left; }
+.run-lines { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.run-name { white-space: nowrap; }
+.run-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.run-face { border: 0; border-radius: 999px; padding: 1px 9px; font-size: 12px; background: var(--bg); box-shadow: var(--raised-sm); color: var(--muted); }
+.run-face:hover { color: var(--text); }
+
+/* ---- 👻 ghosts (Phase 20, D-640…D-643): header button sinks while haunted; its card is a 💧-style card with a reason box ---- */
+.ghost-btn { border: 0; border-radius: 999px; padding: 4px 12px; font-size: 13px; background: var(--bg); box-shadow: var(--raised-sm); transition: box-shadow 200ms var(--ease); }
+.ghost-btn.on { box-shadow: var(--pressed); }
+.ghost-btn.on .glyph { display: inline-block; animation: ghost-float 3s ease-in-out infinite; }
+@keyframes ghost-float { 50% { transform: translateY(-2px); opacity: 0.75; } }
+/* as white as the ghost, greyed a little so it still shows on the light themes */
+/* bottom padding: the title's line height adds air above it, the input box ends flush, so the bottom needs more to look even */
+.suggestion.ghost-card { border-left-color: color-mix(in srgb, #fff 62%, var(--muted)); padding-bottom: 18px; }
+/* 👻 is nearly white: a thin outline in the text colour, so it doesn't fade into the light themes (like .dark-emoji, the other way round) */
+.pale-emoji { display: inline-block; --outline: color-mix(in srgb, var(--text) 45%, transparent); filter: drop-shadow(1px 0 0 var(--outline)) drop-shadow(-1px 0 0 var(--outline)) drop-shadow(0 1px 0 var(--outline)) drop-shadow(0 -1px 0 var(--outline)); }
+.ghost-input { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--bg); box-shadow: var(--pressed); color: var(--text); font: inherit; }
+.ghost-input.masked { -webkit-text-security: disc; } /* 🙈 hidden on screen, still saved (D-643) */
+.ghost-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ghost-pick { border: 0; border-radius: 999px; padding: 3px 11px; font-size: 13px; background: var(--bg); box-shadow: var(--raised-sm); color: var(--muted); }
+.ghost-pick:hover { color: var(--text); }
+
+/* ---- 📬 brain dump (Phase 23, D-781, D-782): the 👻 card's look, a text area + the notes, read back later ---- */
+.suggestion.dump-card { align-items: flex-start; border-left-color: var(--accent); animation: open-tall 320ms var(--ease) both; }
+.suggestion.dump-card.flash { animation: open-tall 320ms var(--ease) both, pulse 1.4s ease-in-out 320ms 2; } /* its own open animation would win over .flash: both, the glow once it has opened */
+.dump-card > .s-emoji, .dump-card > .btn { margin-top: 2px; }
+.dump-input { resize: vertical; min-height: 44px; line-height: 1.4; }
+/* the list scrolls, and a scroll box clips whatever sticks out: padding = room for the notes' shadows, the negative margin keeps them lined up with the box above */
+.dump-notes { list-style: none; margin: 4px -12px -10px; padding: 6px 12px 12px; display: grid; gap: 8px; max-height: 340px; overflow-y: auto; }
+.dump-note { padding: 6px 10px; border-radius: 10px; box-shadow: var(--raised-sm); animation: open 240ms var(--ease) both; }
+.dump-row { display: flex; align-items: baseline; gap: 8px; }
+.dump-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dump-at { white-space: nowrap; }
+.dump-prop { display: flex; align-items: center; gap: 6px; font-size: 13px; margin-bottom: 4px; color: var(--accent); }
+.dump-prop .btn { margin-left: auto; }
+.dump-apply { display: flex; gap: 8px; align-items: center; margin-top: 10px; animation: open 240ms var(--ease) both; }
+
+/* ---- 🪪 About me (Phase 23, D-807…D-816): the ⚙ box + Lazer's change bar (what changed + Undo, or ⚠️ waiting) ---- */
+.about-box { display: block; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--bg); box-shadow: var(--pressed); color: var(--text); font: inherit; line-height: 1.45; resize: vertical; }
+.about-foot { display: flex; gap: 12px; margin-top: 6px; }
+.pending-log.about-bar { flex-direction: column; align-items: stretch; gap: 6px; animation: open 240ms var(--ease) both; }
+.about-bar-row { display: flex; gap: 8px; align-items: center; }
+.about-bar-row > span { flex: 1; }
+.about-bar-row .btn { margin-left: 0; }
+.about-diff { max-height: 220px; overflow-y: auto; border-radius: 10px; animation: open 240ms var(--ease) both; }
+.stat-gap { margin: 12px 0 6px; }
+
+/* ---- 🫧 loose ends (Phase 20, D-625): the same .suggestion card as 💧 🧘, plus a file picker for Ignore forever ---- */
+.mono { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.loose-list { margin-top: 16px; margin-left: 32px; display: flex; flex-direction: column; gap: 2px; }
+.loose-pick { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.loose-file { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.loose-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.loose-ignored { display: flex; flex-direction: column; gap: 10px; }
+.loose-ig-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 0 2px 16px; }
+
+/* ---- 🩺 export (Phase 20, D-638): a small range menu next to the Stats range ---- */
+.export-wrap { position: relative; display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.export-menu { display: inline-flex; align-items: center; gap: 8px; animation: fade 200ms var(--ease) both; }
+
+/* ---- ☑️ every checkbox in the app (D-655): a button of its own, as tall as one ----
+   off = raised with a ✗ in the normal text colour · on = sunken with a coloured ✓ · same lift on hover / press on click as .btn.
+   A thin edge (unchecked only) + a slightly lighter / tinted face keep it from melting into the background.
+   --tick = the ✓ colour, a prop: yellow-ish by default (the theme's own --warn), blue on 🪬 Retrox.
+   The header's 🛸 Moma switch is a checkbox too, but looks like a switch: it keeps its knob. */
+:root { --tick: var(--warn); }
+.retrox-tab { --tick: var(--info); }
+input[type='checkbox']:not(.moma-switch input) {
+  --cb-edge: color-mix(in srgb, var(--text) 30%, transparent);
+  appearance: none; -webkit-appearance: none; flex: 0 0 auto; width: 34px; height: 34px; min-width: 0; margin: 0 6px 0 0; padding: 0;
+  border: 0; border-radius: 10px; background: color-mix(in srgb, var(--bg) 92%, var(--text));
+  box-shadow: var(--raised-sm), inset 0 0 0 1.5px var(--cb-edge);
+  display: inline-grid; place-content: center; vertical-align: middle; cursor: pointer;
+  transition: box-shadow 200ms var(--ease), transform 200ms var(--ease), background 200ms var(--ease);
+}
+input[type='checkbox']:not(.moma-switch input)::after { content: ''; /* off = an empty box (D-742); ✓ when on */ font-size: 18px; font-weight: 800; line-height: 1; color: var(--text); }
+input[type='checkbox']:not(.moma-switch input):checked {
+  --cb-edge: transparent; /* no edge when checked: the sunken, tinted face is enough */
+  background: color-mix(in srgb, var(--bg) 88%, var(--tick));
+  box-shadow: var(--pressed), inset 0 0 0 1.5px var(--cb-edge);
+}
+input[type='checkbox']:not(.moma-switch input):checked::after { content: '✓'; color: var(--tick); }
+input[type='checkbox']:not(.moma-switch input):hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--raised-sm), inset 0 0 0 1.5px var(--cb-edge), 0 0 0 2px color-mix(in srgb, var(--c, #fff) 55%, transparent), 0 0 18px -6px var(--c, #fff);
+}
+input[type='checkbox']:not(.moma-switch input):checked:hover:not(:disabled) {
+  box-shadow: var(--pressed), inset 0 0 0 1.5px var(--cb-edge), 0 0 0 2px color-mix(in srgb, var(--c, #fff) 55%, transparent);
+}
+input[type='checkbox']:not(.moma-switch input):active:not(:disabled) { transform: translateY(1px); box-shadow: var(--pressed), inset 0 0 0 1.5px var(--cb-edge); }
+input[type='checkbox']:not(.moma-switch input):disabled { cursor: not-allowed; }
+input[type='checkbox']:not(.moma-switch input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* ⚙ a note that explains one control sits indented under it, like a sub-option; section intros stay flush */
+.note-indent { margin-left: 28px; }
+/* ⚙ a section that starts straight with rows (no intro line) still gets air under its title */
+.guide-sec h2 + .settings-group { margin-top: 18px; }
+/* ⚙ Reminders: one label column, so every number / time / text box starts at the same x */
+#settings-reminders .settings-row > :is(.check-row, span):first-child { flex: 0 0 210px; min-width: 210px; }
+
+/* 🧨 Danger zone + ⟲ section resets (Phase 21, D-660…D-680) */
+.guide-sec h2 .sec-reset { padding: 2px 10px; font-size: 15px; min-height: 0; }
+.guide-sec h2 .sec-reset:disabled { opacity: 0.35; }
+.danger-zone h2 { color: var(--err); }
+.danger-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px 18px; margin: 10px 0 14px; }
+.danger-box { max-width: 520px; }
+.danger-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
+.danger-type { display: grid; gap: 8px; }
+.danger-type input { border: 0; border-radius: 10px; padding: 8px 12px; background: var(--bg); color: var(--text); box-shadow: var(--pressed); font: inherit; }
+.danger-phrase { color: var(--err); user-select: none; } /* not selectable: copying it would only invite the paste we block */
+.danger-error { color: var(--err); font-size: 13px; animation: fade 160ms var(--ease); }
+.danger-save { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.danger-box .confirm-buttons .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.danger-kinds .check-row { flex-wrap: nowrap; align-items: flex-start; } /* a long label wraps beside its box, never under it */
+.danger-kinds .check-row > span { padding-top: 6px; }
+.danger-save .export-wrap { margin-left: 0; flex-wrap: wrap; } /* on 📊 Stats it sits far right; here it's one of the save-first buttons */
+/* 🎯 Stats: estimate vs reality scatter */
+.scatter { width: 100%; max-width: 420px; height: auto; }
+.scatter .diag { stroke: color-mix(in srgb, var(--text) 19%, transparent); stroke-dasharray: 4 4; stroke-width: 1.5; }
+.scatter .axis { stroke: color-mix(in srgb, var(--text) 15%, transparent); stroke-width: 1; }
+.scatter .axis-t { fill: var(--muted); font-size: 10px; }
+
+/* 🎐 the nap heads-up card: a toast in the floating stack, tinted like the ⛱️ / 💟 chips (rules above) */
+.toast.nap-card { display: flex; align-items: center; gap: 10px; }
+.toast.nap-card > span { white-space: nowrap; }
+.settings-row.daybar-row { margin: 18px 0; } /* 🕯️ its own breathing room between the work hours and 🎐 nap times */
+
+/* 🏅 badges (D-796…D-806) + the "new" dot on 🐠 / 🏅 (D-798, D-799) */
+.meta .pond-chip { position: relative; }
+.new-dot { position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--err-strong); box-shadow: 0 0 0 2px var(--bg); animation: fade-in 400ms var(--ease); }
+.badges-tab { padding-bottom: 40px; }
+.badges-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin: 6px 0 18px; }
+.badges-head b { font-size: 20px; }
+.badges-tab h2 { font-size: 16px; margin: 26px 0 12px; }
+.badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.badge-card { display: grid; gap: 6px; align-content: start; justify-items: center; text-align: center; padding: 14px 16px; border-radius: 16px; background: var(--bg); box-shadow: var(--raised-sm); }
+.badge-card.closed { opacity: 0.55; box-shadow: var(--pressed); }
+.badge-card.fresh { box-shadow: var(--raised-sm), 0 0 0 2px var(--accent); }
+.badge-tiers { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.badge-tier { font-size: 12px; padding: 2px 8px; border-radius: 999px; box-shadow: var(--pressed); color: var(--muted); cursor: help; }
+.badge-tier.won { color: var(--text); background: color-mix(in srgb, var(--accent) 22%, var(--bg)); box-shadow: none; }
+.badge-bar { display: block; height: 4px; margin-top: 6px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 25%, var(--bg)); overflow: hidden; }
+.badge-bar > span { display: block; height: 100%; background: var(--accent); transition: width 600ms var(--ease); }
+
+/* 🏅 a badge: the icon in front of a 🛡️ shield. Raised like a neumorphic button; hovering the card lifts every won badge
+   (bigger, a deeper shadow, a small tilt) and its icon gives a little wiggle. Not won = flat and grey */
+.shield-badge { user-select: none; display: grid; place-items: center; width: 92px; height: 92px; margin: 2px 0 4px; filter: drop-shadow(4px 5px 6px var(--dark)) drop-shadow(-3px -3px 5px var(--light)); transition: transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 420ms var(--ease); }
+.shield-badge > span { grid-area: 1 / 1; line-height: 1; }
+.badge-card { position: relative; cursor: default; }
+.badge-card > .new-dot { position: absolute; top: 12px; right: 12px; width: 11px; height: 11px; } /* 🏅 won since your last visit: the card's corner */
+.shield-badge-shield { font-size: 80px; }
+.shield-badge-icon { font-size: 36px; transform: translateY(-4px); filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff); } /* a thin white outline: the icon stands off the blue shield */
+.badge-card.closed .shield-badge { filter: grayscale(1) opacity(0.55); }
+.badge-card:hover .shield-badge.won { transform: translateY(-4px) scale(1.12) rotate(-4deg); filter: drop-shadow(9px 12px 14px var(--dark)) drop-shadow(-7px -7px 12px var(--light)); }
+.badge-card:hover .shield-badge.won .shield-badge-icon { animation: badge-wiggle 760ms ease-in-out; }
+@keyframes badge-wiggle { 0%, 100% { transform: translateY(-4px) rotate(0); } 30% { transform: translateY(-7px) rotate(9deg); } 60% { transform: translateY(-5px) rotate(-6deg); } }
+
+/* 🎮 Games (Phase 26) */
+.game-page { padding-bottom: 40px; }
+.game-card { max-width: 360px; }
+.game-card-icon { font-size: 54px; line-height: 1.1; }
+.game-aura { margin: 0 0 14px; padding: 8px 14px; border-radius: 12px; box-shadow: var(--raised-sm); width: fit-content; }
+.game-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 6px 0 12px; }
+.game-bar .btn { margin-left: auto; }
+.game-canvas { display: block; width: min(100%, 720px); aspect-ratio: 720 / 560; border-radius: 18px; box-shadow: var(--raised); cursor: none; touch-action: none; }
+/* ✴️ Claw Dash test mode: the coverage line / the report box under the game (D-993, D-999) */
+.claw-test { width: min(100%, 720px); margin-top: 8px; line-height: 1.6; }
+.claw-test form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.claw-test input { flex: 1; min-width: 200px; }
+.game-won { display: grid; justify-items: center; gap: 10px; text-align: center; margin: 60px auto; max-width: 520px; animation: game-won-in 520ms var(--ease) both; }
+.game-won-animal { font-size: 96px; line-height: 1.1; }
+.game-won-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+@keyframes game-won-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.game-play .btn:disabled { cursor: not-allowed; } /* 🪙 no coin: nothing is loading, it's just not yours to press yet */
