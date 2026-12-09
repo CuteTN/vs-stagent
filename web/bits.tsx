@@ -605,7 +605,7 @@ export function Title({ text }: { text: string }) {
 }
 
 // 🔌 🕶️ are dark silhouettes that vanish on dark themes; the same 4-shadow outline as 🐾 makes them read.
-const DARK_EMOJI = /(🔌|🕶️|🩺|🔮|🎬|🔙)/; // 🔮 🎬 are dark too: they vanished on the dark themes
+const DARK_EMOJI = /(🔌|🕶️|🩺|🔮|🎬|🔙|📱)/; // 🔮 🎬 are dark too: they vanished on the dark themes
 export function outlineDark(text: string): ReactNode {
   return text.split(DARK_EMOJI).map((p, i) => (DARK_EMOJI.test(p) ? <span key={i} className="dark-emoji">{p}</span> : p));
 }

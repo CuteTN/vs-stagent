@@ -1,3 +1,4 @@
+import { DevicesButton, PairPrompt } from './Devices.tsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { isBusy, MINDS, type JumpResult, type LazerState, type RetroxState, type SessionView, type Snapshot, type Suggestion, type TaskView } from '../shared/types.ts';
@@ -112,6 +113,7 @@ function useSnapshot(): [Snapshot | null, LazerState | null, RetroxState | null]
     es.addEventListener('badges', (e) => setBadges(JSON.parse((e as MessageEvent).data))); // 🏅 its own channel too
     // 📱 🚩 notifyTest (Phase 29a): what would buzz your phone, shown on this PC instead. Only one tab shows it: the
     // notification's tag makes the others replace it with the same one
+    es.addEventListener('devices', (e) => window.dispatchEvent(new CustomEvent('stagent:devices', { detail: JSON.parse((e as MessageEvent).data) }))); // 📱 who waits for your OK
     es.addEventListener('notify', (e) => {
       const n: { tag: string; title: string; body: string } = JSON.parse((e as MessageEvent).data);
       if ('Notification' in window && Notification.permission === 'granted') new Notification(`📱 ${n.title}`, { body: n.body, tag: `stagent-phone-${n.tag}` });
@@ -772,6 +774,7 @@ export function App() {
               <span className="fit-3"> Game</span>
             </NavLink>
           )}
+          <DevicesButton />
           {snap?.moma && <MomaSwitch status={snap.moma} onToggle={moma.auto} />}
           <NavLink className={`help-btn ${tab === 'settings' ? 'on' : ''}`} data-tour="settings" title="Settings" href={tabHref(tab === 'settings' ? 'queue' : 'settings')} onGo={() => setTab((t) => (t === 'settings' ? 'queue' : 'settings'))}>
             <span className="glyph">⚙</span>
@@ -1069,6 +1072,7 @@ export function App() {
           onClose={() => (setSetupOpen(false), introDone())}
         />
       )}
+      <PairPrompt />
       {confirm && (
         <div className="confirm-wrap" onClick={() => setConfirm(null)}>
           <div className="confirm-box" role="alertdialog" aria-label="Are you sure?" onClick={(e) => e.stopPropagation()}>

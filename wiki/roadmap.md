@@ -3,7 +3,7 @@
 > **TL;DR** 0 spikes → 1 see + jump → 2 waiting-on-you + archive → 3 Moma scores + recaps + ⚖️ Quorum
 > → 4 📝 tasks → 5 👽 Lazer → 6 📦 tasks wrap sessions → 7 coach (breaks, wins, Pond) → 8 👋 intro → 9 control extras
 > → 10 📦 ready to share (⚙ settings, your data out of the app folder, works on other machines) → 11 🎨 themes + 🔗 URLs → 12 🏷️ tags + 🕶️ lenses (+ 12b 🧮 lens rules)
-> → 13 🧶 stuck + 📚 learning (⏳ time left, 🧠 blind spots, 🐠 random animals) → 15 ⛱️ days off + 🤐 shut up + 💤 bedtime + 📍 checkpoint notes + 🎗️ custom reminders → 16 🧩 quizzes + facts + 🧘 free-roaming breaks → 17 🐾 the Pond refresh.
+> → 13 🧶 stuck + 📚 learning (⏳ time left, 🧠 blind spots, 🐠 random animals) → 15 ⛱️ days off + 🤐 shut up + 💤 bedtime + 📍 checkpoint notes + 🎗️ custom reminders → 16 🧩 quizzes + facts + 🧘 free-roaming breaks → 17 🐾 the Pond refresh → 18 🪬 Retrox + ♾️ Redox → 19 ✨ Aura animals → 20 🫧 loose ends + 👻 ghosts + ⛽ usage → 21 🧨 Danger zone → 22 Retrox / Redox polish + 🪵 Lazer logs work → 23 📬 brain dump + 🕯️ day bar → 24 🏅 achievements → 25 🪬 models per step + ▶️ live chart → 26 🎮 games → 27 ✴️ Claw Dash → 28 🐾 Paw Swap + 🐙 Awaken Kraken → 29 📱 notifications on your phone.
 
 ## Phase 0 — spikes
 - [x] S4 http hooks ✅, S7 headless Moma ✅ (2026-11-11)
@@ -370,17 +370,17 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 - [ ] 🧪 To check on real data: 📬 add + [👽 Sort] + apply · 🪪 save + a Lazer edit + ⚠️ tripwire · 💘 on a card · 🕯️ hover marks ✅ tested · 😖 / 😍 on items + the queue order · 🎃 the fold above the Queue: open / fold + [Skip] · 🗿 drag on land + underwater ✅ tested · 💬 a thank-you bubble
 - [x] 🎐 **Nap time** (D-853): header sash + nap card with [⏸️] + the nap list in 🕗 Work days + hours · 📖 Guide section + 1 quiz · tested on a copy of real data (sash, card, pause, add / remove, ✕)
 
-## Phase 24 — 🏅 achievements (D-796…D-870, spec: [achievements.md](achievements.md)) — 🔨 building (2026-11-30)
+## Phase 24 — 🏅 achievements (D-796…D-870, spec: [achievements.md](achievements.md)) — built 2026-11-30, committed in 1a9aca3 (initial commit, 2026-12-08)
 - [x] Badges you win, nothing else: no perks, no unlocks, no effect on anything (D-796)
 - [x] 🏅 page + header button next to 🐠 Pond · toast + "new" dot (D-797, D-798)
 - [x] Families: name = hint, tiers open after the first win, "different days" counts, ≤ ~3 years, 🤫 one-off secret joke badges (D-800…D-803, D-805)
 - [x] Past work counts; badges never lost, in 🐠 Export (D-806)
 - [x] 🐠 "new" dot on the Pond button when a creature / 🗿 arrived since your last visit (D-799)
 - [x] ⛔ Badge list agreed in [achievements.md](achievements.md) first (D-804; agreed 2026-11-30: D-822…D-852)
-- [x] 📣 Event bus + 🏅 module plugged in only in server/index.ts (D-822, D-865) · 🎐 naps judged + 📊 [🎐 Nap time] card (D-859, D-863) · 📖 Guide section · built 2026-11-30, not committed
+- [x] 📣 Event bus + 🏅 module plugged in only in server/index.ts (D-822, D-865) · 🎐 naps judged + 📊 [🎐 Nap time] card (D-859, D-863) · 📖 Guide section · built 2026-11-30
 - [ ] 🧪 To check on real data: the first-run toast, a few real badges, the 🐠 dot, the 📊 nap card after a real nap
 
-## Phase 25 — 🪬 Retrox: 🔰 models per step · 🤖 fewer agents · ▶️ live chart · 🌀 loop limit (D-892…D-922) — built 2026-12-02, not committed; you test it on real data
+## Phase 25 — 🪬 Retrox: 🔰 models per step · 🤖 fewer agents · ▶️ live chart · 🌀 loop limit (D-892…D-922) — built 2026-12-02, committed in 1a9aca3 (initial commit, 2026-12-08); you test it on real data
 - [x] 🔰 Each 🤖 agent / 🔍 check step gets a model (Haiku · Sonnet · Opus, latest) + an effort level, picked by Retrox from his model guide, changed by asking him; shown on the step box (D-892…D-894, D-905, D-908) · the profile also names its main chat's model: Redox asks once if the session runs another (D-907)
 - [x] 🤖 A step starts its own agent only when side by side or fresh; one side-by-side branch that needs the context stays in the main chat, marked by Retrox; the main chat waits at the join bar (D-895…D-898) · a step on another model than the main chat's always runs as its own agent on that model (D-922) · router rule changes at once, profiles catch up at their next retro (D-899)
 - [x] ▶️ Sessions report each step (`stagent redox step`); a live chart per run with the Queue's status words incl. "Needs you" and step times; runs listed on the profile page; a "♾️ step 3/8" label on the session card in the Queue and the Quorum; a short run summary goes into 🕰️ History (D-900…D-904) · chart links: stored runs with a short id, pending Q-CD10
@@ -426,7 +426,7 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 - [ ] 🧪 To check by playing: each game's length (1–3 min) and feel; 🌧️ how often the 🪨 rocks fall; 🫧 the row count, and whether the short aim line is enough
 - Every game passes the test: something to clear first, a miss only shuffles (no game over), you can aim for the animal you want (D-926…D-929); nothing reused from the 🐠 Pond (D-888)
 
-## Phase 27 — ✴️ Claw Dash, the one hard game (D-982…D-1029, spec: [games.md](games.md)) — built 2026-12-05, rebuilt friendly 2026-12-06 (100 bot-proven chunks incl. mid-air orb chains, black orbs, green / blue orbs, upside-down platforms and spread-out blue / green / mixed chains, buffer clicks, 5 ways up, chunk themes, a checkpoint every 10%), not committed; you play-test it
+## Phase 27 — ✴️ Claw Dash, the one hard game (D-982…D-1029, spec: [games.md](games.md)) — built 2026-12-05, rebuilt friendly 2026-12-06 (100 bot-proven chunks incl. mid-air orb chains, black orbs, green / blue orbs, upside-down platforms and spread-out blue / green / mixed chains, buffer clicks, 5 ways up, chunk themes, a checkpoint every 10%), committed in 1a9aca3 (initial commit, 2026-12-08); you play-test it
 
 - [x] An auto-running cube on 5 stacked floors (one per animal), starting on the middle one; leave a floor's top / bottom edge and you're on the next (D-988, D-996)
 - [x] Orbs (yellow, pink, red, black, blue, green), pads (yellow, pink, red, blue), gravity portals (yellow, blue, green); no slopes (D-988)
@@ -440,7 +440,7 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 - [x] 26 chunks to start (17 with a way up); a solver of mine checked each can be stayed on and dropped from, and the way up works where there is one (not a proof: only your clean passes count)
 - [ ] 🧪 You: play in test mode (clawTest in features.ts) until enough joints are proven; Numpad 0 for anything wrong
 
-## Phase 28 — 🐾 Paw Swap + 🐙 Awaken Kraken (D-1035…D-1055, spec: [games.md](games.md) "Phase 28") — built 2026-12-09
+## Phase 28 — 🐾 Paw Swap + 🐙 Awaken Kraken (D-1035…D-1055, spec: [games.md](games.md) "Phase 28") — built + committed b73c04c (2026-12-09)
 - [x] 🐾 Paw Swap (D-1036…D-1043) · page card + 🏅 family + 🤫 3 secrets + 📖 Guide rules
 - [x] 🐙 Awaken Kraken (D-1045…D-1053) · page card + 🏅 family + 🤫 2 secrets + 📖 Guide rules
 - [x] ✴️ Claw Dash stays last in the list (D-1055) · 🚩 test coins save nothing (D-1054) · tour line + 2 quizzes (stagent-094, 095, **unverified**: verify them)
@@ -448,6 +448,13 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 - [ ] 🧪 To check by playing: Paw Swap's length with real aiming (30 tiles), the Kraken's drift and spin speed, how big the ink ring feels
 - 🐍 Garden Snake dropped (D-1044)
 
-## Phase 29 — 📱 devices: notifications on your phone (D-1064…D-1090, spec: [devices.md](devices.md)) — planned + reviewed 2026-12-09; 29a built 2026-12-09 (the notifier + away check, 37 automated checks), 29b…29e next
+## Phase 29 — 📱 devices: notifications on your phone (D-1064…D-1090, spec: [devices.md](devices.md)) — 🔨 building: 29a + 29b done, 29c next
 - Your phone, through Tailscale (home wifi or not), gets a notification when something needs you and you're away from the PC; a small phone page with 5 actions
 - A new device always needs your OK on the PC · built in 5 steps, each tested before the next (D-1090)
+- [x] **29a** the notifier + away check (D-1082, D-1084): one PowerShell helper reads idle / locked every 10 s; away = 3 min idle or locked; a catch-up of what happened since you left; 🔔 alarm timing from ⚙ · 37 automated checks + a live run; you saw "📱 🦀 Crab finished" on this PC (🚩 notifyTest, now off) · committed 208e63f (2026-12-09)
+- [x] **29b** the phone's door + pairing (D-1080, D-1083): `tailscale serve` gives an https address only your devices reach; through it only the phone page + pairing answer, everything else is a 404 · ⚙ 📱 Devices: a heads-up, 5 setup steps ticked like 🔧 Prerequisites, the QR, your devices with [Remove] · 📱 header button = a QR panel · the PC's [✅ Approve] [Deny] box · 66 automated checks · **you paired a real phone on 2026-12-09** · built, not committed
+- [ ] **29c** the phone app (manifest + service worker) + Web Push: the first step where the phone actually buzzes. Until then a paired phone gets nothing (and that's expected) · Android first, then iPhone
+  - After it: no tab needs to stay open. Android: the browser can be closed; iPhone: only the home-screen app gets notifications (Safari → Share → Add to Home Screen), not a Safari tab · a one-time "Allow notifications" tap
+- [ ] **29d** the phone page: ⏸ Pause · 💟 start a break · 👁️ Seen · 📬 brain dump · 👻 catch a ghost, + [👁️ Seen] on the notification (Q-CQ11); phone actions keep Moma awake (D-1089)
+- [ ] **29e** 📖 Guide / 👋 Tour + quizzes, last fixes · no 🔧 Prerequisites tick: a phone is optional (D-1091)
+- [ ] 🧪 To check: did [📱 Turn on] work by itself on this PC, or did it need the Enable link / an admin terminal? (write it in devices.md) · 29c on your Android / iPhone

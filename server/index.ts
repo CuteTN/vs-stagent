@@ -49,6 +49,9 @@ import { badgesExport, badgesImport, badgesSeen, badgesView, initBadges, onBadge
 import { emit } from './events.ts';
 import { checkNaps } from './naps.ts';
 import { initNotifier, notifierView, notifyStep, onNote } from './notifier.ts';
+import { answerPairing, devicesView, onDevicesChange, removeDevice, waitingRequest } from './devices.ts';
+import { handlePhone, isPhoneRequest } from './phone.ts';
+import { SERVE_COMMAND, tailscaleView, turnOnServe } from './tailscale.ts';
 import { PAGE_EVENTS, type PageEvent } from '../shared/events.ts';
 
 // ---- live updates (SSE) ----------------------------------------------------
@@ -137,12 +140,18 @@ onRetroxChange(() => {
 initNotifier();
 onNote((n) => {
   if (!FEATURES.notifyTest) return;
-  const msg = `event: notify
-data: ${JSON.stringify(n)}
-
-`;
+  const msg = `event: notify\ndata: ${JSON.stringify(n)}\n\n`;
   for (const c of clients) c.write(msg);
 });
+// 📱 Tailscale: who's the phone (its Host), asked every 30 s · a device waiting for your OK pops up on the PC page
+void tailscaleView(true);
+setInterval(() => void tailscaleView(), 30_000);
+const devicesMsg = () => `event: devices\ndata: ${JSON.stringify({ waiting: waitingRequest() ?? null, devices: devicesView() })}\n\n`;
+onDevicesChange(() => {
+  const msg = devicesMsg();
+  for (const c of clients) c.write(msg);
+});
+setInterval(() => waitingRequest(), 15_000); // a request past its 2 min expires by itself, and the PC prompt goes
 // 🏅 badges: the one place they're plugged in (D-822). They listen to the 📣 bus; nothing else imports them
 initBadges();
 let badgesTimer: NodeJS.Timeout | undefined;
@@ -231,6 +240,9 @@ function serveStatic(urlPath: string, res: http.ServerResponse): void {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host}`);
 
+  // 📱 the phone's door (D-1080): its own allowlist, never the routes below
+  if (isPhoneRequest(req)) return void handlePhone(req, res, url).catch((e) => (console.error('📱', e), res.headersSent || sendJson(res, 500, { error: 'phone' })));
+
   // Only our own address: a web page that points its own domain at 127.0.0.1 (DNS rebinding) can't read your sessions.
   if (!ALLOWED_HOSTS.has(req.headers.host ?? '')) return sendJson(res, 403, { error: 'host' });
   // Local-only tool, but a random web page could still POST to localhost: only accept our own origin.
@@ -249,6 +261,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/api/audit') return sendJson(res, 200, { lines: itemHistory(url.searchParams.get('id') ?? '') }); // 🕰️ one item's history, its sessions' too
   if (req.method === 'GET' && url.pathname === '/api/moma/inputs') return sendJson(res, 200, { inputs: readInputs() }); // 🛸 the last crew / Moma inputs (D-351)
   if (req.method === 'GET' && url.pathname === '/api/loose/ignored') return sendJson(res, 200, { ignored: looseIgnored() }); // 🫧 ⚙ un-ignore
+  if (req.method === 'GET' && url.pathname === '/api/devices') return sendJson(res, 200, { tailscale: await tailscaleView(url.searchParams.has('fresh')), devices: devicesView(), waiting: waitingRequest() ?? null, serveCommand: SERVE_COMMAND }); // 📱 ⚙ Devices
   if (req.method === 'GET' && url.pathname === '/api/notify') return sendJson(res, 200, notifierView()); // 📱 🔧 are you away, what's pending, what went out
   if (req.method === 'GET' && url.pathname === '/api/ghost') return sendJson(res, 200, { ...ghostView(), perWorkDay: ghostMinPerWorkDay() }); // 👻 for 👽 `ghost`
   if (req.method === 'GET' && url.pathname === '/api/dump') return sendJson(res, 200, { notes: dumpView() }); // 📬 for 👽 `dump`
@@ -285,6 +298,7 @@ const server = http.createServer(async (req, res) => {
     res.write(`event: lazer\ndata: ${JSON.stringify(lazerState())}\n\n`);
     res.write(`event: retrox\ndata: ${JSON.stringify(retroxState())}\n\n`);
     res.write(`event: badges\ndata: ${JSON.stringify(badgesView())}\n\n`);
+    res.write(devicesMsg()); // 📱 a device may be waiting for your OK right now
     clients.add(res);
     emit({ type: 'app:open' });
     const ping = setInterval(() => res.write(': ping\n\n'), 25_000);
@@ -323,6 +337,15 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/badges/seen') return (badgesSeen(), sendJson(res, 200, { ok: true })); // 🏅 page opened → the dot goes (D-798)
     // 📣 facts only the page sees (a Pond click, a quiz answer…): only the known kinds get through
     if (url.pathname === '/api/event') return (typeof body.type === 'string' && PAGE_EVENTS.has(body.type) && emit(body as PageEvent), sendJson(res, 200, { ok: true }));
+    // 📱 devices: the PC page only, never 👽 Lazer's curl (no browser Origin): letting a device in is your click (D-1070)
+    if (url.pathname.startsWith('/api/devices/')) {
+      if (!origin || !ALLOWED_ORIGINS.has(origin)) return sendJson(res, 403, { error: 'Only the ⚙ page can do that.' });
+      const op = url.pathname.slice('/api/devices/'.length);
+      if (op === 'approve' || op === 'deny') return sendJson(res, 200, { ok: answerPairing(op === 'approve') });
+      if (op === 'remove') return sendJson(res, 200, { ok: removeDevice(String(body.id ?? '')) });
+      if (op === 'serve') return sendJson(res, 200, await turnOnServe());
+      return sendJson(res, 404, { error: 'not found' });
+    }
     // 🎮 games: the page only (a coin is yours to play, not 👽 Lazer's: his curl has no browser Origin)
     if (url.pathname === '/api/game/start' || url.pathname === '/api/game/claim') {
       if (!origin || !ALLOWED_ORIGINS.has(origin)) return sendJson(res, 403, { error: 'Only the 🎮 page can play.' });

@@ -1,4 +1,4 @@
-# 📱 Devices: your phone gets the news (Phase 29, planned)
+# 📱 Devices: your phone gets the news (Phase 29, building: 29a + 29b done, 29c next)
 
 > **TL;DR** Scan a QR on the VS-Stagent page with your phone (or type the PC's address); from then on the phone gets a
 > notification when the queue needs you. A stranger can't just walk in: a new device waits for your OK on the PC.
@@ -75,7 +75,7 @@
 | The phone page | what waits for you, the top of the queue, your 💟 bank (a notification opens its item) + ⏸ Pause the doing task · 💟 Start a break · 👁️ Seen a session · 📬 Brain dump · 👻 Catch a ghost; the rest stays on the PC (D-1076). A session's notification has [👁️ Seen] where the phone allows it (Android) (D-1077). If the PC can't be reached: "Can't reach your PC (Tailscale off?)" |
 | Where you connect | ⚙ Settings → 📱 Devices, and a 📱 header button (D-1071) |
 | Who gets in | only approved devices (below). Node listens on `127.0.0.1` only; `tailscale serve` brings the phone in (D-1074, D-1079). The phone's door is an allowlist of routes, its own small live stream of what your lens shows (D-1080) |
-| Built with | `tailscale serve` (HTTPS + renewals by Tailscale); Web Push on `node:crypto`; a tiny QR package on the page; Tailscale = an optional 🔧 Prerequisites tick (D-1079). Before HTTPS: a neutral PC name + a random-looking tailnet name, the certificate log is public (D-1088). Spike first: `serve` on Windows without admin |
+| Built with | `tailscale serve` (HTTPS + renewals by Tailscale); Web Push on `node:crypto`; a tiny QR package on the page; no 🔧 Prerequisites tick: a phone is optional, its setup lives in ⚙ 📱 Devices (D-1091). Before HTTPS: a neutral PC name + a random-looking tailnet name, the certificate log is public (D-1088). Spike first: `serve` on Windows without admin |
 
 ## A new device: pairing + your OK (D-1070, D-1083)
 1. ⚙ → 📱 Devices (or the 📱 header button) → **Connect a phone** shows a QR: just the address.
@@ -88,11 +88,11 @@
 ## Steps (D-1090)
 | Step | What | Tested by |
 |---|---|---|
-| 29a ✅ built + tested 2026-12-09 | the notifier on the server (D-1082) + away detection (D-1084) | PC notifications only: 37 automated checks + a live run; you saw "📱 🦀 Crab finished" arrive while away |
-| 29b | HTTPS through `tailscale serve` + the phone's door (D-1080) + pairing / [Remove] (D-1083) | a phone pairs and is removed |
+| 29a ✅ built + tested + committed 208e63f (2026-12-09) | the notifier on the server (D-1082) + away detection (D-1084) | PC notifications only: 37 automated checks + a live run; you saw "📱 🦀 Crab finished" arrive while away |
+| 29b ✅ built + tested 2026-12-09 (not committed) | HTTPS through `tailscale serve` + the phone's door (D-1080) + pairing / [Remove] (D-1083) | a phone pairs and is removed: you paired a real phone 2026-12-09 |
 | 29c | the phone app (manifest, service worker) + Web Push | Android first, then iPhone |
 | 29d | the phone page + ⏸ 💟 👁️ 📬 👻 + [👁️ Seen] on the notification | each action from the phone |
-| 29e | 🔧 Prerequisites tick, 📖 Guide / 👋 Tour, last fixes | a fresh read of the Guide |
+| 29e | 📖 Guide / 👋 Tour + quizzes, last fixes (no 🔧 Prerequisites tick: a phone is optional, D-1091) | a fresh read of the Guide |
 
 ## 29a — built (2026-12-09)
 | | |
@@ -107,3 +107,17 @@
 **Checked automatically:** 37 checks on a simulated clock (at the PC = nothing · what waited before you left isn't news · after you left = once · a new one while away within 10 s · back = nothing · a wait that comes back is new · alarm after 10 min, again 10 min later, same tag · 4+ → one summary, 3 → one by one · locked = away at once · restart never resends · a sleeping PC: quiet a minute after waking, nothing if you're back · reminders seen at the PC aren't news, due while away are, snoozed and back again; hidden ones masked · breaks: over while away, early = never, a short one over before away is known comes in the catch-up · working / idle / archived / ended never · the raw permission text never goes out). Live: the helper read this PC (idle, locked), a test server on another port with temp data said "away" on `/api/notify`, a 1-min break ended and its note came out on the page's live stream; no helper left running after a hard kill.
 
 **Your test (5 min):** 🚩 `notifyTest: true` → restart the server + `npm run build` → [🔔 Allow alarm] on the page if it's there → take a 1-min 💟 break (or give a Claude session a prompt that runs a minute) → Win+L → back after it's over: Windows' notification list has "📱 💟 Your break is over" (or "📱 🦊 … finished"). `/api/notify` shows what it thought. Then `notifyTest: false` again.
+
+## 29b — built (2026-12-09)
+| | |
+|---|---|
+| `server/tailscale.ts` | asks the Tailscale app (at most every 30 s): installed? running? this PC's `*.ts.net` name? does `tailscale serve` send it to our port? · [📱 Turn on] runs `tailscale serve --bg <port>`; when the tailnet has no HTTPS yet, Tailscale prints a link and waits: the page shows "Tailscale needs your OK first" + the link, the command keeps waiting (10 min) and the step ticks by itself once you click Enable. "No permission" → how to run it in an admin terminal; anything else → Tailscale's own words · a paired phone's name comes from `tailscale whois`. 🔧 `VS_STAGENT_PHONE_HOST` fakes the name for tests |
+| `server/phone.ts` | the phone's door: a request whose Host is the `*.ts.net` name only reaches `/` (the phone page), `/assets/…`, `/phone/api/me`, `/phone/api/pair`. Everything else is a 404, paired or not. A POST must come from the phone page itself (Origin) and be JSON |
+| `server/devices.ts` | pairing requests (one at a time, 2 min, 6 tries per 10 min), the 🦊 47 code, the key handed out once, only its sha256 in `devices.json`, [Remove] |
+| `GET /api/devices` · `POST /api/devices/approve · deny · remove · serve` | the PC page only (its Origin); the live stream sends `devices` when a request comes or goes |
+| `web/phone.html` + `web/phone/` | the phone page: [📱 Ask my PC] → the code + a 2:00 countdown → "Connected". On an iPhone: "Add to Home Screen first" |
+| `web/Devices.tsx` | ⚙ 📱 Devices: a heads-up on top (why connect a phone · the Tailscale app on the PC and the phone, same account · about 10 min, once), then the 5 setup steps, always shown with their how-to, ✓ when done like 🔧 Prerequisites (installed · signed in · a private name · phone access on · your phone: the Tailscale app + scan the QR), a small technical line under a step where it helps; when all are done, the QR (qrcode-generator, MIT, no dependencies) + the address, your devices with [Remove] · the 📱 header button: a small panel with the QR (or "not set up yet" + [Set it up →]) and "First time? Set it up →" to ⚙ · the PC's "A new device wants in" box ([✅ Approve] [Deny], no shortcut key) |
+
+**Checked automatically:** 31 checks on the pairing logic with a fake clock (the PC never sees the request's id · the key comes once · only its hash on disk · a wrong / short key = nothing · deny · still waiting at 1:59, expired at 2:00 · a second request cancels both · the 7th try in 10 min = 429 · [Remove] · names from the browser, capped · "does serve point at us": port 4777 yes, 47770 / another host / a LAN address no). 35 checks on a test server (port 4793, temp data, a fake `*.ts.net` name): through the phone's name, the PC's page, `/api/sessions`, `/api/events`, `/api/devices` and approve are all 404, even when paired · a POST without the page's Origin = 403, not JSON = 415 · the whole pair → approve on the PC → cookie (`Secure; HttpOnly; SameSite=Strict`, 400 days) → "paired" → [Remove] → "not paired" round · deny · two at once = 409 · an unknown Host is still refused · the PC page works as before.
+
+**Tested by you (2026-12-09):** Tailscale on this PC and the phone, [📱 Turn on], a real phone pairing. Still to note: did [Turn on] need the Enable link or an admin terminal? · A paired phone gets no notification until 29c (Web Push): expected.
