@@ -110,6 +110,12 @@ function useSnapshot(): [Snapshot | null, LazerState | null, RetroxState | null]
     es.addEventListener('lazer', (e) => setLazer(JSON.parse((e as MessageEvent).data)));
     es.addEventListener('retrox', (e) => setRetrox(JSON.parse((e as MessageEvent).data))); // 🪬 same idea
     es.addEventListener('badges', (e) => setBadges(JSON.parse((e as MessageEvent).data))); // 🏅 its own channel too
+    // 📱 🚩 notifyTest (Phase 29a): what would buzz your phone, shown on this PC instead. Only one tab shows it: the
+    // notification's tag makes the others replace it with the same one
+    es.addEventListener('notify', (e) => {
+      const n: { tag: string; title: string; body: string } = JSON.parse((e as MessageEvent).data);
+      if ('Notification' in window && Notification.permission === 'granted') new Notification(`📱 ${n.title}`, { body: n.body, tag: `stagent-phone-${n.tag}` });
+    });
     return () => es.close();
   }, []);
   return [snap, lazer, retrox];

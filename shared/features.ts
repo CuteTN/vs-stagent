@@ -24,6 +24,12 @@ export const FEATURES = {
    */
   freeCoins: false,
   /**
+   * 📱 testing the notifier (Phase 29a, server: restart + `npm run build`): what would buzz your phone shows as a
+   * notification on this PC instead (the page needs 🔔 Allow alarm). It still only fires while you're away from the PC:
+   * no input for 3 min, or the screen locked (Win+L). 🔧 GET /api/notify shows what it thinks.
+   */
+  notifyTest: false,
+  /**
    * ✴️ Claw Dash test mode (D-993): courses may use chunks and joints nobody has proven yet, the least-proven first;
    * your clean passes are written to web/games/claw-proofs.json, a panel under the game shows the coverage, and
    * Numpad 0 reports a problem (D-999). Off = a real course, joined only where you have proven it.

@@ -447,3 +447,7 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 - [x] Tested here without your data: a bot played each game 3 times in headless Edge to a win (Paw ~1–2 min of random swaps, Kraken ~35–45 s of random shots), each win reported once, no errors; all 4 in-game secret events fire; screenshots checked (board, falling tiles, ink ring, dark score row)
 - [ ] 🧪 To check by playing: Paw Swap's length with real aiming (30 tiles), the Kraken's drift and spin speed, how big the ink ring feels
 - 🐍 Garden Snake dropped (D-1044)
+
+## Phase 29 — 📱 devices: notifications on your phone (D-1064…D-1090, spec: [devices.md](devices.md)) — planned + reviewed 2026-12-09; 29a built 2026-12-09 (the notifier + away check, 37 automated checks), 29b…29e next
+- Your phone, through Tailscale (home wifi or not), gets a notification when something needs you and you're away from the PC; a small phone page with 5 actions
+- A new device always needs your OK on the PC · built in 5 steps, each tested before the next (D-1090)

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { alarmLine } from '../shared/alarm.ts';
 import { live } from '../shared/settings.ts';
 import type { CoachView, SessionView, Snapshot } from '../shared/types.ts';
 import { confirmThen, dur, post, Title } from './bits.tsx';
@@ -279,12 +280,6 @@ export function AwayCard({ snap, onPick }: { snap: Snapshot; onPick: (id: string
 
 // ---- 🔔 forgotten-click alarm (D-158) ----------------------------------------------------------------------
 const ALARM_KEY = 'stagent:alarmAt'; // shared by every open tab → max once per ⚙ alarmEveryMin overall
-const LINES = [
-  (e: string, n: string, m: number) => `${e} ${n} has waited ${m} min for one click. One. Click.`,
-  (e: string, n: string, m: number) => `${e} ${n}: ${m} min on hold. Your call is important to it.`,
-  (e: string, n: string, m: number) => `${e} ${n}, ${m} min without you. It started drafting your eulogy.`,
-  (e: string, n: string, m: number) => `${e} ${n} has waited ${m} min. Glaciers have shipped faster.`,
-];
 
 /** A session `needs-you` > ⚙ alarmAfterMin while this page isn't focused → one silent browser notification. */
 export function useAlarm(snap: Snapshot | null, onPick: (id: string) => void): void {
@@ -302,7 +297,7 @@ export function useAlarm(snap: Snapshot | null, onPick: (id: string) => void): v
       if (!w) return;
       localStorage.setItem(ALARM_KEY, String(now));
       const min = Math.round((now - w.stateSince!) / 60_000);
-      const line = LINES[Math.floor(now / 60_000) % LINES.length](w.animal.emoji, w.animal.name, min);
+      const line = alarmLine(w.animal.emoji, w.animal.name, min, now);
       const n = new Notification(line, { body: w.needsYou ?? w.title ?? w.folder, silent: true, tag: 'stagent-alarm' });
       n.onclick = () => (window.focus(), pick(w.id), n.close());
     };

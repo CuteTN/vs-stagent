@@ -48,6 +48,7 @@ import { trickAction } from './trick.ts';
 import { badgesExport, badgesImport, badgesSeen, badgesView, initBadges, onBadgesChange } from './badges/index.ts';
 import { emit } from './events.ts';
 import { checkNaps } from './naps.ts';
+import { initNotifier, notifierView, notifyStep, onNote } from './notifier.ts';
 import { PAGE_EVENTS, type PageEvent } from '../shared/events.ts';
 
 // ---- live updates (SSE) ----------------------------------------------------
@@ -78,6 +79,7 @@ function scheduleRebuild(delay = 400): void {
       await rebuild();
       onSnapshot(view()); // Moma decides if that's worth a rescore (debounced); hidden items never wake her (D-239)
       broadcast();
+      notifyStep(view()); // 📱 what deserves a buzz, if you're away (D-1082); the lens view: hidden items never buzz (D-1087)
       if (!retroxReady) (retroxReady = true, initRetrox()); // 🪬 the retro on screen, once his dropdown has a snapshot to read
       armBlockerTimer();
     } catch (e) {
@@ -130,6 +132,16 @@ onRetroxChange(() => {
     const msg = `event: retrox\ndata: ${JSON.stringify(retroxState())}\n\n`;
     for (const c of clients) c.write(msg);
   }, 80);
+});
+// 📱 the notifier (Phase 29a): where its notes go. 29c: your phone. Until then, 🚩 notifyTest shows them on this PC
+initNotifier();
+onNote((n) => {
+  if (!FEATURES.notifyTest) return;
+  const msg = `event: notify
+data: ${JSON.stringify(n)}
+
+`;
+  for (const c of clients) c.write(msg);
 });
 // 🏅 badges: the one place they're plugged in (D-822). They listen to the 📣 bus; nothing else imports them
 initBadges();
@@ -237,6 +249,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/api/audit') return sendJson(res, 200, { lines: itemHistory(url.searchParams.get('id') ?? '') }); // 🕰️ one item's history, its sessions' too
   if (req.method === 'GET' && url.pathname === '/api/moma/inputs') return sendJson(res, 200, { inputs: readInputs() }); // 🛸 the last crew / Moma inputs (D-351)
   if (req.method === 'GET' && url.pathname === '/api/loose/ignored') return sendJson(res, 200, { ignored: looseIgnored() }); // 🫧 ⚙ un-ignore
+  if (req.method === 'GET' && url.pathname === '/api/notify') return sendJson(res, 200, notifierView()); // 📱 🔧 are you away, what's pending, what went out
   if (req.method === 'GET' && url.pathname === '/api/ghost') return sendJson(res, 200, { ...ghostView(), perWorkDay: ghostMinPerWorkDay() }); // 👻 for 👽 `ghost`
   if (req.method === 'GET' && url.pathname === '/api/dump') return sendJson(res, 200, { notes: dumpView() }); // 📬 for 👽 `dump`
   if (req.method === 'GET' && url.pathname === '/api/about') return sendJson(res, 200, aboutView() ?? { text: '' }); // 🪪 for 👽 `about`

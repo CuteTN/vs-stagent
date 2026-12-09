@@ -24,7 +24,7 @@
 
 ## Non-goals
 
-- Not for other people. Single user, single Windows machine, local only.
+- Not for other people. Single user, one Windows PC; since Phase 29 your own phone too, over your private Tailscale network, never the open internet (D-1064).
 - Claude sessions: VSCode extension only.
 - Not a replacement for the VSCode chat UI.
 - Not therapy or treatment. A system + a friendly mirror.
@@ -40,5 +40,5 @@
 | **Short text** | 1-line summaries; details behind a click. |
 | **You decide** | Moma scores and drafts; Lazer asks before acting on sessions; nothing sends by itself. |
 | **Funny, not mean** | Info first, punchline second. Roast tasks, never punish: nothing dies or breaks. |
-| **Local only** | `127.0.0.1`; data in `%LOCALAPPDATA%\VS-Stagent\` (never the app folder); only Claude itself sees transcript text. |
+| **Local only** | `127.0.0.1` (your phone reaches it only through your own Tailscale, D-1064, D-1079); data in `%LOCALAPPDATA%\VS-Stagent\` (never the app folder); only Claude itself sees transcript text. |
 | **Thin** | Node + React, JSON files, one `start-vs-stagent.sh`. |
