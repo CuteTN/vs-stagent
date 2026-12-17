@@ -21,6 +21,7 @@ export interface DeviceRow {
   name: string;
   addedAt: number;
   lastSeenAt?: number;
+  notifications?: boolean; // 🔔 switched on in its app (29c)
 }
 export interface Waiting {
   code: string;
@@ -167,7 +168,7 @@ function Setup({ ts, cmd, onTurnOn, busy, result, devices }: { ts: Tailscale; cm
           <a href="https://play.google.com/store/apps/details?id=com.tailscale.ipn" target="_blank" rel="noreferrer">
             Google Play
           </a>
-          ) and sign in with the same account. Then scan the QR below with the phone's camera (or open the link under it), tap <b>Ask my PC</b>, and click <b>Approve</b> here.
+          ) and sign in with the same account. Then scan the QR below with the phone's camera (or open the link under it), tap <b>Ask my PC</b>, click <b>Approve</b> here, then tap <b>Turn on notifications</b> in the app.
         </>
       ),
       tech: <>The link only opens on devices signed in to your Tailscale.</>,
@@ -273,7 +274,7 @@ export function DevicesSettings() {
             <li key={d.id}>
               <span className="device-name">📱 {d.name}</span>
               <span className="muted small">
-                added {new Date(d.addedAt).toLocaleDateString()} · last seen {ago(d.lastSeenAt)}
+                added {new Date(d.addedAt).toLocaleDateString()} · last seen {ago(d.lastSeenAt)} · {d.notifications ? '🔔 notifications on' : 'notifications off (switch them on in the phone app)'}
               </span>
               <button className="btn" onClick={() => post('/api/devices/remove', { id: d.id }).then(() => load())}>
                 Remove
@@ -305,12 +306,30 @@ export function DevicesButton() {
   const ready = !!ts && ts.installed && ts.running && !!ts.host && ts.serving;
   const url = ts?.host ? `https://${ts.host}/` : '';
   const toSettings = () => (setOpen(false), go('settings', 'devices'));
+  const live = useDevicesLive();
+  const devices = live.devices ?? api?.devices ?? [];
+  const on = devices.filter((d) => d.notifications).length;
+  // one line on top: connected or not, and do notifications reach it
+  const status = !api ? null : devices.length === 0 ? (
+    <span className="device-status">
+      <span className="dot" /> No phone connected yet
+    </span>
+  ) : (
+    <span className="device-status ok">
+      <span className="dot" /> {devices.length === 1 ? <>Connected: <b>{devices[0].name}</b></> : <>{devices.length} phones connected</>}
+      <span className="muted">
+        {' · '}
+        {devices.length === 1 ? (on ? '🔔 notifications on' : 'notifications off') : `🔔 on for ${on}`}
+      </span>
+    </span>
+  );
   return (
     <span className="bank" ref={box} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setOpen(false))}>
       <button className={`pond-chip ${open ? 'on' : ''}`} title="📱 Connect your phone" onClick={() => setOpen((o) => !o)}>
         <span className="glyph dark-emoji">📱</span>
       </button>
       <span className={`bank-menu device-pop ${open ? 'open' : ''}`}>
+        {status}
         {!api ? (
           <span className="muted">Looking for Tailscale…</span>
         ) : ready ? (

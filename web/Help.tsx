@@ -50,6 +50,7 @@ interface SetupView {
   node: string;
   claude: boolean;
   hooks: boolean;
+  hooksMissing?: string[]; // installed, but an older set (⛽ StopFailure came in Phase 29e)
   login: 'ok' | 'fail' | 'unknown';
   loginError?: string;
 }
@@ -84,6 +85,7 @@ export function SetupCard({ setup, setSetup, first, onTour, onClose }: { setup: 
     setBusy('');
     if (r.node) setSetup(r);
   };
+  const old = !!setup.hooksMissing?.length;
   const rows: { ok: boolean | null; name: string; detail: string; fix?: ReactNode }[] = [
     { ok: true, name: 'Node', detail: `${setup.node}, the server is running` },
     {
@@ -97,12 +99,16 @@ export function SetupCard({ setup, setSetup, first, onTour, onClose }: { setup: 
       ),
     },
     {
-      ok: setup.hooks,
+      ok: setup.hooks && !old,
       name: 'Hooks',
-      detail: setup.hooks ? 'installed, sessions can say [🔴 Needs you]' : 'not installed yet, so [🔴 Needs you] can’t show',
-      fix: !setup.hooks && (
+      detail: !setup.hooks
+        ? 'not installed yet, so [🔴 Needs you] can’t show'
+        : old
+          ? 'installed, but an older set: [Update] adds ⛽ Capped (a session the usage limit stopped)'
+          : 'installed, sessions can say [🔴 Needs you] and ⛽ Capped',
+      fix: (!setup.hooks || old) && (
         <button className="btn small" disabled={busy === 'hooks'} onClick={install}>
-          {busy === 'hooks' ? 'Installing…' : 'Install'}
+          {busy === 'hooks' ? (old ? 'Updating…' : 'Installing…') : old ? 'Update' : 'Install'}
         </button>
       ),
     },

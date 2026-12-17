@@ -69,6 +69,7 @@ Session {
 |-------|------|-------|
 | 🔴 `needs-you` | `Notification` hook (permission / question) | **yes** |
 | 🟢 `done` | `Stop` hook / busy→idle, not seen since | soft badge |
+| ⛽ capped | `StopFailure` hook with `rate_limit`: a flag on the session (shows as **⛽ Capped · resets …** instead of 🟢 Done) until it moves again (Phase 29e, [limits.md](limits.md)) | soft badge; one phone note when away |
 | 🔵 `working` | status `busy` | quiet |
 | ⏳ `background` | status `idle`, but a background job Claude started has no "finished" notification yet (D-150) | quiet |
 | ⚪ `idle` | idle, already seen | quiet |

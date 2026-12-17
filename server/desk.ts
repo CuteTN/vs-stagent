@@ -63,9 +63,21 @@ export function startDesk(): void {
     if (!warned) (warned = true), console.warn(`📱 the away check (idle.ps1) complained: ${s.trim().slice(0, 300)}`);
   });
   p.on('error', (e) => !warned && ((warned = true), console.warn(`📱 can't start the away check: ${e.message}`)));
+  // a helper that runs but stopped talking (it happens to long-lived PowerShells) would leave you "never away" without a
+  // word: past a minute of silence it's stopped and started again (D-1106)
+  let heardAt = Date.now();
+  let hung = false;
+  p.stdout.on('data', () => (heardAt = Date.now()));
+  const watch = setInterval(() => {
+    if (Date.now() - heardAt < STALE_MS) return;
+    console.warn('📱 the away check (idle.ps1) went quiet for a minute: starting it again');
+    hung = true;
+    p.kill();
+  }, EVERY_S * 1000).unref();
   p.on('exit', () => {
+    clearInterval(watch);
     if (child === p) child = undefined;
-    if (!stopped) setTimeout(startDesk, 30_000).unref();
+    if (!stopped) setTimeout(startDesk, hung ? 2000 : 30_000).unref();
   });
 }
 

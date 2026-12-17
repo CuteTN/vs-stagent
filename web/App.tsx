@@ -37,6 +37,7 @@ import { TrickSection } from './Trick.tsx';
 import { FeelChip, feelButtons } from './Feel.tsx';
 import { sandwich } from '../shared/sandwich.ts';
 import type { Tag } from '../shared/tags.ts';
+import { CAP_WORD, capLine, resetWords } from '../shared/capped.ts';
 
 
 const STATE = {
@@ -129,6 +130,12 @@ function HookStatus({ hooks, now }: { hooks: Snapshot['hooks']; now: number }) {
     return (
       <span className="hook wait" title="Installed. Events start once a Claude session opened AFTER the install gets a prompt.">
         <span className="dark-emoji">🔌</span> hooks waiting
+      </span>
+    );
+  if (hooks.missing?.length)
+    return (
+      <span className="hook wait" title={`An older set of hooks: ❔ → 🔧 Prerequisites → [Update] adds ${hooks.missing.join(', ')} (⛽ Capped: a session the usage limit stopped)`}>
+        <span className="dark-emoji">🔌</span> update hooks
       </span>
     );
   return (
@@ -1285,11 +1292,18 @@ function Item({ s, big, now, selected, busy, editing, byId, actions, onSelect, o
             </div>
           )}
         </div>
-        <span className={`badge ${island ? 'idle' : s.state}`} title={island ? 'Claude finished. Its last message only offers something unrelated, so nothing waits on you.' : undefined}>
-          {island ? '🏝️ nothing for you' : `${st.icon} ${st.word}`}
-          {(s.bgJobs ?? 0) > 1 ? `s (${s.bgJobs})` : ''}
-          {s.stateSince ? ` · ${ago(s.stateSince, now)}` : ''}
-        </span>
+        {s.capped ? (
+          // ⛽ the usage limit stopped it: soft like 🟢 Done, its own colour (D-1092, D-1099)
+          <span className="badge capped" title={`The ${s.capped.which ?? 'usage'} limit stopped it ${ago(s.capped.at, now)} ago.${s.capped.guessed ? ' The reset time is a guess (the 5-hour window’s).' : ''}`}>
+            {CAP_WORD} · {resetWords(s.capped, now)}
+          </span>
+        ) : (
+          <span className={`badge ${island ? 'idle' : s.state}`} title={island ? 'Claude finished. Its last message only offers something unrelated, so nothing waits on you.' : undefined}>
+            {island ? '🏝️ nothing for you' : `${st.icon} ${st.word}`}
+            {(s.bgJobs ?? 0) > 1 ? `s (${s.bgJobs})` : ''}
+            {s.stateSince ? ` · ${ago(s.stateSince, now)}` : ''}
+          </span>
+        )}
         {s.learning && !ended && !s.archived && <span className="new-to-me" title="New to you: Moma adds time to learn it first">🌱 new</span>}
         {!ended && !s.archived && <Effort s={s} />}
         {!ended && !s.archived && <ScoreBadge s={s} />}
@@ -1315,6 +1329,7 @@ function Item({ s, big, now, selected, busy, editing, byId, actions, onSelect, o
           <RunLabelLink r={s.redoxRun} />
         </div>
       )}
+      {s.capped && <CapLine s={s} now={now} toast={toast} onPrefill={() => actions.jump(s.id, { prompt: 'continue' })} />}
       {/* 📦 its ONE task (D-136), its own line above the summary: click = change / unlink. Closed task → greyed, no deadline (D-140) */}
       {s.task && (
         <div className="task-line">
@@ -1410,6 +1425,45 @@ function Item({ s, big, now, selected, busy, editing, byId, actions, onSelect, o
       {ed === 'priority' && <PriorityBox value={s.priority} onSave={(p) => actions.priority(s.id, p)} />}
       {ed === 'link' && <TaskPicker s={s} tasks={tasks} toast={toast} onClose={() => actions.edit(null)} />}
       {ed === 'ledger' && s.ledger && <LedgerBox value={s.ledger.focusMin} auto={s.ledger.focusMinAuto} onSave={(m) => actions.ledger(s.id, m)} />}
+    </div>
+  );
+}
+
+/** ⛽ Capped: one line, one button (D-1102): [▶ Auto continue] · [▶ Continue] · "Continue at 3:46pm" [✕] (no ▶: it's not a button) · 💬 Prefill */
+function CapLine({ s, now, toast, onPrefill }: { s: SessionView; now: number; toast: ItemProps['toast']; onPrefill: () => void }) {
+  const c = s.capped!;
+  const { text, button } = capLine(c, now);
+  const act = (op: 'auto' | 'cancel') => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    post('/api/capped', { id: s.id, op }).then(
+      (r) => toast(r.message ?? (r.ok ? 'OK' : 'Didn’t work'), r.ok ? 'ok' : 'warn'),
+      () => toast('The VS-Stagent server is not reachable. Is it running?', 'err'),
+    );
+  };
+  return (
+    <div className="cap-line" onClick={(e) => e.stopPropagation()}>
+      {text && <span className="muted small">{text}</span>}
+      {button === 'auto' && (
+        <button className="btn small" title={`At the reset (+1 min), VS-Stagent types “continue” into this session, unless it already went on by itself. Again if it gets capped again, up to 3 in a row.`} onClick={act('auto')}>
+          ▶ Auto continue
+        </button>
+      )}
+      {button === 'now' && (
+        <button className="btn small" title="The limit has reset: “continue” goes into this session now" onClick={act('auto')}>
+          ▶ Continue
+        </button>
+      )}
+      {button === 'cancel' && (
+        <button className="btn mini" title="Cancel Auto continue" aria-label="Cancel Auto continue" onClick={act('cancel')}>
+          ✕
+        </button>
+      )}
+      {button === 'prefill' && (
+        <button className="btn small" title="Reopens the session in VSCode with “continue” typed in its box: press Enter" onClick={(e) => (e.stopPropagation(), onPrefill())}>
+          💬 Prefill
+        </button>
+      )}
+      {c.streak > 0 && <span className="muted small" title="Auto continues in a row (it stops at 3 and waits for you)">auto {c.streak}/3</span>}
     </div>
   );
 }

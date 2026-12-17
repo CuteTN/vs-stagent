@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { claudeExe, runHeadless } from './claudeBin.ts';
-import { hooksInstalled } from './hooks.ts';
+import { hooksInstalled, hooksMissing } from './hooks.ts';
 import { PORT, REPO_DIR } from './paths.ts';
 import { saveState, state } from './state.ts';
 
@@ -12,6 +12,7 @@ export interface SetupView {
   node: string; // the server runs → Node is fine
   claude: boolean; // claude.exe found: the Claude Code extension (VSCode / Insiders), `claude` on PATH, or VS_STAGENT_CLAUDE_EXE (D-200)
   hooks: boolean; // our hooks are in ~/.claude/settings.json
+  hooksMissing: string[]; // installed, but an older set: [Update] adds these (e.g. ⛽ StopFailure)
   login: 'ok' | 'fail' | 'unknown'; // a headless Claude run worked (Moma's own runs count)
   loginError?: string;
 }
@@ -26,6 +27,7 @@ export function setupView(): SetupView {
     node: process.version,
     claude: !!claudeExe(),
     hooks: hooksInstalled(),
+    hooksMissing: hooksMissing(),
     login: loginTest ? (loginTest.ok ? 'ok' : 'fail') : momaWorked ? 'ok' : 'unknown',
     loginError: loginTest?.error,
   };

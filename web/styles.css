@@ -2050,3 +2050,10 @@ input[type='checkbox']:not(.moma-switch input):focus-visible { outline: 2px soli
 #settings-devices h2 { margin-bottom: 16px; }
 .device-headsup { display: grid; gap: 6px; padding: 12px 16px; border-radius: 12px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); line-height: 1.5; }
 .device-setup .setup-name { font-weight: 400; } /* like the ⚙ rows ("After waiting"), not the bold 🔧 Prerequisites names */
+.device-status { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 6px; font-size: 13px; }
+.device-status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); align-self: center; flex: none; }
+.device-status.ok .dot { background: var(--ok-strong); box-shadow: 0 0 6px var(--ok-strong); }
+
+/* ⛽ Capped: a session the usage limit stopped (Phase 29e, D-1092, D-1099, D-1102): soft, amber like the ⛽ meter */
+.badge.capped { color: var(--warn); }
+.cap-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 2px; }

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from './paths.ts';
+import type { PushSub } from './webpush.ts';
 
 // 📱 Your devices + pairing (Phase 29b, D-1070, D-1083). A new device always needs your OK on the PC:
 // 1. the phone asks (POST /phone/api/pair) → it gets a short code to show, like "🦊 47", and a secret request id
@@ -18,6 +19,7 @@ export interface Device {
   keyHash: string; // sha256 of the key, hex: the key itself is never stored
   addedAt: number;
   lastSeenAt?: number;
+  push?: PushSub & { at: number }; // 🔔 its Web Push subscription (Phase 29c): where its notifications go
 }
 
 export type PairStatus = 'waiting' | 'approved' | 'denied' | 'expired' | 'cancelled' | 'collected';
@@ -160,9 +162,24 @@ export function removeDevice(id: string): boolean {
 const removeHooks: ((id: string) => void)[] = [];
 export const onDeviceRemoved = (fn: (id: string) => void) => removeHooks.push(fn);
 
-/** for the ⚙ 📱 Devices list (no hashes) */
-export function devicesView(): { id: string; name: string; addedAt: number; lastSeenAt?: number }[] {
-  return devices.map(({ id, name, addedAt, lastSeenAt }) => ({ id, name, addedAt, lastSeenAt }));
+/** 🔔 a device switched notifications on (a subscription) or off (undefined). Another device's same subscription moves here */
+export function setPush(id: string, sub: PushSub | undefined, now = Date.now()): boolean {
+  const d = devices.find((x) => x.id === id);
+  if (!d) return false;
+  if (sub) for (const o of devices) if (o !== d && o.push?.endpoint === sub.endpoint) delete o.push;
+  if (sub) d.push = { ...sub, at: now };
+  else delete d.push;
+  save();
+  changed();
+  return true;
+}
+
+/** the devices that get notifications */
+export const pushDevices = (): (Device & { push: PushSub })[] => devices.filter((d): d is Device & { push: PushSub & { at: number } } => !!d.push);
+
+/** for the ⚙ 📱 Devices list (no hashes, no push keys) */
+export function devicesView(): { id: string; name: string; addedAt: number; lastSeenAt?: number; notifications: boolean }[] {
+  return devices.map(({ id, name, addedAt, lastSeenAt, push }) => ({ id, name, addedAt, lastSeenAt, notifications: !!push }));
 }
 
 /** a short name from the browser when Tailscale doesn't say (iPhone / Android phone / …) */

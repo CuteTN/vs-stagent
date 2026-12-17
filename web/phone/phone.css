@@ -37,3 +37,52 @@ button.big {
   border-radius: 14px;
 }
 button.big:disabled { opacity: 0.6; }
+
+/* 29c / 29d: notifications, your queue, the 5 actions. Phone first: a 360 px screen, long titles, thumbs */
+:root { font-size: 15px; }
+main { padding-left: 14px; padding-right: 14px; overflow-wrap: anywhere; }
+h1 { font-size: 1.15rem; margin: 0.2em 0 0.8em; }
+.card { padding: 14px 16px; border-radius: 14px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3); }
+main > .card + .card, main > .card + p, main > p + .card { margin-top: 10px; }
+.card > h2 { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 6px; }
+.card > p:first-of-type { margin-top: 0; }
+.notify-on { color: var(--muted); margin: 0 0 10px; font-size: 0.85rem; }
+.tips { margin-top: 6px; } .tips summary { cursor: pointer; } .tips ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.4; }
+button.link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; }
+.offline { background: rgba(255, 143, 163, 0.12); border-left: 3px solid var(--bad); padding: 10px 12px; border-radius: 8px; margin: 0 0 10px; font-size: 0.9rem; }
+.offline.soft { background: rgba(255, 255, 255, 0.05); border-left-color: var(--muted, #888); }
+/* a list: one line per item, a hairline between, the button on the right never pushed off the screen */
+.rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.rows li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 9px 0; }
+.rows li + li { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.rows li.focus { background: rgba(143, 211, 255, 0.1); box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; padding-right: 6px; border-radius: 8px; }
+.row-main { flex: 1; min-width: 0; line-height: 1.35; }
+/* long titles: two lines at most, then … (a URL breaks anywhere) */
+.clip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+button.pill { flex: none; padding: 8px 12px; min-height: 40px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.12); background: #262a36; color: var(--text); font: inherit; font-size: 0.92rem; font-weight: 600; white-space: nowrap; }
+button.pill:active { background: #30364a; }
+button.pill:disabled { opacity: 0.5; }
+.field { display: block; width: 100%; margin: 6px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.14); background: #12141a; color: var(--text); font: inherit; font-size: 16px; resize: vertical; }
+.foot { margin: 16px 4px 0; text-align: center; color: var(--muted); font-size: 0.8rem; line-height: 1.5; }
+.toast { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(440px, calc(100vw - 28px)); padding: 12px 16px; border-radius: 12px; background: #2b3142; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45); border-left: 3px solid var(--accent); z-index: 10; }
+.toast.bad { border-left-color: var(--bad); }
+button.big.install { margin: 0 0 10px; background: #262a36; color: var(--text); border: 1px solid rgba(143, 211, 255, 0.35); }
+
+/* ⛽ Capped (Phase 29e): [▶ Auto continue], [▶ Auto cont] on a narrow screen (D-1102) */
+.cap-text { color: #ffe08a; margin-top: 2px; }
+.pill .narrow { display: none; }
+@media (max-width: 380px) {
+  .pill .wide { display: none; }
+  .pill .narrow { display: inline; }
+}
+
+/* 📱 Sessions: each live session's state, a small chip on the right */
+.state-chip { flex: none; font-size: 13px; white-space: nowrap; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); }
+/* 🩺 Test connection (D-1107): one row per way the PC and the phone talk */
+.conn { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 0.85rem; line-height: 1.35; color: var(--text); }
+.conn li { display: flex; gap: 6px; }
+.conn li.good .conn-icon, .conn li.all { color: #8fe3a8; }
+.conn li.bad .conn-icon { color: var(--bad); }
+.conn-icon { flex: none; width: 1em; text-align: center; font-weight: 700; }
+.conn-line { margin: 10px 0 0; }

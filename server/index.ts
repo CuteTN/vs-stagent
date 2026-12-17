@@ -30,6 +30,7 @@ import { clearData, removeHooks, resetSettings, restoreSettings } from './danger
 import { cleanKinds, clearPhrase, PHRASE_HOOKS, PHRASE_RESET, phraseOk } from '../shared/danger.ts';
 import { addTabFace } from './tabface.ts';
 import { sendToSession } from './send.ts';
+import { cappedAct, initCapped } from './capped.ts';
 import { setQuizStatus } from './quizDev.ts';
 import { addProofs, readProofs, reportProblem } from './claw.ts';
 import { FEATURES } from '../shared/features.ts';
@@ -50,7 +51,8 @@ import { emit } from './events.ts';
 import { checkNaps } from './naps.ts';
 import { initNotifier, notifierView, notifyStep, onNote } from './notifier.ts';
 import { answerPairing, devicesView, onDevicesChange, removeDevice, waitingRequest } from './devices.ts';
-import { handlePhone, isPhoneRequest } from './phone.ts';
+import { handlePhone, isPhoneRequest, phoneBroadcast, setPhoneHooks } from './phone.ts';
+import { initPush, pushLog } from './push.ts';
 import { SERVE_COMMAND, tailscaleView, turnOnServe } from './tailscale.ts';
 import { PAGE_EVENTS, type PageEvent } from '../shared/events.ts';
 
@@ -82,6 +84,7 @@ function scheduleRebuild(delay = 400): void {
       await rebuild();
       onSnapshot(view()); // Moma decides if that's worth a rescore (debounced); hidden items never wake her (D-239)
       broadcast();
+      phoneBroadcast(); // 📱 the phone page's short view, if a phone has it open (29d)
       notifyStep(view()); // 📱 what deserves a buzz, if you're away (D-1082); the lens view: hidden items never buzz (D-1087)
       if (!retroxReady) (retroxReady = true, initRetrox()); // 🪬 the retro on screen, once his dropdown has a snapshot to read
       armBlockerTimer();
@@ -136,8 +139,11 @@ onRetroxChange(() => {
     for (const c of clients) c.write(msg);
   }, 80);
 });
-// 📱 the notifier (Phase 29a): where its notes go. 29c: your phone. Until then, 🚩 notifyTest shows them on this PC
+// 📱 the notifier (Phase 29a): where its notes go: your phones (29c, Web Push), and with 🚩 notifyTest this PC too
 initNotifier();
+initPush();
+setPhoneHooks({ snap: view, changed: () => scheduleRebuild(0) }); // 📱 the phone page reads the lens view (D-1087)
+initCapped({ snap: getSnapshot, changed: () => scheduleRebuild(0) }); // ⛽ Auto continue's timer (Phase 29e); a missed reset is caught up
 onNote((n) => {
   if (!FEATURES.notifyTest) return;
   const msg = `event: notify\ndata: ${JSON.stringify(n)}\n\n`;
@@ -262,7 +268,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/api/moma/inputs') return sendJson(res, 200, { inputs: readInputs() }); // 🛸 the last crew / Moma inputs (D-351)
   if (req.method === 'GET' && url.pathname === '/api/loose/ignored') return sendJson(res, 200, { ignored: looseIgnored() }); // 🫧 ⚙ un-ignore
   if (req.method === 'GET' && url.pathname === '/api/devices') return sendJson(res, 200, { tailscale: await tailscaleView(url.searchParams.has('fresh')), devices: devicesView(), waiting: waitingRequest() ?? null, serveCommand: SERVE_COMMAND }); // 📱 ⚙ Devices
-  if (req.method === 'GET' && url.pathname === '/api/notify') return sendJson(res, 200, notifierView()); // 📱 🔧 are you away, what's pending, what went out
+  if (req.method === 'GET' && url.pathname === '/api/notify') return sendJson(res, 200, { ...notifierView(), pushes: pushLog() }); // 📱 🔧 are you away, what's pending, what went out
   if (req.method === 'GET' && url.pathname === '/api/ghost') return sendJson(res, 200, { ...ghostView(), perWorkDay: ghostMinPerWorkDay() }); // 👻 for 👽 `ghost`
   if (req.method === 'GET' && url.pathname === '/api/dump') return sendJson(res, 200, { notes: dumpView() }); // 📬 for 👽 `dump`
   if (req.method === 'GET' && url.pathname === '/api/about') return sendJson(res, 200, aboutView() ?? { text: '' }); // 🪪 for 👽 `about`
@@ -314,7 +320,7 @@ const server = http.createServer(async (req, res) => {
     const body = await readBody(req);
     sendJson(res, 200, {});
     if (isOwnAgent(body?.session_id, body?.cwd)) return; // 👽 🪬 our own agents' events: no queue item, no recaps, no activity (D-556)
-    const o = handleHook(body);
+    const o = handleHook(body, typeof body?.session_id === 'string' ? fileOf(body.session_id) : undefined);
     if (o.waitedMs) logReply(o.waitedMs); // 📊 how fast you answer
     if (o.event === 'prompted' && o.id) logActivity(o.id, 'prompt');
     if (o.event === 'prompted' && o.id) {
@@ -607,6 +613,13 @@ const server = http.createServer(async (req, res) => {
       const r = await sendToSession(id, String(body.text ?? ''));
       if (r.ok) (logActivity(id, 'prompt'), dropDrafts(id));
       return sendJson(res, r.ok ? 200 : 400, { ...r, message: r.ok ? `📨 Sent to ${s.animal.emoji} ${s.animal.name}. It shows in VSCode as a message from VS-Stagent.` : r.message });
+    }
+    if (url.pathname === '/api/capped') {
+      // ⛽ [Auto continue] (past the reset: now) · [✕] cancels it (Phase 29e)
+      if (!known) return sendJson(res, 404, { ok: false, message: 'Unknown session' });
+      const r = cappedAct(id, body.op === 'cancel' ? 'cancel' : 'auto');
+      if (r.ok) scheduleRebuild(0);
+      return sendJson(res, r.ok ? 200 : 400, r);
     }
     if (url.pathname === '/api/tabface') {
       // 🦊 only on your click (D-187): put the session's animal in front of its VSCode tab name

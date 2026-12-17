@@ -12,7 +12,8 @@ import path from 'node:path';
 
 const PORT = Number(process.env.PORT ?? 4777);
 const FILE = path.join(process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude'), 'settings.json');
-const EVENTS = ['Notification', 'Stop', 'UserPromptSubmit', 'PostToolUse', 'SessionEnd'];
+// StopFailure: a turn that ended on an API error; `rate_limit` = ⛽ capped by the usage limit (Phase 29e)
+const EVENTS = ['Notification', 'Stop', 'StopFailure', 'UserPromptSubmit', 'PostToolUse', 'SessionEnd'];
 const uninstall = process.argv.includes('--uninstall');
 
 const isOurs = (h) => h?.type === 'http' && /^http:\/\/127\.0\.0\.1:\d+\/hook$/.test(h.url ?? '');

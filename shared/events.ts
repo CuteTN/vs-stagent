@@ -30,6 +30,9 @@ export type ServerEvent =
   | { type: 'moma:auto-off'; overBudget: boolean } // you switched ⚙ Auto Moma off (switch or warning card)
   | { type: 'moma:slept' } // she switched herself off: 2 h of nothing on the page
   | { type: 'usage:limit-hit'; which: '5-hour' | 'weekly' } // a plan limit reached 100 %
+  | { type: 'session:capped'; id: string; which?: '5-hour' | 'weekly' } // ⛽ a session stopped on the usage limit (StopFailure)
+  | { type: 'session:continued'; id: string; late: boolean } // ⛽ Auto continue sent `continue` (late = the reset was missed while off)
+  | { type: 'session:continue-missed'; id: string } // ⛽ Auto continue couldn't send (its tab is closed)
   | { type: 'lazer:message'; at: number } // you sent 👽 Lazer a message
   | { type: 'worklog:add'; id: string; auto: boolean; at: number } // a 🪵 line was logged into an item
   | { type: 'leftoff:written'; id: string } // 📍 a "where you stopped" note saved

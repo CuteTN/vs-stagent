@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Snapshot } from '../shared/types.ts';
 import { alarmLine } from '../shared/alarm.ts';
+import { capLine, resetWords } from '../shared/capped.ts';
 import { live } from '../shared/settings.ts';
 import { DATA_DIR } from './paths.ts';
 import { state } from './state.ts';
@@ -21,7 +22,7 @@ import { deskReading, onDesk, startDesk, type DeskReading } from './desk.ts';
 // What it has sent is saved (notify.json), so a restart never sends it again. Where a note goes (the phone, 29c; the
 // PC page while testing, 🚩 notifyTest) is up to whoever listens with onNote().
 
-export type NoteKind = 'wait' | 'alarm' | 'reminder' | 'break' | 'summary';
+export type NoteKind = 'wait' | 'alarm' | 'reminder' | 'break' | 'summary' | 'capped';
 export interface Note {
   key: string; // one event; never sent twice
   tag: string; // one item; a newer note for it replaces the older one on the phone
@@ -31,6 +32,7 @@ export interface Note {
   body: string;
   item?: string; // the session / task to open
   still?: string[]; // the tags still waiting, so the phone can close the rest (D-1081)
+  cont?: 'auto' | 'now'; // ⛽ the notification's button: [▶ Auto cont] / [▶ Continue] (Android, D-1102)
 }
 
 export const AWAY_MS = 3 * 60_000; // away from the PC (D-1067): not 🛸 Moma's 30 min, not the 10-min "active" check
@@ -99,7 +101,29 @@ function observe(snap: Snapshot, now: number): void {
 export function pendingNotes(snap: Snapshot, now = Date.now()): Note[] {
   const out: Note[] = [];
   for (const s of snap.sessions) {
-    if (s.archived || !s.stateSince || (s.state !== 'needs-you' && s.state !== 'done')) continue;
+    if (s.archived) continue;
+    const c = s.capped;
+    if (c?.missed === 'tab-closed') {
+      // ⛽ Auto continue couldn't go in: its tab is closed (D-1100). Only the PC can reopen it
+      out.push({ key: `capmiss|${s.id}|${c.missedAt}`, tag: s.id, kind: 'capped', at: c.missedAt ?? now, title: `⛽ ${s.animal.emoji} ${s.animal.name} couldn’t continue`, body: `Its tab is closed. On the PC: 💬 Prefill. · ${s.title ?? s.folder}`, item: s.id });
+      continue;
+    }
+    if (c && s.state === 'done') {
+      // ⛽ capped: one note when you're away, no 🔔 alarm (D-1092), with its one button (D-1102)
+      const b = capLine(c, now).button;
+      out.push({
+        key: `cap|${s.id}|${c.at}`,
+        tag: s.id,
+        kind: 'capped',
+        at: c.at,
+        title: `⛽ ${s.animal.emoji} ${s.animal.name} capped · ${resetWords(c, now)}`,
+        body: `${c.auto ? 'Auto continue is on. ' : ''}${s.title ?? s.folder}`,
+        item: s.id,
+        ...(b === 'auto' || b === 'now' ? { cont: b } : {}),
+      });
+      continue;
+    }
+    if (!s.stateSince || (s.state !== 'needs-you' && s.state !== 'done')) continue;
     out.push({
       key: `wait|${s.id}|${s.stateSince}`,
       tag: s.id,

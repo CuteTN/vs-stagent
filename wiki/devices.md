@@ -1,4 +1,4 @@
-# 📱 Devices: your phone gets the news (Phase 29, building: 29a + 29b done, 29c next)
+# 📱 Devices: your phone gets the news (Phase 29, building: 29a–29d built, you test 29c + 29d on your phone)
 
 > **TL;DR** Scan a QR on the VS-Stagent page with your phone (or type the PC's address); from then on the phone gets a
 > notification when the queue needs you. A stranger can't just walk in: a new device waits for your OK on the PC.
@@ -70,9 +70,9 @@
 | When | only when you're away: no input for 3 min, or the screen locked; a sleeping PC sends nothing and checks again after waking. Phone use never counts as being at the PC, though it keeps 🛸 Moma going (D-1067, D-1081, D-1089). Seen by one PowerShell helper, every 10 s (D-1084) |
 | Going away | a catch-up: whatever started needing you since your last input and wasn't sent; up to 3 one by one, more as one "4 things wait for you" (D-1067, D-1068) |
 | While away | each event right away, one notification per item (a repeat replaces it) (D-1068) |
-| Back at the PC | nothing more is sent. Clearing is best effort: each push carries what still waits and the phone closes the rest; opening the app clears all; nothing is pushed just to clear (D-1081) |
+| Back at the PC | nothing more is sent. Clearing is best effort: each push carries what still waits and the phone closes the rest; opening the app clears nothing (D-1105); nothing is pushed just to clear (D-1081) |
 | The text | the animal + a kind of wait ("asks a permission"), never the raw prompt; the title only if it isn't hidden (D-1072). Sound: the phone's settings (D-1073) |
-| The phone page | what waits for you, the top of the queue, your 💟 bank (a notification opens its item) + ⏸ Pause the doing task · 💟 Start a break · 👁️ Seen a session · 📬 Brain dump · 👻 Catch a ghost; the rest stays on the PC (D-1076). A session's notification has [👁️ Seen] where the phone allows it (Android) (D-1077). If the PC can't be reached: "Can't reach your PC (Tailscale off?)" |
+| The phone page | what waits for you, the top of the queue, your 💟 bank (a notification opens its item) + ⏸ Pause the doing task · 💟 Start a break · 👁️ Seen a session · 📬 Brain dump · 👻 Catch a ghost; the rest stays on the PC (D-1076). A session's notification has [👁️ Seen] where the phone allows it (Android) (D-1077). If the PC can't be reached: "Reconnecting to your PC…", then "Can't reach your PC: is Tailscale on, on this phone?" (D-1106) |
 | Where you connect | ⚙ Settings → 📱 Devices, and a 📱 header button (D-1071) |
 | Who gets in | only approved devices (below). Node listens on `127.0.0.1` only; `tailscale serve` brings the phone in (D-1074, D-1079). The phone's door is an allowlist of routes, its own small live stream of what your lens shows (D-1080) |
 | Built with | `tailscale serve` (HTTPS + renewals by Tailscale); Web Push on `node:crypto`; a tiny QR package on the page; no 🔧 Prerequisites tick: a phone is optional, its setup lives in ⚙ 📱 Devices (D-1091). Before HTTPS: a neutral PC name + a random-looking tailnet name, the certificate log is public (D-1088). Spike first: `serve` on Windows without admin |
@@ -89,16 +89,17 @@
 | Step | What | Tested by |
 |---|---|---|
 | 29a ✅ built + tested + committed 208e63f (2026-12-09) | the notifier on the server (D-1082) + away detection (D-1084) | PC notifications only: 37 automated checks + a live run; you saw "📱 🦀 Crab finished" arrive while away |
-| 29b ✅ built + tested 2026-12-09 (not committed) | HTTPS through `tailscale serve` + the phone's door (D-1080) + pairing / [Remove] (D-1083) | a phone pairs and is removed: you paired a real phone 2026-12-09 |
-| 29c | the phone app (manifest, service worker) + Web Push | Android first, then iPhone |
-| 29d | the phone page + ⏸ 💟 👁️ 📬 👻 + [👁️ Seen] on the notification | each action from the phone |
-| 29e | 📖 Guide / 👋 Tour + quizzes, last fixes (no 🔧 Prerequisites tick: a phone is optional, D-1091) | a fresh read of the Guide |
+| 29b ✅ built + tested + committed b820a94 (2026-12-10) | HTTPS through `tailscale serve` + the phone's door (D-1080) + pairing / [Remove] (D-1083) | a phone pairs and is removed: you paired a real phone 2026-12-09 |
+| 29c 🟡 built + auto-tested 2026-12-10 (committed 2026-12-17) | the phone app (manifest, service worker) + Web Push | Android first, then iPhone: your test below |
+| 29d 🟡 built + auto-tested 2026-12-10 (committed 2026-12-17) | the phone page + ⏸ 💟 👁️ 📬 👻 + [👁️ Seen] on the notification | each action from the phone: your test below |
+| 29e 🟡 built + auto-tested 2026-12-10 (committed 2026-12-17) | ⛽ Capped + [Auto continue], on the PC and the phone (spec: [limits.md](limits.md)) | a fake limit on a test server (done), then your first real one |
+| 29f | 📖 Guide / 👋 Tour + quizzes, last fixes (no 🔧 Prerequisites tick: a phone is optional, D-1091) | a fresh read of the Guide |
 
 ## 29a — built (2026-12-09)
 | | |
 |---|---|
 | `server/idle.ps1` | the one PowerShell helper: every 10 s, ms since your last input + locked or not (it only reads). Dies by itself within 10 s if the server is killed |
-| `server/desk.ts` | starts it once, restarts it 30 s after it dies; a reading older than 1 min = unknown = never away |
+| `server/desk.ts` | starts it once, restarts it 30 s after it dies, or 2 s after stopping it for a minute of silence (D-1106); a reading older than 1 min = unknown = never away |
 | `server/notifier.ts` | what needs you (the lens view), away / back, the catch-up, the 🔔 alarm timing (⚙ alarmAfterMin / alarmEveryMin), a minute of quiet after the PC wakes, `notify.json` (what was sent; kept 3 days) |
 | `shared/alarm.ts` | the alarm's lines, shared with the PC page's own alarm (unchanged) |
 | `GET /api/notify` | 🔧 are you away, since when, what's pending, the last 20 sent |
@@ -121,3 +122,21 @@
 **Checked automatically:** 31 checks on the pairing logic with a fake clock (the PC never sees the request's id · the key comes once · only its hash on disk · a wrong / short key = nothing · deny · still waiting at 1:59, expired at 2:00 · a second request cancels both · the 7th try in 10 min = 429 · [Remove] · names from the browser, capped · "does serve point at us": port 4777 yes, 47770 / another host / a LAN address no). 35 checks on a test server (port 4793, temp data, a fake `*.ts.net` name): through the phone's name, the PC's page, `/api/sessions`, `/api/events`, `/api/devices` and approve are all 404, even when paired · a POST without the page's Origin = 403, not JSON = 415 · the whole pair → approve on the PC → cookie (`Secure; HttpOnly; SameSite=Strict`, 400 days) → "paired" → [Remove] → "not paired" round · deny · two at once = 409 · an unknown Host is still refused · the PC page works as before.
 
 **Tested by you (2026-12-09):** Tailscale on this PC and the phone, [📱 Turn on], a real phone pairing. Still to note: did [Turn on] need the Enable link or an admin terminal? · A paired phone gets no notification until 29c (Web Push): expected.
+
+## 29c + 29d — built (2026-12-10)
+| | |
+|---|---|
+| `server/webpush.ts` | Web Push on `node:crypto`, no package: the VAPID key pair (made once, `vapid.json`), the signed token (contact: a neutral placeholder), the message encrypted for one phone (RFC 8291). Only the browsers' push services are allowed as endpoints. 🔧 `VS_STAGENT_FAKE_PUSH` points pushes at a stand-in service for tests |
+| `server/push.ts` | every note of the notifier → every device with notifications on; a subscription the push service calls gone (404 / 410) is forgotten; one that didn't get out (0 / 429 / 5xx) is tried again 15 s, 1 min, 5 min, 15 min later unless a newer one for that item went out (D-1106) · `GET /api/notify` lists the last 20 pushes, with which try |
+| `server/phoneView.ts` | the phone's short view of the lens view: what waits (kind of wait, never Claude's words), 🎗️ reminders, doing now, up next (top 5, the Queue's order), 💟 bank / break, 👻, 📬 count · the 5 actions, each keeps 🛸 Moma going (D-1089) |
+| `server/phone.ts` | new doors, paired devices only (else 401): `state`, `events` (live, a `ping` event every 20 s (D-1106); cut on [Remove]), `push` (key · on / off), `push/test` (🩺 a connection test's push, with the id the phone waits for, D-1107), `act` · the app's files: `sw.js`, `manifest.webmanifest`, icons |
+| `web/public/sw.js` | the service worker: shows each push (one per item, by tag), closes the ones that no longer wait (`still`), [👁️ Seen] on a session's notification (saved without opening the app; 3 tries over ~15 s, then "Can't reach your PC" (D-1106)), a tap opens the app on that item |
+| `web/public/manifest.webmanifest` + icons | installable as "VS-Stagent", standalone, dark. The icon is our own drawing (`web/phone/icon.svg`); `node scripts/phone-icons.mjs` makes the PNGs |
+| `web/phone/main.tsx` | 🔔 Notifications card ([Turn on notifications] · on iPhone outside the home-screen app: how to add it first · blocked: where to allow it) then one line "on · 🩺 Test connection · Turn off" (the test is also under the card when notifications are off; 3 rows: phone → PC ms · live updates · a notification timed until it arrives, D-1107) · Waiting for you [👁️ Seen] · Doing now [⏸ Pause] · 💟 Break (5 / 10 / 15 / all, or "I'm back") · 👻 Ghost ("A ghost" / "It's gone" + who or what; mid-break asks first) · 📬 Brain dump · Up next · opening the app leaves your notifications alone (D-1105) · the live line: 50 s without a word = dropped and opened again, a fresh one when you come back to the app; "Reconnecting to your PC…" after 8 s, "Can't reach your PC: is Tailscale on, on this phone?" after 30 s, both with the time of what you see (D-1106) · under "on": tips for Android's battery saver |
+| PC side | ⚙ 📱 Devices: each device says 🔔 notifications on / off; step 5 ends with "Turn on notifications in the app" |
+
+**Checked automatically:** RFC 8291's own example encrypts byte for byte · 59 checks on a test server (fake `*.ts.net` name, a stand-in push service on this PC): the app's files and types, the manifest; still 404 for the PC's routes even paired; 401 without a device, 403 without the page's Origin; the view never carries Claude's words; subscribe (strangers' endpoints and bad keys refused) → a test push arrives with the right headers, its VAPID signature verifies, it decrypts to the test note; a 410 forgets the subscription; off; the live stream gets a new view after an action; dump / ghost start + stop / break over the bank / unknown ids and actions; [Remove] cuts the stream and the key · 7 checks notifier → push (two sessions while away = two pushes, "asks a permission" never the raw question, `still` drops what was seen, a removed device gets nothing) · the service worker in a real Edge: pushes show, one per item (an alarm replaces its session's note), `still` closes the rest, [👁️ Seen] only on sessions · screenshot of the phone page.
+
+**Chrome on Android says "possible spam"?** Its on-device check reads notification text like an ad filter (repeated tests are the usual trigger): tap **See notification** → **Always allow**, once; never Unsubscribe. The test note is plain and carries the time, so it reads less like an ad.
+
+**Your test:** restart the server → on the phone, open the app (iPhone: from the home screen) → [🔔 Turn on notifications] → [🩺 Test connection] (all ✓?) → then leave the PC (Win+L) and give a Claude session a prompt that runs a minute: the phone buzzes "🦊 … finished". Try [👁️ Seen] on it (Android) and the 5 actions.

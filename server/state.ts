@@ -28,6 +28,10 @@ export interface SessionMeta {
   learning?: boolean; // ☑️ "new to me" (D-272)
   leftOff?: string; // 📍 its own checkpoint note (D-413)
   feel?: Feel; // 🥪 your 😖 ugh / 😍 like tap (D-774, D-785)
+  /** ⛽ stopped by the usage limit (Phase 29e, D-1092…D-1103). auto = when [Auto continue] fires; missed = it couldn't */
+  capped?: { at: number; which?: '5-hour' | 'weekly'; resetsAt?: number; guessed?: boolean; auto?: number; sentAt?: number; missed?: string; missedAt?: number };
+  /** ⛽ Auto continue is on for this session: how many in a row (max 3, D-1095), when the last `continue` went in */
+  autoCont?: { streak: number; sentAt?: number };
 }
 
 export interface MomaState {

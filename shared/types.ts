@@ -61,6 +61,20 @@ export interface SessionView {
   worklogs?: number; // 🪵 👽 Lazer's work-log entries in its audit log → the card's 🪵 section (D-764)
   redoxRun?: RunLabel; // ▶️ the ♾️ Redox run it's on → "♾️ step 3/8: …" on its card, opens the live chart (D-903)
   feel?: Feel; // 🥪 your 😖 ugh / 😍 like tap (D-774, D-785)
+  capped?: CappedView; // ⛽ stopped by the usage limit, while it hasn't moved since (Phase 29e)
+}
+
+/** ⛽ Capped: a session the usage limit stopped (Phase 29e, wiki/limits.md, D-1092…D-1103) */
+export interface CappedView {
+  at: number; // when it stopped
+  which?: '5-hour' | 'weekly';
+  resetsAt?: number; // undefined = not known
+  guessed?: boolean; // the reset time is the 5-hour window's, not what Claude said
+  auto?: number; // [Auto continue] is set: `continue` goes in at this time
+  sentAt?: number; // it went in (the card says "Continuing…" until the session moves)
+  missed?: string; // 'tab-closed' = it couldn't go in: the tab is closed → 💬 Prefill; else why
+  missedAt?: number;
+  streak: number; // auto continues in a row so far (max 3, D-1095)
 }
 
 /** 🌀 a working session that looks stuck in a loop (D-628, D-639) */
@@ -344,7 +358,7 @@ export interface Snapshot {
   generatedAt: number;
   pastBedtime?: boolean; // 🌙 a quiet line, nothing else (D-381)
   ready?: { id: string; title: string; at: number }[]; // 🔓 a task / session blocker cleared, the last 🚧 → one toast each (D-422)
-  hooks: { installed: boolean; lastEventAt?: number }; // installed = our url is in ~/.claude/settings.json
+  hooks: { installed: boolean; lastEventAt?: number; missing?: string[] }; // installed = our url is in ~/.claude/settings.json; missing = an older set (❔ 🔧 Prerequisites → [Update])
   moma: MomaStatus;
   steering: SteeringNote[];
   coach: CoachView; // 🏆 wins · 💟 tickets · 🧘 break (Phase 7)

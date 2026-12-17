@@ -5,7 +5,8 @@ import { emit } from './events.ts';
 import { isOwnAgent } from './ownAgents.ts';
 import { legacyHash, pickAnimal, repickAnimal } from './animals.ts';
 import { repoRoot } from './git.ts';
-import { hooksInstalled } from './hooks.ts';
+import { hooksInstalled, hooksMissing } from './hooks.ts';
+import { cappedMoved, cappedView } from './capped.ts';
 import { readIdeWindows, readLiveSessions, windowFolderFor, type IdeWindow, type LiveSession } from './live.ts';
 import { isActive, momaScoreFor, momaStatus, nothingForYou, recapCurrent, recapping, unblocked } from './moma.ts';
 import { apps } from './open.ts';
@@ -174,6 +175,7 @@ export async function rebuild(): Promise<Snapshot> {
 
     let m = state.sessions[id];
     if (l) trackStatus((m = meta(id)), l);
+    if (m?.capped) cappedMoved(m, l?.status === 'busy' ? l.statusUpdatedAt : undefined, t?.lastUserAt); // ⛽ it went on by itself
     if (!l && m?.needsYou) {
       delete m.needsYou; // ended while waiting
       saveState();
@@ -232,6 +234,7 @@ export async function rebuild(): Promise<Snapshot> {
       learning: m?.learning || undefined, // ☑️ new to me (D-272)
       leftOff: m?.leftOff, // 📍 D-413
       feel: m?.feel, // 🥪 D-774
+      capped: m?.archived || isBusy(st) || st === 'needs-you' ? undefined : cappedView(m), // ⛽ Phase 29e
     });
   }
 
@@ -305,7 +308,7 @@ export async function rebuild(): Promise<Snapshot> {
     wellnessOff: !state.settings.waterOn && !state.settings.stretchOn, // both 💧 🧘 checkboxes off (D-652)
     generatedAt: now,
     settings: state.settings,
-    hooks: { installed: hooksInstalled(), lastEventAt: state.lastHookAt },
+    hooks: { installed: hooksInstalled(), lastEventAt: state.lastHookAt, ...(hooksMissing().length ? { missing: hooksMissing() } : {}) },
     moma: momaStatus(),
     steering: state.steering,
     coach: coachView(now),
