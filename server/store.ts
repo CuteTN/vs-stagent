@@ -7,7 +7,7 @@ import { legacyHash, pickAnimal, repickAnimal } from './animals.ts';
 import { repoRoot } from './git.ts';
 import { hooksInstalled, hooksMissing } from './hooks.ts';
 import { cappedMoved, cappedView } from './capped.ts';
-import { readIdeWindows, readLiveSessions, windowFolderFor, type IdeWindow, type LiveSession } from './live.ts';
+import { readIdeWindows, readLiveSessions, refreshProcesses, windowFolderFor, type IdeWindow, type LiveSession } from './live.ts';
 import { isActive, momaScoreFor, momaStatus, nothingForYou, recapCurrent, recapping, unblocked } from './moma.ts';
 import { apps } from './open.ts';
 import { defaultEdition, EDITIONS } from './vscode.ts';
@@ -148,7 +148,7 @@ function ruleScore(s: SessionState, lastUserAt: number | undefined, idleLike = f
 export async function rebuild(): Promise<Snapshot> {
   const [transcripts, live, vscodeArchived] = await Promise.all([
     scanTranscripts(),
-    Promise.resolve(readLiveSessions()),
+    refreshProcesses().then(readLiveSessions), // 🦎 a reused pid doesn't make a dead session's file live
     vscodeArchivedIds(),
   ]);
   windows = readIdeWindows();

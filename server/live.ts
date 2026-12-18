@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { IDE_DIR, SESSIONS_DIR } from './paths.ts';
@@ -29,6 +30,43 @@ function alive(pid: number): boolean {
   }
 }
 
+/**
+ * pid → image name of every running process, read with tasklist (~0.7 s, so at most once per PROCESS_TTL).
+ * Windows reuses pids: a Claude process that died leaves its sessions/<pid>.json behind, and once some other program
+ * gets that pid the file looked live, so one session showed up twice and its animal flipped on every scan.
+ * Undefined until the first read, or when tasklist fails (not Windows…): then only the pid check is left.
+ */
+let procNames: Map<number, string> | undefined;
+let procAt = 0;
+let procLoad: Promise<void> | undefined;
+const PROCESS_TTL = 3_000;
+
+export function refreshProcesses(): Promise<void> {
+  if (Date.now() - procAt < PROCESS_TTL) return Promise.resolve();
+  return (procLoad ??= new Promise<void>((done) => {
+    execFile('tasklist', ['/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 5_000, maxBuffer: 8 << 20 }, (err, out) => {
+      if (err) procNames = undefined;
+      else {
+        const names = new Map<number, string>();
+        for (const m of out.matchAll(/^"([^"]*)","(\d+)"/gm)) names.set(Number(m[2]), m[1].toLowerCase());
+        procNames = names.size ? names : undefined;
+      }
+      procAt = Date.now();
+      procLoad = undefined;
+      done();
+    });
+  }));
+}
+
+/** alive AND the right program. A pid missing from the list started after it was read: the pid check decides. */
+function aliveAs(pid: number, image: RegExp): boolean {
+  const name = procNames?.get(pid);
+  return name !== undefined ? image.test(name) : alive(pid);
+}
+
+const CLAUDE_EXE = /^claude(\.exe)?$/;
+const VSCODE_EXE = /^code( - insiders)?(\.exe)?$/;
+
 function readJsonFiles(dir: string, ext: string): unknown[] {
   let names: string[];
   try {
@@ -47,10 +85,15 @@ function readJsonFiles(dir: string, ext: string): unknown[] {
   return out;
 }
 
+/** Call refreshProcesses() first. One entry per session: two files for one session (a stale one) keep the newest. */
 export function readLiveSessions(): LiveSession[] {
-  return (readJsonFiles(SESSIONS_DIR, '.json') as Record<string, any>[])
-    .filter((s) => s.entrypoint === 'claude-vscode' && typeof s.sessionId === 'string' && alive(s.pid))
-    .map((s) => ({
+  const newest = new Map<string, Record<string, any>>();
+  for (const s of readJsonFiles(SESSIONS_DIR, '.json') as Record<string, any>[]) {
+    if (s.entrypoint !== 'claude-vscode' || typeof s.sessionId !== 'string' || !aliveAs(s.pid, CLAUDE_EXE)) continue;
+    const had = newest.get(s.sessionId);
+    if (!had || (s.startedAt ?? 0) > (had.startedAt ?? 0)) newest.set(s.sessionId, s);
+  }
+  return [...newest.values()].map((s) => ({
       pid: s.pid,
       sessionId: s.sessionId,
       cwd: s.cwd,
@@ -62,7 +105,7 @@ export function readLiveSessions(): LiveSession[] {
 
 export function readIdeWindows(): IdeWindow[] {
   return (readJsonFiles(IDE_DIR, '.lock') as Record<string, any>[])
-    .filter((w) => Array.isArray(w.workspaceFolders) && alive(w.pid))
+    .filter((w) => Array.isArray(w.workspaceFolders) && aliveAs(w.pid, VSCODE_EXE))
     .map((w) => ({ pid: w.pid, folders: w.workspaceFolders, edition: editionOf(w.ideName) })); // authToken deliberately dropped
 }
 
