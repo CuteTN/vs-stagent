@@ -325,7 +325,7 @@ export function DevicesButton() {
   );
   return (
     <span className="bank" ref={box} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setOpen(false))}>
-      <button className={`pond-chip ${open ? 'on' : ''}`} title="📱 Connect your phone" onClick={() => setOpen((o) => !o)}>
+      <button className={`pond-chip ${open ? 'on' : ''}`} data-tour="phone" title="📱 Connect your phone" onClick={() => setOpen((o) => !o)}>
         <span className="glyph dark-emoji">📱</span>
       </button>
       <span className={`bank-menu device-pop ${open ? 'open' : ''}`}>

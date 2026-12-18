@@ -313,7 +313,8 @@ export function AlarmButton() {
   if (perm !== 'default') return null;
   return (
     <button className="alarm-btn" title={`One silent notification when something has waited on you > ${live.alarmAfterMin} min and you're in another window. Repeats after ${live.alarmEveryMin} min at the earliest.`} onClick={() => Notification.requestPermission().then(setPerm)}>
-      <span className="glyph">🔔</span> Allow alarm
+      <span className="glyph">🔔</span>
+      <span className="fit-3"> Allow alarm</span>
     </button>
   );
 }

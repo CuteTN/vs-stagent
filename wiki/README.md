@@ -23,7 +23,7 @@
 | 9d | [animals.md](animals.md) | 🐾 Every animal: face + pond icon, behaviour (Phase 17, planned) |
 | 9e | [retrox.md](retrox.md) | 🪬 Retrox (retro of a done item) + ♾️ Redox skill (Phase 18, built) + ✨ aura animals (Phase 19, built) |
 | 9f | [achievements.md](achievements.md) | 🏅 Achievements: badges only (Phase 24, planning) |
-| 9g | [devices.md](devices.md) | 📱 Your phone gets notifications; pairing + your OK (Phase 29, building) |
+| 9g | [devices.md](devices.md) | 📱 Your phone gets notifications; pairing + your OK (Phase 29, built) |
 | 9h | [limits.md](limits.md) | ⛽ Capped: a session stopped by the usage limit + Auto continue (Phase 29e, built) |
 | 9b | [roadmap.md](roadmap.md) | Phases |
 | 10 | [decisions.md](decisions.md) | ✅ decided · 🟡 default (going ahead unless you object) · ❌ rejected |

@@ -9,12 +9,12 @@ export { GUIDE, type GuideSection } from './guide-data.ts';
 
 // The why behind every section below: shown first, kept out of GUIDE so it stays off the ❔ menu.
 const PHILOSOPHY = [
-  'VS-Stagent is for people who find it hard to concentrate and hard to stick with things. That isn’t a flaw in you, and it costs more than missed deadlines: it wears on your mind and your body too. Everything here is built around that one idea.',
+  'VS-Stagent puts all your Claude Code sessions and to-dos in one list, and picks what’s next. It’s for people who find it hard to concentrate and hard to stick with things. That isn’t a flaw in you, and it costs more than missed deadlines: it wears on your mind and your body too.',
   '**Your head isn’t the storage.** Every Claude Code session and every to-do sits in one list, with recaps and 📍 checkpoint notes (a few lines on where you stopped), so coming back never starts with “where was I?”. 🛸 Moma, the app’s AI planner, picks what’s next and guesses how long it takes, so you don’t have to.',
   '**One thing at a time.** One [Now] card at the top of the list. It’s loud only when something really waits on you; everything else stays quiet. Stuck? The [🧶 Untangle] button finds one tiny first step.',
   '**See what interrupts you.** 👻 Ghosts capture interruptions. Some days you get haunted: a ping, a "quick" question, a rabbit hole, and the hour is gone without a trace. You can’t fix what you can’t see, so one click writes each ghost down, and later you see what haunts your days.',
-  '**Flow, not force.** No rigid timers. Breaks you earn, nudges to drink water, stretch and go to bed, days off that are really off, and 🤐 mute any of Moma’s four AI minds (the crew, below) when you need quiet.',
-  '**Kind, not mean.** Nothing dies, breaks or punishes you. The crew (Moma’s four AI minds) roasts your tasks, never you, and every win counts. Over time it holds up a friendly mirror: where your time really goes and what you keep putting off.',
+  '**Flow, not force.** No rigid timers. Breaks you earn, nudges to drink water, stretch and go to bed, days off that are really off. Need quiet? 🤐 Mute any of Moma’s four AI minds (the crew, below).',
+  '**Kind, not mean.** Nothing dies, breaks or punishes you. The crew (Moma’s four AI minds) roasts your tasks, never you, and every win counts. Over time the app shows you, kindly, where your time really goes and what you keep putting off.',
   '**Learn from what you finished.** Trying harder doesn’t last; a better way of working does. 🪬 Retrox, the app’s retro coach (an AI), looks back at a finished task with you, real blockers and all. From that he writes ♾️ Redox: your own way of doing that kind of task, which your next Claude sessions follow, with the dull steps handed to helper agents. Next time is easier, and not because you pushed harder.',
   '**You decide.** It suggests and drafts; it never acts for you without asking.',
 ];
@@ -22,15 +22,18 @@ const PHILOSOPHY = [
 // Every name the rest of the page uses, once, before it's used
 const WHO = [
   '**Tabs** (hotkeys 1–6): the [📋 Queue] tab · [⚖️ Quorum] tab · [📅 Calendar] tab · [👽 Lazer] tab · [🪬 Retrox] tab · [📊 Stats] tab.',
-  '**The header** has the [🐠] button (the Pond), the [🏅] button (your badges), the [⚙] button (Settings) and the [❔] button (Help), plus small ones, each explained below: the [🛸 Moma] switch (on / off) · [🕶️] button (lens) · [💟] button (break) · [👻] button (ghost) · [📬] button (brain dump) · [🔔] button (alarm) · [🔋] button (energy) · [🎮 Game] button (a game, while you have a 🪙 coin).',
+  '**The header** has the [🐠] button (the Pond), the [🏅] button (your badges), the [⚙] button (Settings) and the [❔] button (Help), plus small ones, each explained below: the [🛸 Moma] switch (on / off) · [🕶️] button (lens) · [💟] button (break) · [👻] button (ghost) · [📬] button (brain dump) · [🔔 Allow alarm] button (until you click it) · [📱] button (your phone) · [🔋] button (energy) · [🎮 Game] button (a game, while you have a 🪙 coin).',
   '**Session** = a Claude Code chat in VSCode. **📝 Task** = your own to-do.',
   '📋 **Queue**: the one list of every session and task, sorted for you. You’ll spend most of your time here.',
   '🛸 **Moma**: the AI planner. Scores everything and picks what’s next.',
   '🔥 🌊 ☯️ 🎨 **The crew**: Moma’s four minds (urgency, flow, value, interest). They vote on the order and argue about it, in character.',
   '⚖️ **Quorum**: the tab where the crew argues about the order, and where you watch your Claude sessions and their helper agents work.',
   '👽 **Lazer**: your own Claude chat inside the app. It can work the list for you.',
-  '🪬 **Retrox**: looks back at a finished task and writes ♾️ **Redox**, a tuned way of working your next sessions follow.',
-  '🏆 **Win**: a task you finish, a session you archive in VSCode, or a blind spot (a thing you keep getting stuck on) you’ve learned. 💟 **Break minutes**: earned by working. 🐠 **The Pond**: every win lives on there as an animal. 🪙 **Coin**: a finished task or a learned blind spot earns one; it buys a short 🎮 game where you play to win that win’s animal.',
+  '🪬 **Retrox**: looks back at a finished task and adds what it learned to ♾️ **Redox**, your saved ways of working, which your next sessions follow.',
+  '🏆 **Win**: a task you finish, a session you archive in VSCode, or a blind spot (a thing you keep getting stuck on) you’ve learned.',
+  '💟 **Break minutes**: earned by working.',
+  '🐠 **The Pond**: every win lives on there as an animal.',
+  '🪙 **Coin**: a finished task or a learned blind spot earns one. It buys a short 🎮 game that decides which animal that win brings to the Pond.',
 ];
 
 const TOC: [string, string][] = [['philosophy', '🪶 Philosophy'], ['who', '🗺️ Who’s who'],...GUIDE.map((g): [string, string] => [g.id, `${g.emoji} ${g.title}`]), ['setup', '🔧 Prerequisites'], ['author', '💜 Author']];
@@ -99,7 +102,7 @@ export function GuidePage({ focus, onTour, onSetup }: { focus?: string; onTour: 
       ))}
       <section id="guide-setup" className={`guide-sec ${focus === 'setup' ? 'focus' : ''}`}>
         <h2>🔧 Prerequisites</h2>
-        <p>What VS-Stagent needs: Node, Git for Windows (the start scripts run in its Bash), the Claude Code extension in VSCode (logged in), and VS-Stagent’s hooks in your Claude settings (they tell it when a session needs you). The [Check prerequisites] button below checks all of it and installs the hooks for you.</p>
+        <p>What VS-Stagent needs: Node, Git for Windows (the start scripts run in its Bash), the Claude Code extension in VSCode (logged in), and VS-Stagent’s hooks in your Claude settings (they tell it when a session needs you). Click the [Check prerequisites] button below to check all of it. If the hooks are missing, the [Install] button in that list adds them.</p>
         <button className="btn" onClick={onSetup}>
           Check prerequisites
         </button>

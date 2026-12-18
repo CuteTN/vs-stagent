@@ -90,10 +90,10 @@
 |---|---|---|
 | 29a ✅ built + tested + committed 208e63f (2026-12-09) | the notifier on the server (D-1082) + away detection (D-1084) | PC notifications only: 37 automated checks + a live run; you saw "📱 🦀 Crab finished" arrive while away |
 | 29b ✅ built + tested + committed b820a94 (2026-12-10) | HTTPS through `tailscale serve` + the phone's door (D-1080) + pairing / [Remove] (D-1083) | a phone pairs and is removed: you paired a real phone 2026-12-09 |
-| 29c 🟡 built + auto-tested 2026-12-10 (committed 2026-12-17) | the phone app (manifest, service worker) + Web Push | Android first, then iPhone: your test below |
-| 29d 🟡 built + auto-tested 2026-12-10 (committed 2026-12-17) | the phone page + ⏸ 💟 👁️ 📬 👻 + [👁️ Seen] on the notification | each action from the phone: your test below |
+| 29c ✅ built 2026-12-10, you tested it, committed 2026-12-17 | the phone app (manifest, service worker) + Web Push | Android first, then iPhone: your test below |
+| 29d ✅ built 2026-12-10, you tested it, committed 2026-12-17 | the phone page + ⏸ 💟 👁️ 📬 👻 + [👁️ Seen] on the notification | each action from the phone: your test below |
 | 29e 🟡 built + auto-tested 2026-12-10 (committed 2026-12-17) | ⛽ Capped + [Auto continue], on the PC and the phone (spec: [limits.md](limits.md)) | a fake limit on a test server (done), then your first real one |
-| 29f | 📖 Guide / 👋 Tour + quizzes, last fixes (no 🔧 Prerequisites tick: a phone is optional, D-1091) | a fresh read of the Guide |
+| 29f 🟡 built 2026-12-17 (not committed) | 📖 Guide / 👋 Tour + quizzes, last fixes (no 🔧 Prerequisites tick: a phone is optional, D-1091) | a fresh read of the Guide |
 
 ## 29a — built (2026-12-09)
 | | |

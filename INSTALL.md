@@ -35,7 +35,7 @@ cd <the folder you cloned it to>
 node scripts/install-hooks.mjs
 ```
 
-Adds 5 small `http` hooks (`Notification`, `Stop`, `UserPromptSubmit`, `PostToolUse`, `SessionEnd`) to your **user-level** `~/.claude/settings.json`, so every Claude session reports to VS-Stagent. No project gets touched.
+Adds 6 small `http` hooks (`Notification`, `Stop`, `StopFailure`, `UserPromptSubmit`, `PostToolUse`, `SessionEnd`) to your **user-level** `~/.claude/settings.json`, so every Claude session reports to VS-Stagent. No project gets touched.
 
 - Makes a backup first: `settings.json.vs-stagent-backup-<time>`.
 - Keeps your other hooks (the ones you added yourself). Safe to run again.
