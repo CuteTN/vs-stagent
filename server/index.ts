@@ -6,7 +6,8 @@ import { execFile } from 'node:child_process';
 import { handleHook } from './hooks.ts';
 import { jump } from './jump.ts';
 import { editFocus } from './ledger.ts';
-import { openTarget } from './open.ts';
+import { openLocal, openTarget } from './open.ts';
+import { homeOf, uploadPath, type ChatWho } from './chatKit.ts';
 import { badDueText, createTask, emitPrioritySet, deleteTasks, lastRefusal, linkAction, nextBlockerAt, restoreTasks, sessionStartedWork, setSessionNote, setSessionTask, subtaskOp, suggestionAction, taskAction, updateTask } from './tasks.ts';
 import { itemHistory, pruneAudit } from './audit.ts';
 import { readInputs } from './inputLog.ts';
@@ -16,11 +17,11 @@ import { addReminder, editReminder, noteBedtime, removeReminder } from './remind
 import { initMoma, lensSwitched, momaStatus, onSnapshot, pageSeen, queueRecap, requestRecap, runScoring, say, setAuto, setMuted, touch, userChose } from './moma.ts';
 import { activeLens, allTags, createTag, deleteLens, deleteTag, editTag, exprText, findLens, isHidden, lensPreview, lensView, maskWins, ownTags, saveLens, setItemTags, setLensByName, switchLens, tagIdsFor, tagNames } from './lens.ts';
 import { findTag } from '../shared/tags.ts';
-import { answerPermission, initLazer, interruptLazer, lazerState, newChat, onLazerChange, restartLazer, sendToLazer, setLazerOptions } from './lazer.ts';
+import { answerLazerQuestion, answerPermission, initLazer, interruptLazer, lazerState, newChat, onLazerChange, restartLazer, sendToLazer, setLazerOptions } from './lazer.ts';
 import { applySettings, cleanSettings } from '../shared/settings.ts';
 import { blockerRef, expandMentions, lazerDone, lazerItem, lazerQueue, lazerSearch, lazerTags } from './lazerApi.ts';
 import { expandSkillMentions, listSkills, retroxSkills } from './skills.ts';
-import { deleteProfile, deleteRetro, finalRetro, withAura, initRetrox, interruptRetrox, mergeLatest, onRetroxChange, openRetro, pendingNotes, redoxChanges, redoxChart, redoxEnd, redoxProfile, redoxRun, redoxStep, refreshRedoxSkills, redoxProfiles, redoxUse, redoxWhich, restartRetrox, retroItemText, retroPicks, retroxState, sendToRetrox, suggestProfiles, writeRedox } from './retrox.ts';
+import { answerRetroxQuestion, deleteProfile, deleteRetro, finalRetro, withAura, initRetrox, interruptRetrox, mergeLatest, onRetroxChange, openRetro, pendingNotes, redoxChanges, redoxChart, redoxEnd, redoxProfile, redoxRun, redoxStep, refreshRedoxSkills, redoxProfiles, redoxUse, redoxWhich, restartRetrox, retroItemText, retroPicks, retroxState, sendToRetrox, suggestProfiles, writeRedox } from './retrox.ts';
 import { pruneNotes } from './redoxNotes.ts';
 import { pruneRuns } from './redoxRuns.ts';
 import { deleteTemplate, flushLogs, followMentions, logPool, logWork, onWorklogChange, saveTemplate, setWorkingOn, templates, undoLog, workLog } from './worklog.ts';
@@ -274,6 +275,15 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/api/about') return sendJson(res, 200, aboutView() ?? { text: '' }); // 🪪 for 👽 `about`
   if (req.method === 'GET' && url.pathname === '/api/reminders') return sendJson(res, 200, { reminders: state.reminders, bedtime: { on: state.settings.bedtimeOn, at: state.settings.bedtime } }); // 🎗️ for 👽 `reminders`
   if (req.method === 'GET' && url.pathname === '/api/lazer') return sendJson(res, 200, lazerState());
+  if (req.method === 'GET' && url.pathname === '/api/chat/file') {
+    // 📎 a file you attached in 👽 Lazer's or 🪬 Retrox's chat: only from their uploads folder (D-1111)
+    const who: ChatWho = url.searchParams.get('who') === 'retrox' ? 'retrox' : 'lazer';
+    const file = uploadPath(who, url.searchParams.get('f') ?? '');
+    if (!file) return sendJson(res, 404, { error: 'not found' });
+    const IMG: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
+    res.writeHead(200, { 'content-type': IMG[path.extname(file).toLowerCase()] ?? 'application/octet-stream', 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'", 'content-disposition': /\.(png|jpe?g|gif|webp)$/i.test(file) ? 'inline' : 'attachment' });
+    return void fs.createReadStream(file).pipe(res);
+  }
   if (req.method === 'GET' && url.pathname === '/api/lazer/queue') return sendJson(res, 200, lazerQueue(getSnapshot()));
   if (req.method === 'GET' && url.pathname === '/api/lazer/item') return sendJson(res, 200, lazerItem(getSnapshot(), url.searchParams.get('ref') ?? ''));
   if (req.method === 'GET' && url.pathname === '/api/lazer/skills') return sendJson(res, 200, listSkills());
@@ -336,7 +346,8 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'POST' && url.pathname.startsWith('/api/')) {
     if (!req.headers['content-type']?.includes('application/json')) return sendJson(res, 415, { error: 'json only' });
-    const body = await readBody(req, url.pathname === '/api/coach/import' ? 20_000_000 : 10_000); // 🐠 a pond file can be big
+    const big = url.pathname === '/api/coach/import' || url.pathname === '/api/lazer/send' || url.pathname === '/api/retrox/send'; // 🐠 a pond file · 📎 attachments
+    const body = await readBody(req, big ? 120_000_000 : 10_000);
     const id = String(body.id ?? '');
     const known = getSnapshot().sessions.some((s) => s.id === id);
     pageSeen(); // you clicked something on the page (also = active)
@@ -409,7 +420,7 @@ const server = http.createServer(async (req, res) => {
       const op = url.pathname.slice('/api/lazer/'.length);
       if (op === 'send') {
         const text = String(body.text ?? '').slice(0, 20_000);
-        const r = sendToLazer(expandMentions(getSnapshot(), text));
+        const r = sendToLazer(expandMentions(getSnapshot(), text), body.files);
         if (r.ok) followMentions(getSnapshot(), text); // 🪵 the last @item you name = "Working on" (D-752); a refused message changes nothing
         return sendJson(res, 200, r);
       }
@@ -425,6 +436,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, r.ok ? 200 : 400, r);
       }
       if (op === 'permission') return sendJson(res, 200, { ok: answerPermission(String(body.requestId ?? ''), String(body.decision ?? 'deny')) });
+      if (op === 'answer') return sendJson(res, 200, answerLazerQuestion(String(body.requestId ?? ''), body.answers ?? null)); // ❓ D-1111
       if (op === 'interrupt') return interruptLazer(), sendJson(res, 200, { ok: true });
       if (op === 'options') return setLazerOptions({ model: body.model, mode: body.mode }), sendJson(res, 200, { ok: true });
       if (op === 'new') return await newChat(body.memory === true), sendJson(res, 200, { ok: true });
@@ -438,9 +450,10 @@ const server = http.createServer(async (req, res) => {
         // "/" and "@" like Lazer's box; the skill lookup reads your words only, not the @ context (JSON paths)
         const text = String(body.text ?? '').slice(0, 20_000);
         const full = expandMentions(getSnapshot(), text) + expandSkillMentions(text).slice(text.length);
-        return sendJson(res, 200, sendToRetrox(text, full));
+        return sendJson(res, 200, sendToRetrox(text, full, body.files));
       }
       if (op === 'interrupt') return interruptRetrox(), sendJson(res, 200, { ok: true });
+      if (op === 'answer') return sendJson(res, 200, answerRetroxQuestion(String(body.requestId ?? ''), body.answers ?? null)); // ❓ D-1111
       if (op === 'final') return sendJson(res, 200, finalRetro(typeof body.profile === 'string' && body.profile ? body.profile : undefined));
       if (op === 'merge') return sendJson(res, 200, mergeLatest()); // 🔀 D-756
       if (op === 'delete') return sendJson(res, 200, await deleteRetro()); // 🗑️ D-767
@@ -484,6 +497,8 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true });
     }
 
+    // 🔗 a local file or folder a chat names: VSCode for a file, Explorer for a folder (D-1111)
+    if (url.pathname === '/api/chat/open') return sendJson(res, 200, await openLocal(String(body.href ?? '').slice(0, 2000), homeOf(body.who === 'retrox' ? 'retrox' : 'lazer')));
     if (url.pathname === '/api/jump') {
       const result = await jump(id, { force: body.force === true, prompt: typeof body.prompt === 'string' ? body.prompt : undefined });
       if (result.ok) (userChose(id), logActivity(id, 'jump'));

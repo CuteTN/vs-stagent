@@ -1,5 +1,3 @@
-import DOMPurify from 'dompurify';
-import { marked } from 'marked';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { LazerItem, RedoxChange, RedoxNote, RedoxPlan, RedoxProfileView, RetroChecks, RetroPick, RetroxState, Snapshot, Win } from '../shared/types.ts';
 import { confirmThen, getJson, lazerPrefill, post, Title } from './bits.tsx';
@@ -7,6 +5,7 @@ import { ProfileChips } from './RedoxPage.tsx';
 import { FlowChart, FlowLegend } from './Flow.tsx';
 import { flowBlocks, parseFlow, type Flow, type FNode } from './flow.ts';
 import { useMentions } from './Mentions.tsx';
+import { chatMd, onChatClick, QuestionCard, SentFiles, useAttachments } from './chatKit.tsx';
 import { creatureName, winCreature } from './Pond.tsx';
 import { NavLink } from './NavLink.tsx';
 import { go, goHref, href, refOf, resolveRef } from './router.ts';
@@ -14,7 +13,6 @@ import { go, goHref, href, refOf, resolveRef } from './router.ts';
 // 🪬 Retrox tab (wiki/retrox.md): chat on the left, his live chart on the right, a button makes the chart full width (D-514).
 // No retro open → the first "message" is the searchable dropdown of done items (D-492).
 
-const md = (text: string) => ({ __html: DOMPurify.sanitize(marked.parse(text, { async: false, breaks: true }) as string) });
 const DRAFT_KEY = 'vs-stagent.retrox.draft';
 const TASKS_ONLY_KEY = 'vs-stagent.retrox.tasksOnly'; // the list's "Tasks only" box, kept between visits
 const LEGEND_KEY = 'vs-stagent.retrox.legend'; // ❓ stays open once you opened it, until you close it
@@ -179,7 +177,7 @@ export function RetroxView({ retrox, routeRef, snap }: { retrox: RetroxState | n
           </span>
         )}
         <span className="muted small">
-          {busy ? <><span className="snow-spin">❄️</span> thinking…</> : ck?.status === 'running' ? <><span className="snow-spin">🧪</span> checking…</> : open ? 'ready' : 'one job: a retro of something you finished'}
+          {busy ? <><span className="snow-spin">❄️</span> thinking…</> : retrox?.status === 'waiting' ? '🔴 waiting for your answer on the card' : ck?.status === 'running' ? <><span className="snow-spin">🧪</span> checking…</> : open ? 'ready' : 'one job: a retro of something you finished'}
         </span>
         <span className="lazer-actions">
           {/* no 💰 here on purpose (D-619): a price tag mid-retro makes you overthink it; the cost is in 📊 Stats → 💰 Bills */}
@@ -578,6 +576,8 @@ function Chat({ items, busy, retrox, setNote, snap }: { items: LazerItem[]; busy
   const input = useRef<HTMLTextAreaElement>(null);
   // "/" your skills (a pointer for Redox: they never run in his chat) · "@" tasks + sessions, like Lazer's box
   const mentions = useMentions({ text, setText, input, snap, skillsUrl: '/api/retrox/skills' });
+  const attach = useAttachments(setNote); // 📎 D-1111
+  const waiting = retrox.status === 'waiting'; // ❓ a question card is open
   const stick = useRef(true);
   useEffect(() => {
     if (text) localStorage.setItem(DRAFT_KEY, text);
@@ -590,10 +590,10 @@ function Chat({ items, busy, retrox, setNote, snap }: { items: LazerItem[]; busy
   useEffect(() => input.current?.focus(), [retrox.open?.id]);
 
   async function send(t = text) {
-    if (!t.trim()) return;
+    if (!t.trim() && !attach.files.length) return;
     setNote('');
-    const r = await post('/api/retrox/send', { text: t });
-    if (r.ok) setText('');
+    const r = await post('/api/retrox/send', { text: t, files: await attach.payload() });
+    if (r.ok) (setText(''), attach.clear());
     else setNote(r.message ?? 'Retrox did not hear you.');
   }
   const talked = items.some((it) => it.kind === 'assistant');
@@ -603,6 +603,7 @@ function Chat({ items, busy, retrox, setNote, snap }: { items: LazerItem[]; busy
       <div
         className="lazer-list"
         ref={list}
+        onClick={onChatClick('retrox')}
         onScroll={(e) => {
           const el = e.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
@@ -613,15 +614,17 @@ function Chat({ items, busy, retrox, setNote, snap }: { items: LazerItem[]; busy
         ))}
         {busy && !items.some((it) => it.kind === 'assistant' && it.streaming) && <div className="lazer-note"><span className="snow-spin">❄️</span></div>}
       </div>
+      {attach.chips}
       <div className="lazer-input">
-        <div className="lazer-box">
+        <div className="lazer-box" onDrop={attach.onDrop} onDragOver={attach.onDragOver}>
           {mentions.menu}
           <textarea
             ref={input}
             rows={4}
-            placeholder="Answer Retrox… (/ = skills · @ = tasks & sessions · Enter = send · Shift+Enter = new line · Esc = stop)"
+            placeholder={waiting ? 'Answer the card above first ↑' : 'Answer Retrox… (/ = skills · @ = tasks & sessions · paste or drop images and files · Enter = send · Shift+Enter = new line · Esc = stop)'}
             value={text}
             {...mentions.boxProps}
+            onPaste={attach.onPaste}
             onKeyDown={(e) => {
               if (mentions.onKeyDown(e)) return; // the open menu takes Enter / Tab / arrows / Esc first
               if (e.key === 'Enter' && !e.shiftKey) (e.preventDefault(), send());
@@ -629,18 +632,19 @@ function Chat({ items, busy, retrox, setNote, snap }: { items: LazerItem[]; busy
             }}
           />
         </div>
+        {attach.button}
         {busy ? (
           <button className="btn" title="Stop (Esc)" onClick={() => post('/api/retrox/interrupt', {})}>
             ⏹ Stop
           </button>
         ) : (
-          <button className="btn" disabled={!text.trim()} onClick={() => send()}>
+          <button className="btn" disabled={(!text.trim() && !attach.files.length) || waiting} onClick={() => send()}>
             ⏎ Send
           </button>
         )}
         <button
           className="btn retro-final"
-          disabled={busy || !talked}
+          disabled={busy || waiting || !talked}
           title="Done talking: Retrox writes up what goes into ♾️ Redox. You see every change before anything is written."
           onClick={() => post('/api/retrox/final', {}).then((r) => !r.ok && setNote(r.message ?? 'Retrox did not hear you.'))}
         >
@@ -659,8 +663,11 @@ function Line({ it, before }: { it: LazerItem; before: LazerItem[] }) {
         <div className="msg you">
           <div className="sent-at">{new Date(it.at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
           {it.text}
+          <SentFiles files={it.files} who="retrox" />
         </div>
       );
+    case 'question':
+      return <QuestionCard it={it} who="retrox" />;
     case 'assistant': {
       const cold = !it.streaming && COLD.test(it.text.trim());
       const yours = cold ? [...before].reverse().find((x) => x.kind === 'user') : undefined;
@@ -668,7 +675,7 @@ function Line({ it, before }: { it: LazerItem; before: LazerItem[] }) {
         <div className={`msg retrox ${it.streaming ? 'streaming' : ''}`}>
           <span className="who">🪬</span>
           <div className="md">
-            <div dangerouslySetInnerHTML={md(tidy(it.text))} />
+            <div dangerouslySetInnerHTML={chatMd(tidy(it.text))} />
             {yours?.kind === 'user' && (
               <button className="btn mini" title="Your message goes into Lazer’s box (not sent)" onClick={() => lazerPrefill(yours.text)}>
                 👽 Ask Lazer

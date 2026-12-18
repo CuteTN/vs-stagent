@@ -239,6 +239,7 @@ export const GUIDE: GuideSection[] = [
     body: [
       'Lazer is your own Claude chat inside the app, on the [👽 Lazer] tab (same Claude login). Ask side questions without opening VSCode, or let him work the list for you: add tasks, link sessions, draft messages, mark tasks done or archive them.',
       'Small list changes you ask for (a new task, a tag, a note) happen right away. For bigger ones (marking a task done, archiving, changing a priority) and for anything outside the list, like running a command, he asks first, with an [✓ Allow] button and a [✗ Deny] button, like Claude does in VSCode.',
+      'Show him things: the [📎] button next to his message box attaches pictures and files; you can also paste a screenshot (Ctrl+V) or drop files on the box. When he asks something with a few clear answers, a card shows them as buttons, with the [✏️ Other] button for your own words. A file on your PC that he names is a link: click it and it opens in VSCode (a folder opens in Explorer). 🪬 Retrox’s chat works the same way.',
       'Advanced: the [🔌 MCP servers] checkbox in the [👽 Lazer] section in ⚙ Settings gives him your extra tool plug-ins. It’s off by default.',
     ],
     voice: { who: '👽', line: 'I crossed the galaxy to manage your to-do list. My species will never let me live this down.' },

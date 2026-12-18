@@ -513,14 +513,23 @@ export const SPEAKER_EMOJI = (who: DebateLine['who']): string => (who === 'moma'
 
 // ---- 👽 Lazer (wiki/lazer.md) -----------------------------------------------------------------------------
 export type LazerItem =
-  | { kind: 'user'; text: string; at: number }
+  | { kind: 'user'; text: string; files?: string[]; at: number } // files: 📎 what you attached, as uploads/<name> in the agent's folder
   | { kind: 'assistant'; text: string; streaming?: boolean; at: number }
   | { kind: 'tool'; id: string; name: string; input: string; ok?: boolean; output?: string; at: number } // folded to one line
   | { kind: 'permission'; requestId: string; tool: string; input: string; canAlways: boolean; outcome?: 'allowed' | 'denied' | 'gone'; at: number }
-  | { kind: 'note'; text: string; at: number };
+  | { kind: 'note'; text: string; at: number }
+  // ❓ the agent asks a multiple-choice question (Claude's AskUserQuestion tool): clickable options, not Allow / Deny
+  | { kind: 'question'; requestId: string; questions: AskQuestion[]; answers?: Record<string, string>; outcome?: 'answered' | 'skipped' | 'gone'; at: number };
+
+export interface AskQuestion {
+  question: string;
+  header?: string;
+  options: { label: string; description?: string }[];
+  multiSelect?: boolean;
+}
 
 export interface LazerState {
-  status: 'idle' | 'thinking' | 'waiting'; // waiting = an Allow / Deny card is open
+  status: 'idle' | 'thinking' | 'waiting'; // waiting = an Allow / Deny card or a ❓ question is open
   sessionId?: string;
   model: string; // '' = your default
   mode: string; // permission mode
@@ -663,7 +672,7 @@ export interface RedoxNote {
 }
 
 export interface RetroxState {
-  status: 'idle' | 'thinking';
+  status: 'idle' | 'thinking' | 'waiting'; // waiting = a ❓ question is open
   model: string; // ⚙ (D-507, D-539)
   open?: { id: string; kind: 'task' | 'session'; title: string; emoji: string; startedAt: number; cost: number; writtenAt?: number; before?: number; checks?: RetroChecks };
   items: LazerItem[];

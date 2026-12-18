@@ -17,6 +17,7 @@ import { effectiveTags, HIDDEN, isHidden, tagNames } from './lens.ts';
 import { CLAUDE_DIR, PORT, profileDir, projectSlug, REDOX_DIR, REPO_DIR, RETROX_HOME, SKILLS_DIR } from './paths.ts';
 import { saveState, state, type RetroMeta } from './state.ts';
 import { CONTEXT_MARK } from './skills.ts';
+import { attachLines, cleanAnswers, questionItem, questionsOf, saveUploads, type ContentBlock } from './chatKit.ts';
 import { logSpend } from './stats.ts';
 import { fileOf, getSnapshot } from './store.ts';
 import { noteStreamLine, usageView } from './usage.ts';
@@ -48,6 +49,8 @@ let status: RetroxState['status'] = 'idle';
 let lastError: string | undefined;
 let openPick: RetroPick | undefined;
 let notify: () => void = () => {};
+const asks = new Map<string, unknown>(); // ❓ request_id → the AskUserQuestion input, while its card is open (D-1111)
+const write = (o: unknown) => proc?.stdin.write(JSON.stringify(o) + '\n');
 
 export const onRetroxChange = (fn: () => void) => void (notify = fn);
 const box = () => (state.retrox ??= { retros: {} });
@@ -278,7 +281,8 @@ function start(r: RetroMeta): ChildProcessWithoutNullStreams {
     '--include-partial-messages',
     '--setting-sources', 'project,local', // not "user": none of your skills load here, so ♾️ Redox can't run in his chat (D-534)
     '--strict-mcp-config', // never MCP, no switch (D-536)
-    '--tools', 'Read', 'Grep', 'Glob', 'Bash', // reads only; Bash is for `stagent retro` and nothing else (no Allow cards: anything else is refused)
+    '--tools', 'Read', 'Grep', 'Glob', 'Bash', 'AskUserQuestion', // reads only; Bash is for `stagent retro` and nothing else · ❓ multiple choice (D-1111)
+    '--permission-prompt-tool', 'stdio', // only so ❓ reaches the page: any other tool that asks is refused here, no Allow cards
     '--allowedTools', 'Bash(node stagent.mjs retro:*)',
     '--add-dir', path.join(CLAUDE_DIR, 'projects'), // Claude's chats, without asking (D-535)
     // ♾️ he's the author: reads the router + every profile, never runs them (D-534) · 🎬 and reads your skills too, to
@@ -297,7 +301,7 @@ function start(r: RetroMeta): ChildProcessWithoutNullStreams {
   let err = '';
   p.stderr.on('data', (d) => (err = (err + d).slice(-2000)));
   p.on('close', (code) => {
-    if (proc === p) proc = undefined;
+    if (proc === p) (proc = undefined), closeAsks('gone'); // a quiet restart already closed them, and may have new ones
     if (status !== 'idle' || code) {
       lastError = code ? `Retrox stopped (exit ${code}). ${err.trim().split('\n').slice(-2).join(' ')}`.slice(0, 300) : undefined;
       status = 'idle';
@@ -340,7 +344,7 @@ function onLine(line: string): void {
     const text = (m.message?.content ?? []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('\n');
     if (text && !a) push({ kind: 'assistant', text, at: Date.now() });
     else if (text && a) a.text = text;
-    for (const c of m.message?.content ?? []) if (c.type === 'tool_use') push({ kind: 'tool', id: c.id, name: c.name, input: summarize(c.name, c.input), at: Date.now() });
+    for (const c of m.message?.content ?? []) if (c.type === 'tool_use' && c.name !== 'AskUserQuestion') push({ kind: 'tool', id: c.id, name: c.name, input: summarize(c.name, c.input), at: Date.now() });
     status = 'thinking';
     notify();
     return;
@@ -351,6 +355,19 @@ function onLine(line: string): void {
       const t = items.find((x) => x.kind === 'tool' && x.id === c.tool_use_id);
       if (t && t.kind === 'tool') (t.ok = !c.is_error, (t.output = toText(c.content).slice(0, 600)));
     }
+    notify();
+    return;
+  }
+  if (m.type === 'control_request' && m.request?.subtype === 'can_use_tool') {
+    const qs = m.request.tool_name === 'AskUserQuestion' ? questionsOf(m.request.input) : undefined;
+    if (!qs) {
+      // read-only on purpose: everything else that asks is refused, as before he had a way to ask (D-535)
+      write({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { behavior: 'deny', message: 'Not allowed in Retrox: read-only.' } } });
+      return;
+    }
+    asks.set(m.request_id, m.request.input);
+    push(questionItem(m.request_id, qs));
+    status = 'waiting';
     notify();
     return;
   }
@@ -372,6 +389,7 @@ function onLine(line: string): void {
 function stop(): void {
   const p = proc;
   proc = undefined;
+  closeAsks('gone');
   if (p) {
     p.stdin.end();
     setTimeout(() => p.kill(), 1500);
@@ -391,12 +409,15 @@ const shape = (list: LazerItem[]): LazerItem[] =>
 
 // ---- actions from the page ---------------------------------------------------------------------------------------
 /** `full` = your words + the context for your / and @ mentions (he gets it all, the bubble shows only your words) */
-export function sendToRetrox(text: string, full?: string): { ok: boolean; message?: string } {
-  const t = text.trim();
+export function sendToRetrox(text: string, full?: string, files?: unknown): { ok: boolean; message?: string } {
   const r = box().open ? retros()[box().open!] : undefined;
   if (!r) return { ok: false, message: 'Pick a done item first.' };
-  if (!t) return { ok: false, message: 'Say something.' };
   if (status === 'thinking') return { ok: false, message: 'Retrox is still answering.' };
+  if (status === 'waiting') return { ok: false, message: 'Answer his question on the card above first.' };
+  const up = saveUploads('retrox', files); // 📎 (D-1111)
+  if (!up.ok) return up;
+  const t = text.trim() || (up.rel.length ? 'See the attached file' + (up.rel.length > 1 ? 's.' : '.') : '');
+  if (!t) return { ok: false, message: 'Say something.' };
   // the results go to him the moment they're in: a message of yours in between would land in the middle
   if (r.checks?.status === 'running' && !t.startsWith(CHECKS)) return { ok: false, message: '🧪 The checks are running: wait a moment.' };
   try {
@@ -407,9 +428,10 @@ export function sendToRetrox(text: string, full?: string): { ok: boolean; messag
     return { ok: false, message: lastError };
   }
   lastError = undefined;
-  push(ours(t) ? { kind: 'note', text: t.split('\n')[0], at: Date.now() } : { kind: 'user', text: t, at: Date.now() });
+  push(ours(t) ? { kind: 'note', text: t.split('\n')[0], at: Date.now() } : { kind: 'user', text: t, ...(up.rel.length ? { files: up.rel } : {}), at: Date.now() });
   status = 'thinking';
-  proc.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: full?.trim() || t }] }, parent_tool_use_id: null }) + '\n');
+  const content: ContentBlock[] = [{ type: 'text', text: (full?.trim() || t) + attachLines(up.rel) }, ...up.images];
+  write({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null });
   notify();
   return { ok: true };
 }
@@ -459,9 +481,33 @@ export function openRetro(id: string | null): { ok: boolean; message?: string } 
   );
 }
 
+/** ❓ your answers to his question card (question → label, or your own words); null = you skipped it */
+export function answerRetroxQuestion(requestId: string, raw: unknown): { ok: boolean; message?: string } {
+  const input = asks.get(requestId);
+  const it = items.find((x) => x.kind === 'question' && x.requestId === requestId);
+  if (!input || it?.kind !== 'question') return { ok: false, message: 'That question is gone.' };
+  const answers = raw === null ? undefined : cleanAnswers(it.questions, raw);
+  if (raw !== null && !answers) return { ok: false, message: 'Answer every question first.' };
+  asks.delete(requestId);
+  const response = answers
+    ? { behavior: 'allow', updatedInput: { ...(input as object), answers } }
+    : { behavior: 'deny', message: 'The user skipped the question. Ask it in plain words, or go on without it.' };
+  write({ type: 'control_response', response: { subtype: 'success', request_id: requestId, response } });
+  Object.assign(it, answers ? { answers, outcome: 'answered' } : { outcome: 'skipped' });
+  status = asks.size ? 'waiting' : 'thinking';
+  notify();
+  return { ok: true };
+}
+
+function closeAsks(outcome: 'skipped' | 'gone'): void {
+  for (const it of items) if (it.kind === 'question' && asks.has(it.requestId) && !it.outcome) it.outcome = outcome;
+  asks.clear();
+}
+
 export function interruptRetrox(): void {
   if (!proc) return;
-  proc.stdin.write(JSON.stringify({ type: 'control_request', request_id: randomUUID(), request: { subtype: 'interrupt' } }) + '\n');
+  closeAsks('skipped');
+  write({ type: 'control_request', request_id: randomUUID(), request: { subtype: 'interrupt' } });
   push({ kind: 'note', text: '⏹ interrupted', at: Date.now() });
   notify();
 }

@@ -12,6 +12,7 @@ import { noteStreamLine } from './usage.ts';
 import { logSpend } from './stats.ts';
 import { recycle } from './recycleBin.ts';
 import { aboutBlock } from './aboutMe.ts';
+import { attachLines, cleanAnswers, questionItem, questionsOf, saveUploads, splitAttachments, type ContentBlock } from './chatKit.ts';
 import { clearWorkingOn, CONTEXT_RE, contextLine, newTurn, pendingLogs, workingOn } from './worklog.ts';
 
 // 👽 Lazer (wiki/lazer.md): ONE real Claude Code session, hosted by VS-Stagent over the stream-json protocol
@@ -33,7 +34,7 @@ let lastError: string | undefined;
 let procCost = 0; // total_cost_usd is a running total for the whole process, not per turn (spike 2026-11-22)
 let personaAbout = ''; // 🪪 the About me block this process started with: changed → a quiet restart before your next message (D-812)
 let notify: () => void = () => {};
-const pending = new Map<string, { suggestions?: unknown; input: unknown }>(); // request_id → can_use_tool
+const pending = new Map<string, { suggestions?: unknown; input: unknown; ask?: boolean }>(); // request_id → can_use_tool (ask = a ❓ question)
 
 export function onLazerChange(fn: () => void): void {
   notify = fn;
@@ -169,7 +170,7 @@ function onLine(line: string): void {
     const text = (m.message?.content ?? []).filter((c: any) => c.type === 'text').map((c: any) => c.text).join('\n');
     if (text && !a) push({ kind: 'assistant', text, at: Date.now() });
     else if (text && a) a.text = text;
-    for (const c of m.message?.content ?? []) if (c.type === 'tool_use') push({ kind: 'tool', id: c.id, name: c.name, input: summarize(c.name, c.input), at: Date.now() });
+    for (const c of m.message?.content ?? []) if (c.type === 'tool_use' && c.name !== 'AskUserQuestion') push({ kind: 'tool', id: c.id, name: c.name, input: summarize(c.name, c.input), at: Date.now() }); // ❓ has its own card
     status = 'thinking';
     notify();
     return;
@@ -187,7 +188,15 @@ function onLine(line: string): void {
     return;
   }
   if (m.type === 'control_request' && m.request?.subtype === 'can_use_tool') {
-    pending.set(m.request_id, { suggestions: m.request.permission_suggestions, input: m.request.input });
+    // ❓ a multiple-choice question: clickable options, not Allow / Deny (D-1111)
+    const qs = m.request.tool_name === 'AskUserQuestion' ? questionsOf(m.request.input) : undefined;
+    pending.set(m.request_id, { suggestions: m.request.permission_suggestions, input: m.request.input, ask: !!qs });
+    if (qs) {
+      push(questionItem(m.request_id, qs));
+      status = 'waiting';
+      notify();
+      return;
+    }
     push({
       kind: 'permission',
       requestId: m.request_id,
@@ -226,6 +235,7 @@ export const toText = (c: unknown): string =>
 /** One line per tool call (folded in the page): "node stagent.mjs queue", a file path, a URL… */
 export function summarize(name: string, input: any): string {
   if (!input || typeof input !== 'object') return '';
+  if (name === 'AskUserQuestion' && Array.isArray(input.questions)) return input.questions.map((q: any) => `❓ ${q?.question ?? ''}`).join(' · ').slice(0, 300); // a chat read back
   const v = input.command ?? input.file_path ?? input.path ?? input.url ?? input.pattern ?? input.query ?? input.skill ?? input.description ?? '';
   return String(v).replace(/\s+/g, ' ').slice(0, 300) || JSON.stringify(input).slice(0, 200);
 }
@@ -247,11 +257,13 @@ const skillNames = (): string[] => {
 };
 let skillsBefore: string[] | undefined;
 
-export function sendToLazer(text: string): { ok: boolean; message?: string } {
-  const t = text.trim();
+export function sendToLazer(text: string, files?: unknown): { ok: boolean; message?: string } {
+  const up = saveUploads('lazer', files); // 📎 (D-1111)
+  if (!up.ok) return up;
+  const t = text.trim() || (up.rel.length ? 'See the attached file' + (up.rel.length > 1 ? 's.' : '.') : '');
   if (!t) return { ok: false, message: 'Say something 🙂' };
   skillsBefore ??= skillNames();
-  if (status === 'waiting') return { ok: false, message: 'Lazer is waiting for your Allow / Deny first.' };
+  if (status === 'waiting') return { ok: false, message: 'Lazer is waiting for your answer on the card above first.' };
   try {
     if (proc && status === 'idle' && personaAbout !== aboutBlock()) stop(); // 🪪 Lazer reads About me in every chat: his persona file is only read at start (never mid-turn)
     proc ??= start();
@@ -261,11 +273,12 @@ export function sendToLazer(text: string): { ok: boolean; message?: string } {
     return { ok: false, message: lastError };
   }
   lastError = undefined;
-  push({ kind: 'user', text: t, at: Date.now() });
+  push({ kind: 'user', text: t, ...(up.rel.length ? { files: up.rel } : {}), at: Date.now() });
   status = 'thinking';
   newTurn(); // 🪵 one auto log per message of yours (D-753)
   // 🪵 he hears which item you're on and whether [Auto log] is on; your bubble doesn't show it (D-722, D-723)
-  send({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: t + contextLine() }] }, parent_tool_use_id: null });
+  const content: ContentBlock[] = [{ type: 'text', text: t + attachLines(up.rel) + contextLine() }, ...up.images];
+  send({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null });
   notify();
   emit({ type: 'lazer:message', at: Date.now() });
   return { ok: true };
@@ -274,7 +287,7 @@ export function sendToLazer(text: string): { ok: boolean; message?: string } {
 /** allow | always (allow + remember the rule Claude suggested) | deny */
 export function answerPermission(requestId: string, decision: string): boolean {
   const p = pending.get(requestId);
-  if (!p) return false;
+  if (!p || p.ask) return false;
   pending.delete(requestId);
   const response =
     decision === 'deny'
@@ -287,9 +300,28 @@ export function answerPermission(requestId: string, decision: string): boolean {
   return true;
 }
 
+/** ❓ your answers to a question card (question → label, or your own words); none = you skipped it */
+export function answerLazerQuestion(requestId: string, raw: unknown): { ok: boolean; message?: string } {
+  const p = pending.get(requestId);
+  const it = items.find((x) => x.kind === 'question' && x.requestId === requestId);
+  if (!p?.ask || it?.kind !== 'question') return { ok: false, message: 'That question is gone.' };
+  const answers = raw === null ? undefined : cleanAnswers(it.questions, raw);
+  if (raw !== null && !answers) return { ok: false, message: 'Answer every question first.' };
+  pending.delete(requestId);
+  const response = answers
+    ? { behavior: 'allow', updatedInput: { ...(p.input as object), answers } }
+    : { behavior: 'deny', message: 'The user skipped the question. Go on without it, or ask in plain words.' };
+  send({ type: 'control_response', response: { subtype: 'success', request_id: requestId, response } });
+  Object.assign(it, answers ? { answers, outcome: 'answered' } : { outcome: 'skipped' });
+  status = pending.size ? 'waiting' : 'thinking';
+  notify();
+  return { ok: true };
+}
+
 function resolveLocal(requestId: string, outcome: 'allowed' | 'denied' | 'gone'): void {
-  const it = items.find((x) => x.kind === 'permission' && x.requestId === requestId);
-  if (it && it.kind === 'permission') it.outcome = outcome;
+  const it = items.find((x) => (x.kind === 'permission' || x.kind === 'question') && x.requestId === requestId);
+  if (it?.kind === 'permission') it.outcome = outcome;
+  else if (it?.kind === 'question' && !it.outcome) it.outcome = outcome === 'gone' ? 'gone' : 'skipped';
 }
 
 export function interruptLazer(): void {
@@ -365,8 +397,9 @@ export function historyFrom(file: string | undefined, max: number): LazerItem[] 
     const content = l.message?.content;
     // your messages: text-only user lines (tool results are user lines too — skip those)
     if (l.type === 'user' && !l.isMeta && (typeof content === 'string' || (Array.isArray(content) && !content.some((c: any) => c.type === 'tool_result')))) {
-      const text = (typeof content === 'string' ? content : toText(content)).replace(CONTEXT_RE, ''); // 🪵 our line, not your words
-      if (text && !text.startsWith('<')) out.push({ kind: 'user', text, at });
+      const raw = (typeof content === 'string' ? content : toText(content)).replace(CONTEXT_RE, ''); // 🪵 our line, not your words
+      const { text, files } = splitAttachments(raw); // 📎 the attachment lines are ours too
+      if (text && !text.startsWith('<')) out.push({ kind: 'user', text, ...(files.length ? { files } : {}), at });
     } else if (l.type === 'assistant' && Array.isArray(content)) {
       const text = content.filter((c: any) => c.type === 'text').map((c: any) => c.text).join('\n');
       if (text) out.push({ kind: 'assistant', text, at });

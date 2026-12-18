@@ -910,7 +910,23 @@ a.target-chip { display: inline-block; text-decoration: none; } /* a real link (
 .perm.allowed { border-left-color: var(--ok-strong); opacity: 0.75; box-shadow: var(--raised-sm); }
 .perm.denied, .perm.gone { border-left-color: var(--light); opacity: 0.7; box-shadow: var(--raised-sm); }
 .perm code { display: block; margin-top: 6px; background: var(--dark); padding: 6px 10px; border-radius: 8px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.perm-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+.perm-buttons { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+/* ❓ a multiple-choice question from 👽 Lazer or 🪬 Retrox (D-1111): options are buttons, a picked one stays pressed */
+.perm.question { border-left-color: var(--info); }
+.q-block { display: grid; gap: 8px; }
+.q-head { font-size: 12px; padding: 1px 8px; border-radius: 8px; box-shadow: var(--pressed); margin-right: 4px; }
+.q-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.q-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; max-width: 320px; }
+.q-opt.on { box-shadow: var(--pressed); color: var(--info-soft); }
+.q-other { border: 0; outline: 0; border-radius: 10px; padding: 8px 10px; background: var(--bg); color: var(--text); box-shadow: var(--pressed); font: inherit; }
+/* 📎 attachments: waiting above the box, and under a sent message */
+.attach-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.attach-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 10px; box-shadow: var(--raised-sm); font-size: 13px; max-width: 260px; color: var(--text); text-decoration: none; }
+.attach-chip img { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; }
+.attach-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attach-btn { font-size: 18px; }
+.sent-files { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; white-space: normal; }
+.sent-files img { max-width: 220px; max-height: 160px; border-radius: 8px; display: block; }
 .lazer-note { align-self: center; font-size: 13px; color: var(--muted); }
 
 .lazer-input { display: flex; gap: 12px; align-items: flex-end; }

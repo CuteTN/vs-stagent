@@ -175,7 +175,7 @@ export const STAGENT: Quiz[] = [
     explain: 'An [✓ Allow] button and a [✗ Deny] button, same as Claude in VSCode. Only small list changes you asked for, like adding a task, happen right away.',
     tags: ['stagent', 'ai'],
     guide: 'lazer',
-    guideHash: '2d0819cc',
+    guideHash: '12fcecf0',
     status: 'unverified',
   },
   {
@@ -417,7 +417,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Ask side questions without opening VSCode, or let it work the list: add tasks, link sessions, draft messages.',
     tags: ['stagent', 'ai'],
     guide: 'lazer',
-    guideHash: '2d0819cc',
+    guideHash: '12fcecf0',
     status: 'verified',
   },
   {
@@ -649,7 +649,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Ask anything without opening VSCode or a folder for it, or say "add a task…", "link Frog to Passport", "I’m off Friday" and Lazer does it (bigger changes, like archiving, ask first, with an [✓ Allow] button and a [✗ Deny] button). Scoring is Moma’s job.',
     tags: ['stagent', 'ai'],
     guide: 'lazer',
-    guideHash: '2d0819cc',
+    guideHash: '12fcecf0',
     status: 'unverified',
   },
   // ---- Phase 20 (unverified until checked by hand, D-448) ----

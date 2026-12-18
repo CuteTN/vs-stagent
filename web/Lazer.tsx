@@ -1,11 +1,10 @@
-import DOMPurify from 'dompurify';
 import { emit } from './events.ts';
-import { marked } from 'marked';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { LazerItem, LazerState, LazerTemplate, Snapshot } from '../shared/types.ts';
 import { getJson, NeuSelect, post } from './bits.tsx';
 import { useMentions } from './Mentions.tsx';
 import { AboutMeLazerBar } from './AboutMe.tsx';
+import { chatMd, onChatClick, QuestionCard, SentFiles, useAttachments } from './chatKit.tsx';
 
 const BLANK = /\[[^\]\n]+\]/g; // 🔮 a template's blank to fill in: [what], [@item]
 
@@ -141,7 +140,6 @@ function Templates({ onPick }: { onPick: (t: LazerTemplate) => void }) {
 // 👽 Lazer tab (wiki/lazer.md): ONE chat, a real Claude Code session with your skills — no MCP, no SDK.
 // Allow / Deny cards come straight from Claude's permission prompts (S13).
 
-const md = (text: string) => ({ __html: DOMPurify.sanitize(marked.parse(text, { async: false, breaks: true }) as string) });
 
 const MODELS = [
   { v: '', label: 'your default model' },
@@ -168,6 +166,7 @@ export function LazerView({ lazer, focusKey, snap }: { lazer: LazerState | null;
   const items = lazer?.items ?? [];
   const busy = lazer?.status === 'thinking';
   const waiting = lazer?.status === 'waiting';
+  const attach = useAttachments(setNote); // 📎 D-1111
 
   useEffect(() => {
     if (text) localStorage.setItem(DRAFT_KEY, text);
@@ -196,10 +195,10 @@ export function LazerView({ lazer, focusKey, snap }: { lazer: LazerState | null;
   }, [items]);
 
   async function send(t = text) {
-    if (!t.trim()) return;
+    if (!t.trim() && !attach.files.length) return;
     setNote('');
-    const r = await post('/api/lazer/send', { text: t });
-    if (r.ok) setText('');
+    const r = await post('/api/lazer/send', { text: t, files: await attach.payload() });
+    if (r.ok) (setText(''), attach.clear());
     else setNote(r.message ?? 'Lazer did not hear you.');
   }
 
@@ -209,7 +208,7 @@ export function LazerView({ lazer, focusKey, snap }: { lazer: LazerState | null;
         <span className={`lazer-face ${lazer?.status ?? 'idle'}`}>👽</span>
         <b>Lazer</b>
         <span className="muted small">
-          {busy ? '💭 thinking…' : waiting ? '🔴 waiting for your [✓ Allow] / [✗ Deny]' : 'ready'}
+          {busy ? '💭 thinking…' : waiting ? '🔴 waiting for your answer on the card below' : 'ready'}
         </span>
         <select value={lazer?.model ?? ''} onChange={(e) => post('/api/lazer/options', { model: e.target.value })} title="Model (applies to your next message)">
           {MODELS.map((m) => (
@@ -251,7 +250,7 @@ export function LazerView({ lazer, focusKey, snap }: { lazer: LazerState | null;
 
       <WorkingBar lazer={lazer} autoLog={snap?.settings.lazerAutoLog ?? true} />
 
-      <div className="lazer-list" ref={list} onScroll={(e) => {
+      <div className="lazer-list" ref={list} onClick={onChatClick('lazer')} onScroll={(e) => {
         const el = e.currentTarget;
         stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
       }}>
@@ -276,15 +275,17 @@ export function LazerView({ lazer, focusKey, snap }: { lazer: LazerState | null;
 
       <PendingLogs lazer={lazer} />
       <AboutMeLazerBar about={snap?.aboutMe} />
+      {attach.chips}
       <div className="lazer-input">
-        <div className="lazer-box">
+        <div className="lazer-box" onDrop={attach.onDrop} onDragOver={attach.onDragOver}>
           {mentions.menu}
           <textarea
             ref={input}
             rows={4}
-            placeholder={waiting ? 'Answer the card above first ↑' : 'Talk to Lazer… (/ = skills · @ = tasks & sessions · Enter = send · Shift+Enter = new line · Esc = stop)'}
+            placeholder={waiting ? 'Answer the card above first ↑' : 'Talk to Lazer… (/ = skills · @ = tasks & sessions · paste or drop images and files · Enter = send · Shift+Enter = new line · Esc = stop)'}
             value={text}
             {...mentions.boxProps}
+            onPaste={attach.onPaste}
             onKeyDown={(e) => {
               if (mentions.onKeyDown(e)) return;
               if (e.key === 'Tab' && !e.shiftKey && selectNextBlank(e.currentTarget)) return e.preventDefault(); // 🔮 next [blank] (D-714)
@@ -295,6 +296,7 @@ export function LazerView({ lazer, focusKey, snap }: { lazer: LazerState | null;
         </div>
         {/* 🔮 templates right of the box, above Send */}
         <div className="lazer-side">
+          {attach.button}
           <Templates
             onPick={(tpl) => {
               // added to what's already there, never replacing it; its first [blank] is selected to type over
@@ -313,7 +315,7 @@ export function LazerView({ lazer, focusKey, snap }: { lazer: LazerState | null;
               ⏹ Stop
             </button>
           ) : (
-            <button className="btn" disabled={!text.trim() || waiting} onClick={() => send()}>
+            <button className="btn" disabled={(!text.trim() && !attach.files.length) || waiting} onClick={() => send()}>
               ⏎ Send
             </button>
           )}
@@ -333,13 +335,16 @@ function Line({ it }: { it: LazerItem }) {
         <div className="msg you">
           <div className="sent-at">{new Date(it.at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
           {it.text}
+          <SentFiles files={it.files} who="lazer" />
         </div>
       );
+    case 'question':
+      return <QuestionCard it={it} who="lazer" />;
     case 'assistant':
       return (
         <div className={`msg lazer ${it.streaming ? 'streaming' : ''}`}>
           <span className="who">👽</span>
-          <div className="md" dangerouslySetInnerHTML={md(it.text)} />
+          <div className="md" dangerouslySetInnerHTML={chatMd(it.text)} />
         </div>
       );
     case 'tool':

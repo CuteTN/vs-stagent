@@ -65,3 +65,28 @@ export async function openTarget(t: JumpTarget): Promise<{ ok: boolean; message?
       return { ok: false, message: '👽 Lazer lands in Phase 5 — this one will run there.' };
   }
 }
+
+/**
+ * 🔗 A local file or folder a chat names (👽 Lazer, 🪬 Retrox, D-1111): `c:\x\a.ts`, `file:///c:/x/a.ts`, `a.ts:42`,
+ * `a.ts#L42`; relative ones from the agent's own folder. A file opens in VSCode (at its line), a folder in Explorer.
+ * A file is never started with its own program: a chat could name an .exe or a .bat.
+ */
+export async function openLocal(href: string, base: string): Promise<{ ok: boolean; message?: string }> {
+  let p = href.trim().replace(/^file:\/+/i, '');
+  try {
+    p = decodeURIComponent(p);
+  } catch {
+    /* already plain */
+  }
+  let line: string | undefined;
+  const hash = p.match(/#L(\d+)(?:-L?\d+)?$/i);
+  if (hash) (line = hash[1]), (p = p.slice(0, hash.index));
+  const colon = !hash && p.match(/(?<!^[a-zA-Z]):(\d+)(?::\d+)?$/);
+  if (colon) (line = colon[1]), (p = p.slice(0, colon.index));
+  p = p.replace(/[?#].*$/, '');
+  if (!p) return { ok: false, message: 'No path in that link.' };
+  const full = path.resolve(base, p);
+  if (!fs.existsSync(full)) return { ok: false, message: `Not found: ${full}` };
+  if (fs.statSync(full).isDirectory()) return startProcess(full);
+  return startProcess(cliFor(editionFor(full, readIdeWindows())), ['-g', line ? `${full}:${line}` : full]);
+}

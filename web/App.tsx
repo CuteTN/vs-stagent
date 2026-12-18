@@ -749,12 +749,13 @@ export function App() {
             <span className="glyph">👽</span>
             <span className="fit-4"> Lazer</span>
             {lazer?.status === 'thinking' && <span className="lazer-dot thinking" title="Lazer is thinking">💭</span>}
-            {lazer?.status === 'waiting' && <span className="lazer-dot waiting" title="Lazer needs your [✓ Allow] / [✗ Deny]" />}
+            {lazer?.status === 'waiting' && <span className="lazer-dot waiting" title="Lazer waits for your answer on a card" />}
           </NavLink>
           <NavLink className={tab === 'retrox' ? 'tab on' : 'tab'} title="🪬 Retrox (5): a retro of something you finished" href={tabHref('retrox')} onGo={() => setTab('retrox')}>
             <span className="glyph">🪬</span>
             <span className="fit-4"> Retrox</span>
             {retrox?.status === 'thinking' && <span className="lazer-dot thinking" title="Retrox is thinking"><span className="snow-spin">❄️</span></span>}
+            {retrox?.status === 'waiting' && <span className="lazer-dot waiting" title="Retrox asked you a question" />}
           </NavLink>
           <NavLink className={tab === 'stats' ? 'tab on' : 'tab'} title={fit >= 4 ? 'Stats (6)' : undefined} href={tabHref('stats')} onGo={() => setTab('stats')}>
             <span className="glyph">📊</span>

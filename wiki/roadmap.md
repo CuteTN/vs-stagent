@@ -448,7 +448,7 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 - [ ] 🧪 To check by playing: Paw Swap's length with real aiming (30 tiles), the Kraken's drift and spin speed, how big the ink ring feels
 - 🐍 Garden Snake dropped (D-1044)
 
-## Phase 29 — 📱 devices: notifications on your phone (D-1064…D-1090, spec: [devices.md](devices.md)) — ✅ built: 29a–29e committed, 29f not committed yet
+## Phase 29 — 📱 devices: notifications on your phone (D-1064…D-1090, spec: [devices.md](devices.md)) — ✅ built + committed (29f: 558deb9)
 - Your phone, through Tailscale (home wifi or not), gets a notification when something needs you and you're away from the PC; a small phone page with 5 actions
 - A new device always needs your OK on the PC · built in 5 steps, each tested before the next (D-1090)
 - [x] **29a** the notifier + away check (D-1082, D-1084): one PowerShell helper reads idle / locked every 10 s; away = 3 min idle or locked; a catch-up of what happened since you left; 🔔 alarm timing from ⚙ · 37 automated checks + a live run; you saw "📱 🦀 Crab finished" on this PC (🚩 notifyTest, now off) · committed 208e63f (2026-12-09)
@@ -461,6 +461,13 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 - [x] 🩺 [Send a test] → [🩺 Test connection]: phone → PC · live updates · PC → phone, each ✓ / ✗ with what to check (D-1107, 2026-12-11, committed 2026-12-17) · 🧪 checked in Edge: all good, a push that's late, the PC down
 - [x] **29e** ⛽ Capped (built 2026-12-10, committed 2026-12-17): a session stopped by the usage limit says **⛽ Capped · resets 3:45pm**; **[▶ Auto continue]** types `continue` ~1 min after the reset unless it went on by itself (Claude's own goes first), again if capped again, up to 3 in a row; past the reset **[▶ Continue]**; tab closed → 💬 Prefill; one phone notification with **[▶ Auto cont]** + a ⛽ section on the phone page · new StopFailure hook: **[Update]** in ❔ 🔧 Prerequisites · 80 automated checks · spec [limits.md](limits.md), D-1092…D-1103
   - [ ] 🧪 You: [Update] the hooks, restart your Claude sessions, and tell me what happens at your next real limit
-- [x] **29f** 📖 Guide / 👋 Tour + quizzes (built 2026-12-17, not committed): Guide sections ⛽ Capped sessions + 📱 Your phone, a 📱 Tour step (19 now), 7 quizzes (stagent-096…102, unverified) (D-1109) · fixes: the Guide and stagent-042 said the 🔔 alarm makes a sound (it is a silent notification) · INSTALL lists 6 hooks · the 🔔 Allow alarm button drops its text when the header is narrow · no 🔧 Prerequisites tick: a phone is optional (D-1091) · 🧪 checked in Edge: all 21 [▶ Show me] buttons open the right step
+- [x] **29f** 📖 Guide / 👋 Tour + quizzes (built 2026-12-17, committed 558deb9): Guide sections ⛽ Capped sessions + 📱 Your phone, a 📱 Tour step (19 now), 7 quizzes (stagent-096…102, unverified) (D-1109) · fixes: the Guide and stagent-042 said the 🔔 alarm makes a sound (it is a silent notification) · INSTALL lists 6 hooks · the 🔔 Allow alarm button drops its text when the header is narrow · no 🔧 Prerequisites tick: a phone is optional (D-1091) · 🧪 checked in Edge: all 21 [▶ Show me] buttons open the right step
   - [ ] 🧪 You: verify the 19 unverified quizzes (stagent-014, 016, 023, 029, 037, 042, 057, 060, 072, 073, 094…102; most were only reworded when the Guide was proofread, 2026-12-17)
 - [x] 🧪 You, on your phone (2026-12-17: "test ngon rồi"): [🔔 Turn on notifications] → [🩺 Test connection] → Win+L while a session runs → the buzz · [👁️ Seen] from the notification · the 5 actions (devices.md "Your test") · and: did [📱 Turn on] work by itself on this PC, or need the Enable link / an admin terminal?
+
+## 💬 Lazer + Retrox chats (D-1111, 2026-12-18) — built, not committed
+- [x] 🔗 A local file a chat names opens in VSCode at its line (a folder in Explorer); web links in a new tab
+- [x] 📎 Attach pictures + files: the [📎] button, Ctrl+V a screenshot, drop on the box; they show under your message, also after a restart
+- [x] ❓ A multiple-choice question gets a card with buttons ([✏️ Other], [Skip]), not Allow / Deny; Retrox can ask them too
+- [x] 🧪 Checked on a test server with real Lazer + Retrox (Haiku) in headless Edge: a pasted picture was seen ("red"), every card answered by a click reached them, two questions in one card worked, history after a restart keeps the files; link parsing checked with paths that don't exist (nothing opened)
+- [ ] 🧪 You: click a file link in Lazer's chat (it opens VSCode), attach a real file
