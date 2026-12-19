@@ -110,6 +110,13 @@ export function GuidePage({ focus, onTour, onSetup }: { focus?: string; onTour: 
       <section id="guide-author" className="guide-sec guide-author">
         <h2>💜 Author</h2>
         <p>CuteTN 2026 💜</p>
+        <p className="muted small">
+          Open source under the GNU AGPL v3.0:{' '}
+          <a href="https://github.com/CuteTN/vs-stagent" target="_blank" rel="noopener noreferrer">
+            get the source code
+          </a>
+          .
+        </p>
       </section>
       </div>
       <nav className="guide-toc guide-side neu-scroll thin">

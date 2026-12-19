@@ -42,3 +42,9 @@ Dev (hot-reload UI): run `npm run server` and `npm run dev:web` → http://127.0
 | `web/` | React page |
 | `shared/types.ts` | types used by both |
 | `%LOCALAPPDATA%\VS-Stagent\` | Your data: queue, tasks, wins, settings, logs, 👽 Lazer's folder (outside the app folder, D-198) |
+
+## License
+
+Copyright (C) 2026 CuteTN. [GNU AGPL v3.0](LICENSE) only.
+
+You may use, change and share it, commercially too. If you give a version of it to others, or let them use your changed version over a network, you must offer them its full source code under this same license. This is a summary; the [LICENSE](LICENSE) file is what counts.

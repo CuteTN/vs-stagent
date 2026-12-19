@@ -1,6 +1,7 @@
 {
   "name": "vs-stagent",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "prebuild": "tsx scripts/check-quizzes.ts",
