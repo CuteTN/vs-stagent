@@ -347,7 +347,14 @@ export interface BlindSpot {
   improvedAt?: number; // 🎓 you marked it "nailed it" → Moma stops using it (D-275)
 }
 
+/** 💾 something went wrong with VS-Stagent itself → a notice on the page until [Got it] (D-1112, D-1113) */
+export interface HealthView {
+  recovered?: { at: number; backupAt?: number; brokenFile?: string }; // state.json couldn't be read; backupAt = the copy used
+  crashed?: { at: number; times: number; log: string }; // the server stopped by itself and was started again
+}
+
 export interface Snapshot {
+  health?: HealthView;
   settings: Settings; // ⚙ (D-197)
   sessions: SessionView[];
   tasks: TaskView[];

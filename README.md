@@ -20,12 +20,16 @@ Lost? Press **?** (or the ❔ button) for the tour, the guide, or the setup chec
 ```bash
 ./start-vs-stagent.sh             # install once, build, (re)start on http://127.0.0.1:4777, open the browser
 ./start-vs-stagent.sh --no-open   # same, no new browser tab
-./start-vs-stagent.sh --background  # runs on its own: close the terminal, it keeps going (log: server.log in your data folder)
+./start-vs-stagent.sh --background  # runs on its own: close the terminal, it keeps going, and starts again after a crash (log: server.log in your data folder)
 node scripts/install-hooks.mjs    # once: "needs you" / "done" from every session
 ./stop-vs-stagent.sh              # stop the server (Claude sessions keep running)
 ```
 
 No terminal? Double-click **`start-vs-stagent.cmd`** / **`stop-vs-stagent.cmd`**: they run the same two scripts through Git for Windows. `start-vs-stagent.cmd` starts it in the background: its window closes by itself and VS-Stagent keeps running. **`start-vs-stagent-no-open.cmd`** = the same without a new browser tab (a restart while the page is open). For a desktop / Start shortcut, give it the icon in `assets/vs-stagent.ico` (Properties → Change Icon).
+
+To have it start by itself when you sign in to Windows: ⚙ Settings → 🖥️ Start with Windows.
+
+Tests: `npm run build`, then `npm test` (its own folders and ports: never your data).
 
 Dev (hot-reload UI): run `npm run server` and `npm run dev:web` → http://127.0.0.1:4778
 

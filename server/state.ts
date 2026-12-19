@@ -1,8 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import type { AboutMeView, DumpNote, Animal, Archived, BlindSpot, CoachView, JumpTarget, Keep, LedgerEntry, MindName, LazerTemplate, MomaScore, Recap, Reminder, RetroChecks, SessionState, WorkingOn, SteeringNote, Subtask, Suggestion, LooseCard, Task, TaskState, UsageLimits, Win } from '../shared/types.ts';
 import type { Feel } from '../shared/sandwich.ts';
-import { DATA_DIR } from './paths.ts';
+import { backupIfDue, readState, STATE_FILE, writeFileSafely, type Recovered } from './safeFile.ts';
 import { freeColor, LEGACY } from './animals.ts';
 import { applySettings, setDaysOffLive, cleanSettings, DEFAULT_SETTINGS, type Settings } from '../shared/settings.ts';
 import type { Lens, Tag } from '../shared/tags.ts';
@@ -69,6 +67,7 @@ export interface State {
   suggestPauseUntil?: number; // after Add / Nah: quiet for a while (no nagging)
   stats?: { act: { t: number; id: string; kind: 'prompt' | 'jump' | 'task' }[]; replies: { t: number; ms: number }[]; tickets: { t: number; kind: 'earned' | 'taken'; min: number }[]; care?: { t: number; kind: 'water' | 'stretch' }[]; spend?: { t: number; usd: number; who: 'crew' | 'moma' | 'lazer' | 'retrox' }[]; naps?: { t: number; day: string; from: string; to: string; through: boolean }[] }; // 📊 kept 60 days (D-184); care = 💧🧘 done (D-228); spend = 🛸 $ per run (D-229); naps = 🎐 each nap that ended, gone through or not (D-859, D-863)
   energyOverride?: { level: 1 | 2 | 3; at: number; date: string }; // 🔋 your tap: wins until the next break (D-179)
+  recovered?: Recovered; // 💾 state.json was broken or missing at a start → the page's notice until [Got it] (D-1112)
   introAt?: number; // 👋 you finished or skipped the first-start intro (D-170) → it won't open by itself again
   vscodeHidden?: string[]; // sessions archived in VSCode, as last seen → newly archived ones count as wins
   coach?: {
@@ -136,8 +135,6 @@ export interface RedoxProfile {
   uses?: { loaded: number; go: number; lastAt: number }; // 🔢 counted by `stagent redox use` / `go` (D-688, D-757)
 }
 
-const FILE = path.join(DATA_DIR, 'state.json');
-
 export const fresh = (): State => ({
   breakHalved: true, // (a new install starts on the new default)
   sessionAnimals: {},
@@ -181,29 +178,25 @@ function migrateAnimals(s: State): void {
   delete s.animals;
 }
 
-function load(): State {
+function prepare(disk: any): State {
   const base = fresh();
-  try {
-    const disk = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-    const settings = cleanSettings(disk.settings); // missing or bad → the defaults (D-225)
-    const s: State = { ...base, ...disk, moma: { ...base.moma, ...disk.moma }, settings };
-    // 💧 🧘 one switch for both → a checkbox each (D-652): "off" carries over to both, once
-    if (s.wellness?.off) Object.assign(s.settings, { waterOn: false, stretchOn: false }), (s.wellness.off = false);
-    for (const t of Object.values(s.tasks)) migrateTask(t);
-    migrateAnimals(s);
-    // 🎨 Phase 17: open tasks get a card colour once, like new ones (D-565); finished ones keep the theme's task colour
-    const open = Object.values(s.tasks).filter((t) => !t.archived && t.state !== 'done');
-    for (const t of open) t.color ??= freeColor(open.map((x) => x.color));
-    for (const x of s.trash) migrateTask(x.task);
-    // 💟 half the break reward (D-886): whatever ratio you had, once (read from disk: the fresh base says "done")
-    if (!disk.breakHalved) (s.settings.breakRatio = Math.min(20, s.settings.breakRatio * 2)), (s.breakHalved = true);
-    return s;
-  } catch {
-    return base;
-  }
+  const settings = cleanSettings(disk.settings); // missing or bad → the defaults (D-225)
+  const s: State = { ...base, ...disk, moma: { ...base.moma, ...disk.moma }, settings };
+  // 💧 🧘 one switch for both → a checkbox each (D-652): "off" carries over to both, once
+  if (s.wellness?.off) Object.assign(s.settings, { waterOn: false, stretchOn: false }), (s.wellness.off = false);
+  for (const t of Object.values(s.tasks)) migrateTask(t);
+  migrateAnimals(s);
+  // 🎨 Phase 17: open tasks get a card colour once, like new ones (D-565); finished ones keep the theme's task colour
+  const open = Object.values(s.tasks).filter((t) => !t.archived && t.state !== 'done');
+  for (const t of open) t.color ??= freeColor(open.map((x) => x.color));
+  for (const x of s.trash) migrateTask(x.task);
+  // 💟 half the break reward (D-886): whatever ratio you had, once (read from disk: the fresh base says "done")
+  if (!disk.breakHalved) (s.settings.breakRatio = Math.min(20, s.settings.breakRatio * 2)), (s.breakHalved = true);
+  return s;
 }
 
-export const state: State = load();
+const loaded = readState(prepare);
+export const state: State = loaded.state ?? fresh();
 applySettings(state.settings); // 🕗 the ledger, urgency and "by fri" read this
 setDaysOffLive(state.daysOff); // ⛱️ …and skip these (D-298)
 
@@ -214,12 +207,25 @@ export function meta(id: string): SessionMeta {
 let timer: NodeJS.Timeout | undefined;
 export function saveState(): void {
   clearTimeout(timer);
-  timer = setTimeout(saveStateNow, 500);
+  timer = setTimeout(() => {
+    try {
+      saveStateNow();
+    } catch (e) {
+      console.error('💾 state.json not saved, trying again in 5 s:', e); // a full disk must not take the server down
+      clearTimeout(timer);
+      timer = setTimeout(saveState, 5_000);
+    }
+  }, 500);
 }
 
 /** On shutdown: a save still waiting out its 500 ms would be lost to process.exit */
-export function saveStateNow(): void {
+export function saveStateNow({ backup = true } = {}): void {
   clearTimeout(timer);
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(FILE, JSON.stringify(state, null, 2));
+  if (backup) backupIfDue();
+  writeFileSafely(STATE_FILE, JSON.stringify(state, null, 2));
+}
+
+if (loaded.recovered) {
+  state.recovered = loaded.recovered;
+  saveStateNow({ backup: false });
 }

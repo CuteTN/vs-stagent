@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from './paths.ts';
+import { writeFileSafely } from './safeFile.ts';
 import type { PushSub } from './webpush.ts';
 
 // 📱 Your devices + pairing (Phase 29b, D-1070, D-1083). A new device always needs your OK on the PC:
@@ -55,8 +56,7 @@ function load(): Device[] {
 function save(): void {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', JSON.stringify({ devices }));
-    fs.renameSync(FILE + '.tmp', FILE);
+    writeFileSafely(FILE, JSON.stringify({ devices }));
   } catch (e) {
     console.error('📱 devices.json not saved:', e);
   }

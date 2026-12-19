@@ -14,7 +14,7 @@ import { readInputs } from './inputLog.ts';
 import { importDaysOff, parseDays, setDaysOff } from './daysoff.ts';
 import { nudgeAction } from './nudges.ts';
 import { addReminder, editReminder, noteBedtime, removeReminder } from './reminders.ts';
-import { initMoma, lensSwitched, momaStatus, onSnapshot, pageSeen, queueRecap, requestRecap, runScoring, say, setAuto, setMuted, touch, userChose } from './moma.ts';
+import { initMoma, lensSwitched, momaStatus, onSnapshot, pageSeen, queueRecap, requestRecap, runScoring, say, setAuto, setMuted, touch, userChose, stopMoma } from './moma.ts';
 import { activeLens, allTags, createTag, deleteLens, deleteTag, editTag, exprText, findLens, isHidden, lensPreview, lensView, maskWins, ownTags, saveLens, setItemTags, setLensByName, switchLens, tagIdsFor, tagNames } from './lens.ts';
 import { findTag } from '../shared/tags.ts';
 import { answerLazerQuestion, answerPermission, initLazer, interruptLazer, lazerState, newChat, onLazerChange, restartLazer, sendToLazer, setLazerOptions } from './lazer.ts';
@@ -39,6 +39,7 @@ import { allWins, awaySeen, claimGame, dropWin, endBreak, importKeeps, importWin
 import { addSpot, blindSpots, deleteSpot, editSpot, improveSpot, mergeSpots, tidySpots, undoTidy } from './blindspots.ts';
 import { isOwnAgent } from './ownAgents.ts';
 import { DATA_DIR, DIST_DIR, IDE_DIR, PORT, PROJECTS_DIR, REPO_DIR, SESSIONS_DIR } from './paths.ts';
+import { healthSeen, setStartup, startupView } from './startup.ts';
 import { meta, saveState, saveStateNow, state } from './state.ts';
 import { onUsageChange } from './usage.ts';
 import { ghostDraft, ghostMinPerWorkDay, ghostStart, ghostStop, ghostView } from './ghosts.ts';
@@ -244,7 +245,16 @@ function serveStatic(urlPath: string, res: http.ServerResponse): void {
   fs.createReadStream(file).pipe(res);
 }
 
-const server = http.createServer(async (req, res) => {
+const server = http.createServer((req, res) => {
+  // one bad request (even a broken address like "/%") must never take the server down
+  handleRequest(req, res).catch((e) => {
+    console.error(`${req.method} ${req.url}:`, e);
+    if (res.headersSent) res.destroy();
+    else sendJson(res, 500, { error: 'Something went wrong. The details are in server.log.' });
+  });
+});
+
+async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const url = new URL(req.url ?? '/', `http://${req.headers.host}`);
 
   // 📱 the phone's door (D-1080): its own allowlist, never the routes below
@@ -261,6 +271,7 @@ const server = http.createServer(async (req, res) => {
   // 👽 what Lazer's stagent.mjs reads (D-112: CLI over the local API, no MCP)
   if (req.method === 'GET' && url.pathname === '/api/stats') return sendJson(res, 200, statsView(url.searchParams.get('days'), getSnapshot())); // 📊
   if (req.method === 'GET' && url.pathname === '/api/setup') return sendJson(res, 200, setupView()); // 👋 first-start checklist
+  if (req.method === 'GET' && url.pathname === '/api/startup') return sendJson(res, 200, await startupView()); // 🖥️ start with Windows + 💾 backups
   if (req.method === 'GET' && url.pathname === '/api/badges') return sendJson(res, 200, badgesView());
   if (req.method === 'GET' && url.pathname === '/api/claw/proofs') return sendJson(res, 200, readProofs()); // ✴️ what a real course may join (D-984)
   if (req.method === 'GET' && url.pathname === '/api/game') { const c = oldestCoin(); return sendJson(res, 200, { coins: FEATURES.freeCoins ? 1 : allWins().filter((w) => w.coin).length, free: FEATURES.freeCoins, aura: !FEATURES.freeCoins && !!c && !!withAura([c])[0].aura }); } // 🎮 aura: the next game's animal comes with ✨ (D-944)
@@ -619,6 +630,13 @@ const server = http.createServer(async (req, res) => {
       scheduleRebuild(0);
       return sendJson(res, r.ok ? 200 : 500, { ...r, setup: setupView() });
     }
+    if (url.pathname === '/api/quit') return (sendJson(res, 200, { ok: true }), void quit());
+    if (url.pathname === '/api/startup') return sendJson(res, 200, await setStartup(body.on === true)); // 🖥️ start with Windows
+    if (url.pathname === '/api/health/seen') {
+      healthSeen();
+      scheduleRebuild(0);
+      return sendJson(res, 200, { ok: true });
+    }
     if (url.pathname === '/api/setup/login') return sendJson(res, 200, await testLogin());
     if (url.pathname === '/api/intro/seen') return (introSeen(), sendJson(res, 200, { ok: true }));
     if (url.pathname === '/api/send') {
@@ -969,7 +987,7 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'not found' });
   serveStatic(url.pathname, res);
-});
+}
 
 /** "Backend work before 15:00" / "… until 15:00" / "… @15:00" → note + expiry today (or tomorrow if past). */
 function parseSteer(raw: string): { text: string; until?: number } {
@@ -984,10 +1002,11 @@ function parseSteer(raw: string): { text: string; until?: number } {
 
 // PID file lets start-vs-stagent.sh stop an old server (old code silently swallowing hooks = confusing)
 const PID_FILE = path.join(DATA_DIR, 'server.pid');
+const EXIT_PORT_BUSY = 3; // scripts/keep-running.mjs doesn't try again on this one
 server.on('error', (e: NodeJS.ErrnoException) => {
   if (e.code === 'EADDRINUSE') console.error(`Port ${PORT} is busy — another VS-Stagent? Re-run ./start-vs-stagent.sh (it stops the old one).`);
   else console.error(e);
-  process.exit(1);
+  process.exit(e.code === 'EADDRINUSE' ? EXIT_PORT_BUSY : 1);
 });
 
 await rebuild();
@@ -1006,5 +1025,13 @@ const cleanup = () => {
   } catch {}
   process.exit(0);
 };
+/** stop-vs-stagent, or a restart: save, close the hosted Claude runs, go. Exit code 0 = keep-running.mjs stays down too. */
+async function quit(): Promise<void> {
+  stopMoma();
+  restartLazer();
+  restartRetrox();
+  await new Promise((resolve) => setTimeout(resolve, 1700)); // Lazer / Retrox are killed 1.5 s after their input closes
+  cleanup();
+}
 process.on('SIGINT', cleanup);
 process.on('SIGTERM', cleanup);

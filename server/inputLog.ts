@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from './paths.ts';
+import { writeFileSafely } from './safeFile.ts';
 
 // 🛸 The last 20 crew / Moma inputs, exactly as sent (D-351), so a bad ranking can be checked afterwards.
 // Its own file in the data folder: one input can be tens of kB, too big for state.json.
@@ -33,7 +34,7 @@ export function logInput(kind: InputLine['kind'], model: string, text: string): 
     const seen: Record<string, number> = {};
     const keep = [{ at: Date.now(), kind, model, text }, ...readInputs()].filter((x) => (seen[x.kind] = (seen[x.kind] ?? 0) + 1) <= KEEP);
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(FILE, JSON.stringify(keep, null, 1));
+    writeFileSafely(FILE, JSON.stringify(keep, null, 1));
   } catch (e) {
     console.warn(`[inputs] couldn't write: ${(e as Error).message}`);
   }

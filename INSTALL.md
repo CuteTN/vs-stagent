@@ -67,6 +67,8 @@ git pull
 
 ## Uninstall
 
+First untick ⚙ Settings → 🖥️ Start with Windows, if you had it on.
+
 ```bash
 node scripts/install-hooks.mjs --uninstall   # removes only VS-Stagent's hooks (backup made first)
 ```
@@ -82,6 +84,8 @@ Stop the server (`./stop-vs-stagent.sh`), delete the folder. Your data (prioriti
 | `Port 4777 is busy` | Re-run `./start-vs-stagent.sh`. If something else owns the port, use another port (above). |
 | Jump says *couldn't confirm the window* | It looks for the folder name in the VSCode title bar. A custom `window.title` setting breaks that. Click **Open anyway**, or restore the default title. |
 | Session archived in VSCode still shows | Claude's archive list is read every ~30 s. Unarchive it **in VSCode**; VS-Stagent never writes that list. |
+| 🩹 *crashed and started itself again* | What went wrong is in `server.log` (the run before: `server.log.1`) in `%LOCALAPPDATA%\VS-Stagent\`. |
+| 🩹 *Your data file was damaged* | It went back to the newest copy in `backups\` by itself; the damaged file is kept next to it as `state-broken-<time>.json`. |
 | Page doesn't update | Refresh. Check the server terminal for errors. |
 
 ## What it touches
@@ -90,6 +94,7 @@ Stop the server (`./stop-vs-stagent.sh`), delete the folder. Your data (prioriti
 |-------|--------|
 | `~/.claude/sessions`, `~/.claude/projects` (transcripts), `~/.claude/ide` | `%LOCALAPPDATA%\VS-Stagent\` (your queue, tasks, wins, settings, logs; never the app folder) |
 | VSCode's `state.vscdb` (Claude's archive list; **read-only** copy in memory) | `~/.claude/settings.json`, only when **you** run the hook installer |
+| | One value in your own Windows startup list (registry, `HKCU\…\Run`), only while ⚙ → 🖥️ Start with Windows is ticked |
 | | `%LOCALAPPDATA%\VS-Stagent\lazer\` (👽 Lazer's folder) + its chats in `~/.claude/projects/` |
 | | A session's transcript gets one name line, only when **you** press 🦊 Face on tab |
 | | 💬 New Chat / 👽 New Lazer move Lazer's old files to the Recycle Bin |

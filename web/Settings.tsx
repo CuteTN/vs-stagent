@@ -13,6 +13,7 @@ import { LooseIgnored } from './Loose.tsx';
 import { DangerZone, SectionReset } from './Danger.tsx';
 import { AboutMeSettings } from './AboutMe.tsx';
 import { DevicesSettings } from './Devices.tsx';
+import { StartupSettings } from './Startup.tsx';
 import { MINDS, type MindName } from '../shared/types.ts';
 
 // ⚙ Settings (D-197, D-206…D-211): its own page, opened from the ⚙ button next to ❔ (like 📖 Guide). Every change saves at once.
@@ -67,7 +68,7 @@ function Num({ value, min, max, onSave, unit, step, disabled }: { value: number;
 }
 
 /** the ⚙ page's sections: /settings/<id> opens right there (D-220) */
-export const SETTINGS_SECTIONS: [string, string][] = [["theme","🎨 Theme"],["lenses","🕶️ Lenses + tags"],["about","🪪 About me"],["spice","🌶️ Spice"],["work","🕗 Work days + hours"],["reminders","💧 🧘 💤 🎗️ Reminders"],["breaks","💟 Breaks"],["putoff","🐢 Put off"],["alarm","🔔 Forgotten-click alarm"],["devices","📱 Devices"],["loose","🫧 Loose ends"],["spots","🧠 Blind spots + 📚 learning"],["moma","🛸 Moma + her crew"],["lazer","👽 Lazer"],["redox","🪬 Retrox + ♾️ Redox"],["audit","🕰️ Audit"],["pond","🌗 Pond sky"],["danger","🧨 Danger zone"]];
+export const SETTINGS_SECTIONS: [string, string][] = [["theme","🎨 Theme"],["lenses","🕶️ Lenses + tags"],["about","🪪 About me"],["spice","🌶️ Spice"],["work","🕗 Work days + hours"],["reminders","💧 🧘 💤 🎗️ Reminders"],["breaks","💟 Breaks"],["putoff","🐢 Put off"],["alarm","🔔 Forgotten-click alarm"],["devices","📱 Devices"],["startup","🖥️ Start with Windows"],["loose","🫧 Loose ends"],["spots","🧠 Blind spots + 📚 learning"],["moma","🛸 Moma + her crew"],["lazer","👽 Lazer"],["redox","🪬 Retrox + ♾️ Redox"],["audit","🕰️ Audit"],["pond","🌗 Pond sky"],["danger","🧨 Danger zone"]];
 
 const label = (id: string) => SETTINGS_SECTIONS.find(([x]) => x === id)?.[1] ?? id;
 
@@ -249,6 +250,11 @@ export function SettingsPage({ snap, section }: { snap: Snapshot; section?: stri
           </span>
         </h2>
         <DevicesSettings />
+      </section>
+
+      <section id="settings-startup" className={`guide-sec ${section === 'startup' ? 'focus' : ''}`}>
+        <h2>🖥️ Start with Windows</h2>
+        <StartupSettings />
       </section>
 
       <section id="settings-loose"className={`guide-sec ${section === 'loose' ? 'focus' : ''}`}>

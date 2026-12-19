@@ -2,7 +2,8 @@
 rem Double-click to start (or restart) VS-Stagent. Runs ./start-vs-stagent.sh --background in Git Bash:
 rem the server runs on its own (hidden), so this window closes by itself and VS-Stagent keeps running.
 rem Stop it with stop-vs-stagent.cmd. Its output goes to server.log in %LOCALAPPDATA%\VS-Stagent.
-rem   start-vs-stagent.cmd --no-open   no new browser tab
+rem   start-vs-stagent.cmd --no-open    no new browser tab
+rem   start-vs-stagent.cmd --at-login   what "Start with Windows" runs: no window to wait for, so never a pause
 setlocal
 cd /d "%~dp0"
 
@@ -22,6 +23,7 @@ if not defined BASH (
 
 title VS-Stagent
 "%BASH%" ./start-vs-stagent.sh --background %*
+if /i "%~1"=="--at-login" exit /b %errorlevel%
 if errorlevel 1 (
   pause
   exit /b 1

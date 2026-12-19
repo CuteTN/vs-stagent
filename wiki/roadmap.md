@@ -465,9 +465,18 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
   - [ ] 🧪 You: verify the 19 unverified quizzes (stagent-014, 016, 023, 029, 037, 042, 057, 060, 072, 073, 094…102; most were only reworded when the Guide was proofread, 2026-12-17)
 - [x] 🧪 You, on your phone (2026-12-17: "test ngon rồi"): [🔔 Turn on notifications] → [🩺 Test connection] → Win+L while a session runs → the buzz · [👁️ Seen] from the notification · the 5 actions (devices.md "Your test") · and: did [📱 Turn on] work by itself on this PC, or need the Enable link / an admin terminal?
 
-## 💬 Lazer + Retrox chats (D-1111, 2026-12-18) — built, not committed
+## 💬 Lazer + Retrox chats (D-1111, 2026-12-18) — ✅ built + committed (ef17532)
 - [x] 🔗 A local file a chat names opens in VSCode at its line (a folder in Explorer); web links in a new tab
 - [x] 📎 Attach pictures + files: the [📎] button, Ctrl+V a screenshot, drop on the box; they show under your message, also after a restart
 - [x] ❓ A multiple-choice question gets a card with buttons ([✏️ Other], [Skip]), not Allow / Deny; Retrox can ask them too
 - [x] 🧪 Checked on a test server with real Lazer + Retrox (Haiku) in headless Edge: a pasted picture was seen ("red"), every card answered by a click reached them, two questions in one card worked, history after a restart keeps the files; link parsing checked with paths that don't exist (nothing opened)
 - [ ] 🧪 You: click a file link in Lazer's chat (it opens VSCode), attach a real file
+
+## 🩹 Sturdier (D-1112…D-1116, 2026-12-19) — built, not committed
+- [x] 💾 `state.json` can't be half-written any more; hourly copies, and it goes back to one by itself
+- [x] 🩹 The server starts again after a crash; stop / restart saves first and never kills a stranger's pid
+- [x] 🖥️ ⚙ Start with Windows (off until you tick it); its exact command was run by hand on a test port
+- [x] 🧪 `npm test`
+- [ ] 🧪 You: tick ⚙ → 🖥️ Start with Windows, sign out and in: does the page open, with no window flashing up?
+
+## Phase 30 — 📱 the phone app does more — planning: [open-questions.md](open-questions.md), Q-MB1…Q-MB11

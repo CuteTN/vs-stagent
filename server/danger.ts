@@ -10,9 +10,10 @@ import { setAuto, setMuted, stopMoma } from './moma.ts';
 import { CLAUDE_DIR, DATA_DIR, LAZER_HOME, PORT, projectSlug, REPO_DIR, RETROX_HOME, SKILLS_DIR } from './paths.ts';
 import { clearRuns } from './redoxRuns.ts';
 import { recycle } from './recycleBin.ts';
+import { setAsideCopies } from './safeFile.ts';
 import { noteBedtime } from './reminders.ts';
 import { openRetro, resetRetrox, restartRetrox } from './retrox.ts';
-import { fresh, saveState, state, type State } from './state.ts';
+import { fresh, saveState, saveStateNow, state, type State } from './state.ts';
 
 // 🧨 Danger zone (Phase 21, D-660…D-680). The typed phrase and the same-origin check live in index.ts.
 
@@ -141,7 +142,12 @@ export async function clearData(kinds: DangerKind[]): Promise<{ ok: boolean; mes
     setDaysOffLive(state.daysOff);
     noteBedtime();
     if (kinds.includes('retrox')) resetRetrox();
-    saveState();
+    try {
+      saveStateNow({ backup: false }); // now, and no copy of the old file: its copies go to the bin below (D-1112)
+    } catch {
+      saveState();
+    }
+    targets.push(...setAsideCopies());
     stopMoma(); // again: anything asked for during the wait above ran on the old data → refused
 
     // 3. the copy + the kinds' files → the Recycle Bin (D-670), one PowerShell start for all of it

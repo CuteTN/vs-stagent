@@ -16,6 +16,7 @@ import { energyView, sittingSince } from './stats.ts';
 import { careCards, jugglerCard, pastBedtime } from './nudges.ts';
 import { blockerNudge, checkpointHint, linkSuggestion, readyNotes, sweepBlockers, taskViews, untangleSuggestion, wellnessSuggestions } from './tasks.ts';
 import { blindSpots } from './blindspots.ts';
+import { healthView } from './startup.ts';
 import { meta, saveState, state, type SessionMeta } from './state.ts';
 import { scanTranscripts, type TranscriptInfo } from './transcripts.ts';
 import { vscodeArchiveKnown, vscodeArchivedIds } from './vscodeArchive.ts';
@@ -285,6 +286,7 @@ export async function rebuild(): Promise<Snapshot> {
   if (open !== openCount) emit({ type: 'sessions:open', count: (openCount = open) });
 
   snapshot = {
+    health: healthView(),
     sessions,
     tasks,
     suggestions: [

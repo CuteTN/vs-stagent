@@ -25,6 +25,7 @@ import { demo, demoLazer, demoRetrox, demoSnapshot, useDemo } from './demo.ts';
 import { Tour } from './Tour.tsx';
 import { GuidePage } from './Guide.tsx';
 import { QuizBankPage, QuizPopup } from './Quiz.tsx';
+import { HealthNotice } from './Startup.tsx';
 import { HelpMenu, SetupCard, useSetup } from './Help.tsx';
 import { LensChip, TagRow, tagApi } from './Tags.tsx';
 import { UsageLine, usageOver } from './Usage.tsx';
@@ -119,7 +120,17 @@ function useSnapshot(): [Snapshot | null, LazerState | null, RetroxState | null]
       const n: { tag: string; title: string; body: string } = JSON.parse((e as MessageEvent).data);
       if ('Notification' in window && Notification.permission === 'granted') new Notification(`📱 ${n.title}`, { body: n.body, tag: `stagent-phone-${n.tag}` });
     });
-    return () => es.close();
+    // the browser keeps a left page alive for its Back button, live line included, and allows only 6 lines per address:
+    // after a few typed addresses the next page hung for a minute (D-1115). So hang up on leaving, reload on Back.
+    const leave = () => es.close();
+    const back = (e: PageTransitionEvent) => e.persisted && location.reload();
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('pageshow', back);
+    return () => {
+      es.close();
+      window.removeEventListener('pagehide', leave);
+      window.removeEventListener('pageshow', back);
+    };
   }, []);
   return [snap, lazer, retrox];
 }
@@ -854,6 +865,8 @@ export function App() {
           </div>
         </div>
       )}
+
+      {snap?.health && <HealthNotice health={snap.health} />}
 
       {/* only when hooks aren't installed at all — a one-time setup notice, not a permanent fixture */}
       {snap?.hooks && !snap.hooks.installed && (

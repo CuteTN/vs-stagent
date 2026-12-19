@@ -4,6 +4,7 @@ import { flowSteps, parseFlow } from '../web/flow.ts';
 import { audit } from './audit.ts';
 import type { RunLabel } from '../shared/types.ts';
 import { DATA_DIR } from './paths.ts';
+import { writeFileSafely } from './safeFile.ts';
 import { state } from './state.ts';
 
 // ▶️ A run of a ♾️ Redox flow (D-917…D-920): the chart a session fitted for one task, then each step's status while it
@@ -116,7 +117,7 @@ function load(): void {
 function save(r: RedoxRun): void {
   try {
     fs.mkdirSync(DIR, { recursive: true });
-    fs.writeFileSync(file(r.id), JSON.stringify(r));
+    writeFileSafely(file(r.id), JSON.stringify(r));
   } catch (e) {
     console.warn(`[redox-runs] couldn't save ${r.id}: ${(e as Error).message}`); // the run still works, in memory
   }

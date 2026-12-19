@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR } from './paths.ts';
+import { writeFileSafely } from './safeFile.ts';
 
 // 📱 Web Push on node:crypto (Phase 29c, D-1064, D-1079): no package. Two standards, both small:
 // - VAPID (RFC 8292): the PC signs a short token with its own key pair, so the push service (Apple's, Google's) knows
@@ -40,7 +41,7 @@ function vapid(): { publicKey: string; privateKey: crypto.KeyObject } {
   if (!jwk?.d) {
     jwk = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey.export({ format: 'jwk' });
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(FILE, JSON.stringify({ privateJwk: jwk }), { mode: 0o600 });
+    writeFileSafely(FILE, JSON.stringify({ privateJwk: jwk }), 0o600);
   }
   const publicKey = b64u(Buffer.concat([Buffer.from([4]), unb64u(jwk.x!), unb64u(jwk.y!)]));
   keys = { publicKey, privateKey: crypto.createPrivateKey({ key: jwk, format: 'jwk' }) };

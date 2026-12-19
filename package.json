@@ -8,6 +8,7 @@
     "server": "tsx server/index.ts",
     "dev:web": "vite",
     "check": "tsc -p .",
+    "test": "tsx --test --test-concurrency=1 --test-reporter=spec tests/*.test.ts",
     "check:claw": "tsx scripts/check-claw.ts"
   },
   "dependencies": {

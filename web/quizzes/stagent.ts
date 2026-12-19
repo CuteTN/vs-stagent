@@ -183,11 +183,11 @@ export const STAGENT: Quiz[] = [
     q: 'Where does VS-Stagent keep your data?',
     choices: ['Inside the app’s own folder', 'In your local AppData folder', 'In a synced cloud account'],
     answer: 1,
-    explain: 'In %LOCALAPPDATA%\\VS-Stagent, never the app folder, so you can update or delete the app safely. The 🐠 pond’s only backup is its [Export] button.',
+    explain: 'In %LOCALAPPDATA%\\VS-Stagent, never the app folder, so you can update or delete the app safely. It stays on this PC: to keep your wins somewhere else too, use the [🐠 Export] button in the 🐠 Pond.',
     tags: ['stagent'],
     guide: 'settings',
-    guideHash: 'f60e3969',
-    status: 'verified',
+    guideHash: 'befa8303',
+    status: 'unverified',
   },
   {
     id: 'stagent-018',
@@ -527,7 +527,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Friendly, spicy, or no mercy, for Moma, the crew and Lazer alike.',
     tags: ['stagent'],
     guide: 'settings',
-    guideHash: 'f60e3969',
+    guideHash: 'befa8303',
     status: 'verified',
   },
   {
@@ -1058,7 +1058,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Away = no mouse or keyboard for 3 minutes, or a locked screen. While you’re at the PC, the phone stays quiet.',
     tags: ['stagent', 'focus'],
     guide: 'phone',
-    guideHash: '583e2f67',
+    guideHash: '66b00d20',
     status: 'unverified',
   },
   {
@@ -1069,7 +1069,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Both screens show a code; click the [✅ Approve] button on the PC only if they match. The [Remove] button takes a phone out again.',
     tags: ['stagent'],
     guide: 'phone',
-    guideHash: '583e2f67',
+    guideHash: '66b00d20',
     status: 'unverified',
   },
   {
@@ -1080,7 +1080,7 @@ export const STAGENT: Quiz[] = [
     explain: 'It’s in the phone app. It checks each way your PC and phone talk and says which one is broken. On Android, the battery saver is the usual culprit.',
     tags: ['stagent'],
     guide: 'phone',
-    guideHash: '583e2f67',
+    guideHash: '66b00d20',
     status: 'unverified',
   },
 ];

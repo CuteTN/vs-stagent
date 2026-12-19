@@ -34,7 +34,7 @@ function alive(pid: number): boolean {
  * pid → image name of every running process, read with tasklist (~0.7 s, so at most once per PROCESS_TTL).
  * Windows reuses pids: a Claude process that died leaves its sessions/<pid>.json behind, and once some other program
  * gets that pid the file looked live, so one session showed up twice and its animal flipped on every scan.
- * Undefined until the first read, or when tasklist fails (not Windows…): then only the pid check is left.
+ * Undefined until the first read that works (never, when not on Windows): then only the pid check is left.
  */
 let procNames: Map<number, string> | undefined;
 let procAt = 0;
@@ -45,11 +45,11 @@ export function refreshProcesses(): Promise<void> {
   if (Date.now() - procAt < PROCESS_TTL) return Promise.resolve();
   return (procLoad ??= new Promise<void>((done) => {
     execFile('tasklist', ['/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 5_000, maxBuffer: 8 << 20 }, (err, out) => {
-      if (err) procNames = undefined;
-      else {
+      // slow (a busy PC) or failed: the last list still knows most pids, better than forgetting them all
+      if (!err) {
         const names = new Map<number, string>();
         for (const m of out.matchAll(/^"([^"]*)","(\d+)"/gm)) names.set(Number(m[2]), m[1].toLowerCase());
-        procNames = names.size ? names : undefined;
+        if (names.size) procNames = names;
       }
       procAt = Date.now();
       procLoad = undefined;
@@ -61,7 +61,7 @@ export function refreshProcesses(): Promise<void> {
 /** alive AND the right program. A pid missing from the list started after it was read: the pid check decides. */
 function aliveAs(pid: number, image: RegExp): boolean {
   const name = procNames?.get(pid);
-  return name !== undefined ? image.test(name) : alive(pid);
+  return (name === undefined || image.test(name)) && alive(pid); // the list can be old: still running?
 }
 
 const CLAUDE_EXE = /^claude(\.exe)?$/;

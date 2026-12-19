@@ -5,6 +5,7 @@ import { alarmLine } from '../shared/alarm.ts';
 import { capLine, resetWords } from '../shared/capped.ts';
 import { live } from '../shared/settings.ts';
 import { DATA_DIR } from './paths.ts';
+import { writeFileSafely } from './safeFile.ts';
 import { state } from './state.ts';
 import { on } from './events.ts';
 import { deskReading, onDesk, startDesk, type DeskReading } from './desk.ts';
@@ -70,8 +71,7 @@ function load(): Saved {
 function save(now: number): void {
   for (const m of [db.sent, db.seen]) for (const k of Object.keys(m)) if (now - m[k] > KEEP_MS) delete m[k];
   try {
-    fs.writeFileSync(FILE + '.tmp', JSON.stringify(db));
-    fs.renameSync(FILE + '.tmp', FILE);
+    writeFileSafely(FILE, JSON.stringify(db));
   } catch (e) {
     console.error('📱 notify.json not saved:', e);
   }

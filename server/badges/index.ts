@@ -8,6 +8,7 @@ import { allWins } from '../coach.ts';
 import { on } from '../events.ts';
 import { bedtimeAt, nightOf } from '../nudges.ts';
 import { DATA_DIR } from '../paths.ts';
+import { writeFileSafely } from '../safeFile.ts';
 import { state } from '../state.ts';
 import { streakBest, streakNow } from '../stats.ts';
 import { FAMILIES, familyById, SECRETS, secretById } from './catalog.ts';
@@ -68,8 +69,7 @@ function save(): void {
   saveTimer = undefined;
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', JSON.stringify(db));
-    fs.renameSync(FILE + '.tmp', FILE);
+    writeFileSafely(FILE, JSON.stringify(db));
   } catch (err) {
     console.error('🏅 could not save badges.json:', err);
   }
