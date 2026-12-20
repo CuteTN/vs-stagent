@@ -3,3 +3,5 @@ dist/
 .data/
 *.log
 .env
+VS-Stagent.exe
+VS-Stagent.exe.*

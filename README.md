@@ -25,7 +25,7 @@ node scripts/install-hooks.mjs    # once: "needs you" / "done" from every sessio
 ./stop-vs-stagent.sh              # stop the server (Claude sessions keep running)
 ```
 
-No terminal? Double-click **`start-vs-stagent.cmd`** / **`stop-vs-stagent.cmd`**: they run the same two scripts through Git for Windows. `start-vs-stagent.cmd` starts it in the background: its window closes by itself and VS-Stagent keeps running. **`start-vs-stagent-no-open.cmd`** = the same without a new browser tab (a restart while the page is open). For a desktop / Start shortcut, give it the icon in `assets/vs-stagent.ico` (Properties → Change Icon).
+No terminal? Double-click **`start-vs-stagent.cmd`** / **`stop-vs-stagent.cmd`**: they run the same two scripts through Git for Windows. `start-vs-stagent.cmd` starts it in the background: its window closes by itself and VS-Stagent keeps running. **`start-vs-stagent-no-open.cmd`** = the same without a new browser tab (a restart while the page is open). After the first start, the folder also has **`VS-Stagent.exe`** (built on your PC, with the 🦊 icon): double-click it like an app. It opens the page, and starts VS-Stagent first if it isn't running. Pin it to the taskbar or Start (right-click → Pin).
 
 To have it start by itself when you sign in to Windows: ⚙ Settings → 🖥️ Start with Windows. It then shows an icon next to the clock (click = open, right-click = restart or stop) and says hello once a day.
 

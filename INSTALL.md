@@ -28,6 +28,7 @@ cd <the folder you cloned it to>
 - Or just **double-click `start-vs-stagent.cmd`**: it builds, then starts the server **in the background** (hidden). Its window closes by itself; VS-Stagent keeps running. The server's output goes to `server.log` in `%LOCALAPPDATA%\VS-Stagent`. **`stop-vs-stagent.cmd`** stops it. **`start-vs-stagent-no-open.cmd`** = the same start, no new browser tab (handy for a restart while the page is open).
 - From Git Bash, `./start-vs-stagent.sh` keeps the server in that terminal (`Ctrl+C` or closing it stops it); add `--background` for the double-click behaviour. **`./stop-vs-stagent.sh`** / **`stop-vs-stagent.cmd`** stop either.
 - **Re-running `./start-vs-stagent.sh` (or `start-vs-stagent.cmd`) = restart.** It stops the old VS-Stagent server first. Do this after every update.
+- 🦊 **From then on, use `VS-Stagent.exe`.** The first start builds it in this folder, with the fox icon (the C# compiler that comes with Windows does it in a second: nothing to install). Double-click it like an app: it opens the page, and starts VS-Stagent first if it isn't running. Right-click it → **Pin to taskbar** or **Pin to Start**. No `.exe` after the first start? Its line in the start output says why; `start-vs-stagent.cmd` still works as always.
 
 ## 2. Install the hooks (once)
 
@@ -96,6 +97,7 @@ One registry key may stay behind, harmless: the name and icon of the daily hello
 |-------|--------|
 | `~/.claude/sessions`, `~/.claude/projects` (transcripts), `~/.claude/ide` | `%LOCALAPPDATA%\VS-Stagent\` (your queue, tasks, wins, settings, logs; never the app folder) |
 | VSCode's `state.vscdb` (Claude's archive list; **read-only** copy in memory) | `~/.claude/settings.json`, only when **you** run the hook installer |
+| | `VS-Stagent.exe` in the app folder: built from `launcher/VS-Stagent.cs` by the C# compiler that comes with Windows, at the first start |
 | | One value in your own Windows startup list (registry, `HKCU\…\Run`), only while ⚙ → 🖥️ Start with Windows is ticked |
 | | The app's name + icon for its daily hello notification (registry, `HKCU\Software\Classes\AppUserModelId\VS-Stagent`) |
 | | `%LOCALAPPDATA%\VS-Stagent\lazer\` (👽 Lazer's folder) + its chats in `~/.claude/projects/` |

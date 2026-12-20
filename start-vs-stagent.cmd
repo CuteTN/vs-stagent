@@ -4,6 +4,7 @@ rem the server runs on its own (hidden), so this window closes by itself and VS-
 rem Stop it with stop-vs-stagent.cmd. Its output goes to server.log in %LOCALAPPDATA%\VS-Stagent.
 rem   start-vs-stagent.cmd --no-open    no new browser tab
 rem   start-vs-stagent.cmd --at-login   what "Start with Windows" runs: no window to wait for, so never a pause
+rem   start-vs-stagent.cmd --app        what VS-Stagent.exe runs: the same as a double-click, but no window to wait for
 setlocal
 cd /d "%~dp0"
 
@@ -24,6 +25,7 @@ if not defined BASH (
 title VS-Stagent
 "%BASH%" ./start-vs-stagent.sh --background %*
 if /i "%~1"=="--at-login" exit /b %errorlevel%
+if /i "%~1"=="--app" exit /b %errorlevel%
 if errorlevel 1 (
   pause
   exit /b 1
