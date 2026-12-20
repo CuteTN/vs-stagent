@@ -1,5 +1,7 @@
 import type { SessionView, Snapshot } from '../shared/types.ts';
 import { isBusy } from '../shared/types.ts';
+import { hooksMissing } from './hooks.ts';
+import { asksOf, decidePermission, type Ask } from './permits.ts';
 import { requestRecap } from './moma.ts';
 import { sendToSession } from './send.ts';
 import { meta, saveState, state } from './state.ts';
@@ -18,7 +20,9 @@ export interface PhoneSession {
   draft?: string; // 💬 what waits in its box on the PC
   closed: boolean; // its tab is closed
   busy: boolean;
-  asks: boolean; // a permission or question is open on the PC
+  waits: boolean; // a permission or question is open on the PC
+  asks: Ask[]; // 🔐 … and you can answer it here (30c)
+  oldHooks: boolean; // you can't: ❔ 🔧 Prerequisites → [Update] on the PC
 }
 
 const CUT_AT = 400; // the hook keeps this much of a reply for the card
@@ -39,7 +43,9 @@ export function phoneSession(snap: Snapshot, id: string): PhoneSession | undefin
     ...(s.draft ? { draft: s.draft } : {}),
     closed: s.state === 'ended',
     busy: isBusy(s.state),
-    asks: s.state === 'needs-you',
+    waits: s.state === 'needs-you',
+    asks: asksOf(id),
+    oldHooks: hooksMissing().includes('PermissionRequest'),
   };
 }
 
@@ -54,6 +60,18 @@ export function phoneRecap(snap: Snapshot, id: string): { ok: boolean; message?:
   if (!s) return { ok: false, message: 'That session isn’t there any more.' };
   if (s.recapStale && !s.recapping) requestRecap(id);
   return { ok: true };
+}
+
+/** 🔐 [Allow] / [Deny] / ❓ your choice */
+export function phonePermit(snap: Snapshot, body: Record<string, unknown>): { ok: boolean; message: string } {
+  const id = String(body.id ?? '');
+  if (!find(snap, id)) return { ok: false, message: 'That session isn’t there any more.' };
+  const r = decidePermission(id, String(body.ask ?? ''), body.decision, body.answers);
+  if (r.ok && !asksOf(id).length && meta(id).needsYou) {
+    delete meta(id).needsYou;
+    saveState();
+  }
+  return r;
 }
 
 type Answer = { ok: boolean; message: string; kept?: boolean };

@@ -46,7 +46,7 @@ import { ghostDraft, ghostMinPerWorkDay, ghostStart, ghostStop, ghostView } from
 import { dumpAdd, dumpApply, dumpEdit, dumpPropose, dumpRemove, dumpToTask, dumpUnpropose, dumpView } from './brainDump.ts';
 import { aboutView, dismissUndo, saveAbout, settlePending, undoAbout } from './aboutMe.ts';
 import { looseDismiss, looseIgnore, looseIgnored, looseUnignore, looseView, recheckLoose, wireLoose } from './loose.ts';
-import { fileOf, getSnapshot, onAsyncUpdate, rebuild } from './store.ts';
+import { fileOf, getSnapshot, liveSession, onAsyncUpdate, rebuild } from './store.ts';
 import { trickAction } from './trick.ts';
 import { badgesExport, badgesImport, badgesSeen, badgesView, initBadges, onBadgesChange } from './badges/index.ts';
 import { emit } from './events.ts';
@@ -54,6 +54,7 @@ import { checkNaps } from './naps.ts';
 import { initNotifier, notifierView, notifyStep, onNote } from './notifier.ts';
 import { answerPairing, devicesView, onDevicesChange, removeDevice, setClaude, waitingRequest } from './devices.ts';
 import { resetLock } from './phoneLock.ts';
+import { holdPermission, onPermitsChange, permissionOver, releasePermissions, sweepPermissions } from './permits.ts';
 import { handlePhone, isPhoneRequest, phoneBroadcast, setPhoneHooks } from './phone.ts';
 import { initPush, pushLog } from './push.ts';
 import { SERVE_COMMAND, tailscaleView, turnOnServe } from './tailscale.ts';
@@ -85,6 +86,7 @@ function scheduleRebuild(delay = 400): void {
     running = true;
     try {
       await rebuild();
+      sweepPermissions(liveSession); // 📱 answered on the PC → its card on the phone goes
       onSnapshot(view()); // Moma decides if that's worth a rescore (debounced); hidden items never wake her (D-239)
       broadcast();
       phoneBroadcast(); // 📱 the phone page's short view, if a phone has it open (29d)
@@ -145,6 +147,7 @@ onRetroxChange(() => {
 // 📱 the notifier (Phase 29a): where its notes go: your phones (29c, Web Push), and with 🚩 notifyTest this PC too
 initNotifier();
 initPush();
+onPermitsChange(() => scheduleRebuild(50)); // 📱 a permission to show, or gone
 setPhoneHooks({ snap: view, changed: () => scheduleRebuild(0), answered: dropDrafts }); // 📱 the phone page reads the lens view (D-1087)
 initCapped({ snap: getSnapshot, changed: () => scheduleRebuild(0) }); // ⛽ Auto continue's timer (Phase 29e); a missed reset is caught up
 onNote((n) => {
@@ -338,12 +341,16 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     return;
   }
 
-  // Claude Code http hooks (no Origin header). Answer instantly with {} — never steer Claude.
+  // Claude Code http hooks (no Origin header). Answer instantly with {} — never steer Claude. Only a permission may wait
+  // for your tap on the phone (D-1125)
   if (url.pathname === '/hook' && req.method === 'POST') {
-    const body = await readBody(req);
-    sendJson(res, 200, {});
-    if (isOwnAgent(body?.session_id, body?.cwd)) return; // 👽 🪬 our own agents' events: no queue item, no recaps, no activity (D-556)
+    const body = await readBody(req, 32_000_000); // a whole file can be in there
+    const own = isOwnAgent(body?.session_id, body?.cwd);
+    if (own || body?.hook_event_name !== 'PermissionRequest' || !holdPermission(body, res)) sendJson(res, 200, {});
+    if (own) return; // 👽 🪬 our own agents' events: no queue item, no recaps, no activity (D-556)
     const o = handleHook(body, typeof body?.session_id === 'string' ? fileOf(body.session_id) : undefined);
+    if (o.id && body.hook_event_name === 'PostToolUse') permissionOver(o.id, body);
+    if (o.id && o.event === 'ended') permissionOver(o.id);
     if (o.waitedMs) logReply(o.waitedMs); // 📊 how fast you answer
     if (o.event === 'prompted' && o.id) logActivity(o.id, 'prompt');
     if (o.event === 'prompted' && o.id) {
@@ -1031,6 +1038,7 @@ const cleanup = () => {
 };
 /** stop-vs-stagent, or a restart: save, close the hosted Claude runs, go. Exit code 0 = keep-running.mjs stays down too. */
 async function quit(): Promise<void> {
+  releasePermissions();
   stopMoma();
   restartLazer();
   restartRetrox();

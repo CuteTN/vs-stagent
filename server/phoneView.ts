@@ -14,7 +14,7 @@ import { pageSeen, userChose } from './moma.ts';
 // page shows: D-1087), and keeps it short: what waits for you, the top of the queue, your 💟 bank, and what the
 // actions need. The rest stays on the PC. Never Claude's raw question (D-1086): a kind of wait instead.
 
-const waitWhat = (state: string, needsYou?: string) => (state === 'done' ? 'finished' : /permission/i.test(needsYou ?? '') ? 'asks a permission' : 'asks you something');
+const waitWhat = (state: string, needsYou?: string) => (state === 'done' ? 'finished' : /permission(?!.*AskUserQuestion)/i.test(needsYou ?? '') ? 'asks a permission' : 'asks you something');
 
 /** 📱 each live session's state, in the PC card's words (never Claude's own text, D-1086). Order: what wants you first */
 const STATES: Record<string, { icon: string; word: string; rank: number }> = {

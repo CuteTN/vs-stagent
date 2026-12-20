@@ -479,11 +479,11 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 - [x] 🧪 `npm test`
 - [ ] 🧪 You: tick ⚙ → 🖥️ Start with Windows, sign out and in: does the page open, with no window flashing up?
 
-## Phase 30 — 📱 the phone app does more (D-1118…D-1133, spec: [phone.md](phone.md)) — 30a + 30b built 2026-12-20 + committed
+## Phase 30 — 📱 the phone app does more (D-1118…D-1133, spec: [phone.md](phone.md)) — 30a + 30b built 2026-12-20 + committed (fadab04) · 30c built 2026-12-20 + committed
 - [x] Spike: Allow / Deny + choice questions from outside, through the `PermissionRequest` hook (2026-12-20, 5 of 5)
 - [x] 30a 3 tabs (Queue · Misc, Lazer's comes with 30d) + tasks: add, start, pause, done + Undo, tick a step; tests in `tests/phone.test.ts`. Adding a task tried on the phone ✅
 - [x] 30b the fingerprint on opening the app, the per-phone switch, a session's page (recap / reply), answering; 🩺 Test connection on top of Misc. Tried on the phone: first setup, an answer into a real session, the 15 min ✅
-- [ ] 30c Allow / Deny + choice questions; first check that the real VSCode dialog closes by itself
+- [x] 30c Allow / Deny + choice questions (hook `PermissionRequest`). Tried with the real VSCode: Deny, Allow and a choice question work, the dialog closes by itself ✅. Not tried yet: answering on the PC first
 - [ ] 30d 👽 Lazer, with his whole chat history
 - [ ] 30e 📖 Guide + quizzes
 

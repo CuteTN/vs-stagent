@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { chatMd } from '../chatMd.ts';
 import { api, post, useKept } from './api.ts';
+import { PermissionCard, QuestionCard, type Ask } from './AskCard.tsx';
 
 // 📱 💬 One session (Phase 30b, D-1120…D-1123): 🌰 the recap, Claude's whole last reply on a tap, and your answer
 
@@ -21,7 +22,9 @@ interface Detail {
   draft?: string;
   closed: boolean;
   busy: boolean;
-  asks: boolean;
+  waits: boolean;
+  asks: Ask[];
+  oldHooks: boolean;
 }
 
 interface Props {
@@ -129,6 +132,9 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onSt
         </section>
       ) : (
         <>
+          {detail.asks.map((ask) =>
+            ask.questions ? <QuestionCard key={ask.id} questions={ask.questions} sessionId={id} ask={ask} say={say} onStatus={onStatus} /> : <PermissionCard key={ask.id} sessionId={id} ask={ask} say={say} onStatus={onStatus} />,
+          )}
           <section className="card">
             <h2>{detail.recap ? '🌰 Recap' : 'Claude’s last words'}</h2>
             {detail.recap ? (
@@ -176,8 +182,13 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onSt
             <h2>💬 Your answer</h2>
             {detail.closed ? (
               <p className="hint">Its tab is closed on the PC, so Claude can’t get this now. Your words are kept there, in its 💬 box.</p>
-            ) : detail.asks ? (
-              <p className="hint">Claude has a question or a permission open on the PC. It reads your message only after that one is answered there.</p>
+            ) : detail.asks.length ? (
+              <p className="muted small">Claude reads this after you answer the card above.</p>
+            ) : detail.waits ? (
+              <p className="hint">
+                Claude has a question or a permission open on the PC. It reads your message only after that one is answered there.
+                {detail.oldHooks && ' To answer those from here: on the PC, ❔ → 🔧 Prerequisites → Update, then restart your open sessions.'}
+              </p>
             ) : (
               detail.busy && <p className="muted small">Claude is still working. It reads your message as soon as it can.</p>
             )}
@@ -191,6 +202,7 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onSt
                 )}
               </p>
             )}
+            <p className="muted small">Claude sees this as a message from VS-Stagent. For a commit or a delete it may still wait for your OK on the PC.</p>
             <textarea className="field" rows={4} aria-label="Your answer" placeholder="Write to Claude" value={text} maxLength={20_000} onChange={(e) => setText(e.target.value)} />
             <button className="big send" disabled={busy || !text.trim()} onClick={send}>
               {busy ? 'Sending…' : detail.closed ? '💬 Keep it on the PC' : '📨 Send'}

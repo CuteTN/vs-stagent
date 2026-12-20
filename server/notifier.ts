@@ -84,7 +84,7 @@ export function onNote(fn: (n: Note) => void): void {
 /** 🦊 what kind of wait, never Claude's own words (D-1086) */
 function waitKind(state: string, needsYou: string | undefined): string {
   if (state === 'done') return 'finished';
-  return /permission/i.test(needsYou ?? '') ? 'asks a permission' : 'asks you something';
+  return /permission(?!.*AskUserQuestion)/i.test(needsYou ?? '') ? 'asks a permission' : 'asks you something';
 }
 
 const reminderKey = (cardId: string) => {

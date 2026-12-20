@@ -2,7 +2,7 @@
 
 > **TL;DR** From the phone you can read where a session stands and answer it, manage tasks, press Allow / Deny, and later chat with 👽 Lazer.
 > Three tabs: **Queue · Lazer · Misc**. Opening the app needs your fingerprint / face; anything that talks to Claude also needs a switch on the PC.
-> Decided: D-1118…D-1133, nothing open. 30a and 30b are built, the rest isn't.
+> Decided: D-1118…D-1133, nothing open. 30a, 30b and 30c are built, the rest isn't.
 > How the phone connects, pairs and buzzes: [devices.md](devices.md) (Phase 29, unchanged).
 
 ## What it does
@@ -32,6 +32,7 @@
 - Lost the fingerprint setup → [Reset lock] on the PC in ⚙ 📱 Devices. A phone without any screen lock can't open the app until it has one.
 - Restarting VS-Stagent locks every phone. What you were typing is still there after unlocking.
 - Code: [phoneLock.ts](../server/phoneLock.ts) (the check), [phoneSession.ts](../server/phoneSession.ts) (read, recap, answer), [Lock.tsx](../web/phone/Lock.tsx), [SessionPage.tsx](../web/phone/SessionPage.tsx).
+- Claude reads your answer as a message from another session, not as you typing (seen 2026-12-20). "Go on" works; for a commit or a delete it may still wait for your OK on the PC. The answer box says so. Allow / Deny doesn't have this limit.
 - One message goes in once, also when the phone has to send it again: each carries its own number.
 - Notifications still never carry Claude's words (D-1086).
 
@@ -46,9 +47,11 @@ Claude Code's `PermissionRequest` hook runs **next to** the host's dialog (VSCod
 | the hook has no opinion (`{}`) | the dialog decides as always |
 | a multiple-choice question | answered through `updatedInput.answers` |
 
-- **Not seen yet:** the real VSCode dialog closing by itself. First thing to check in 30c.
-- **Trap:** when the PC answers first, our waiting request is *not* closed. So the phone's card goes when the session moves on (a tool ran, Claude stopped, a new prompt), and a late tap says "already answered on the PC".
-- The hook waits 10 min by default; ours gets a long timeout, because you can be away for hours. VS-Stagent off or no phone may answer → an empty answer at once, nothing changes for Claude.
+- **Seen in the real VSCode (2026-12-20):** the dialog closes by itself when the phone answers.
+- **Trap:** when the PC answers first, our waiting request is *not* closed. So the phone's card goes when that tool ran, or when Claude's own session file stops saying `waiting` (it does while a dialog is open; second spike, 2026-12-20). A late tap says "already answered".
+- The hook waits 10 min by default; ours waits up to a day, because you can be away for hours. A space now and then keeps the line alive (JSON may start with spaces). Tried with a real Claude: allowed after 6 min 40 s, the command ran. Hours are not tried. VS-Stagent off or no phone may answer → an empty answer at once, nothing changes for Claude.
+- Letters that don't show, or that turn text around, are shown by their number (`⟦U+202E⟧`): they could hide what a command does. Over 100,000 characters → [Deny] only.
+- Code: [permits.ts](../server/permits.ts), [AskCard.tsx](../web/phone/AskCard.tsx).
 - Needs the new hook: ❔ 🔧 Prerequisites → [Update], then restart open sessions.
 
 ## Steps
@@ -57,7 +60,7 @@ Claude Code's `PermissionRequest` hook runs **next to** the host's dialog (VSCod
 |---|---|---|
 | 30a ✅ built | 3 tabs (Lazer's hidden until 30d) + tasks | add, start, finish a task from the sofa |
 | 30b ✅ built | the fingerprint on opening, the switch, a session's page, answering | open the app, answer a finished session; wait 15 min, it asks again |
-| 30c | Allow / Deny + choice questions | allow one real command while VSCode shows its dialog |
+| 30c ✅ built | Allow / Deny + choice questions | allow one real command while VSCode shows its dialog |
 | 30d | 👽 Lazer | ask him something; name a hidden item |
 | 30e | 📖 Guide, quizzes | read it |
 

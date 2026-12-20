@@ -50,7 +50,7 @@ interface SetupView {
   node: string;
   claude: boolean;
   hooks: boolean;
-  hooksMissing?: string[]; // installed, but an older set (⛽ StopFailure came in Phase 29e)
+  hooksMissing?: string[]; // installed, but an older set (⛽ StopFailure came in Phase 29e, 📱 PermissionRequest in 30c)
   login: 'ok' | 'fail' | 'unknown';
   loginError?: string;
 }
@@ -104,7 +104,7 @@ export function SetupCard({ setup, setSetup, first, onTour, onClose }: { setup: 
       detail: !setup.hooks
         ? 'not installed yet, so [🔴 Needs you] can’t show'
         : old
-          ? 'installed, but an older set: [Update] adds ⛽ Capped (a session the usage limit stopped)'
+          ? `installed, but an older set: [Update] adds ${[setup.hooksMissing!.includes('StopFailure') && '⛽ Capped (a session the usage limit stopped)', setup.hooksMissing!.includes('PermissionRequest') && '📱 Allow / Deny from your phone'].filter(Boolean).join(' and ') || 'what’s missing'}. Then restart your open sessions`
           : 'installed, sessions can say [🔴 Needs you] and ⛽ Capped',
       fix: (!setup.hooks || old) && (
         <button className="btn small" disabled={busy === 'hooks'} onClick={install}>

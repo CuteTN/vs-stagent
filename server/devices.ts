@@ -180,6 +180,8 @@ export function setPush(id: string, sub: PushSub | undefined, now = Date.now()):
 export function setClaude(id: string, on: boolean): boolean {
   return update(id, (d) => void (d.claude = on || undefined));
 }
+/** 📱 is there a phone that may answer Claude at all? (the PermissionRequest hook only waits for one, D-1125) */
+export const phoneMayAnswer = (): boolean => devices.some((d) => d.claude && d.lock);
 /** 🔐 its lock's key, or undefined = set it up again (server/phoneLock.ts) */
 export function setLockKey(id: string, lock: Device['lock']): boolean {
   return update(id, (d) => void (d.lock = lock));

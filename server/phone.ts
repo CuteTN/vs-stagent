@@ -9,7 +9,7 @@ import { cleanSub, vapidPublicKey } from './webpush.ts';
 import { testPush } from './push.ts';
 import { phoneAct, phoneView } from './phoneView.ts';
 import { finishLock, lockState, startLock, usedNow } from './phoneLock.ts';
-import { phoneAnswer, phoneRecap, phoneReply, phoneSession } from './phoneSession.ts';
+import { phoneAnswer, phonePermit, phoneRecap, phoneReply, phoneSession } from './phoneSession.ts';
 import { fileOf } from './store.ts';
 
 // 📱 The phone's door (Phase 29b…29d, D-1080). Requests whose Host is this PC's Tailscale name came through `tailscale
@@ -29,10 +29,11 @@ import { fileOf } from './store.ts';
 // … and allowed by [May read and answer Claude] on the PC, else 403 (D-1127):
 //   GET  /phone/api/session?id= · /phone/api/reply?id=  one session, Claude's whole last reply (30b)
 //   POST /phone/api/answer {id, text, messageId} · /phone/api/recap {id}
+//   POST /phone/api/permit {id, ask, decision, answers}   🔐 Allow / Deny, ❓ a choice (30c, server/permits.ts)
 // Everything else is a 404, whoever asks. Every POST must come from the phone page itself (Origin = https://<host>), as JSON.
 
 export const COOKIE = 'stagent_device';
-const CLAUDE_ROUTES = ['/phone/api/session', '/phone/api/reply', '/phone/api/answer', '/phone/api/recap'];
+const CLAUDE_ROUTES = ['/phone/api/session', '/phone/api/reply', '/phone/api/answer', '/phone/api/recap', '/phone/api/permit'];
 const YEAR_S = 400 * 86_400; // browsers cap cookies at 400 days; every visit renews it
 
 /** what the phone door needs from the server: the lens view, and "something changed" after an action */
@@ -163,7 +164,7 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
     const r = finishLock(d, host, await readBody(req));
     return send(res, r.ok ? 200 : 400, r);
   }
-  const body = req.method === 'POST' ? await readBody(req, p === '/phone/api/answer' ? 150_000 : 8_000) : {};
+  const body = req.method === 'POST' ? await readBody(req, p === '/phone/api/answer' || p === '/phone/api/permit' ? 150_000 : 8_000) : {};
   const fromNotification = p === '/phone/api/act' && (body.action === 'seen' || body.action === 'cont');
   const lock = lockState(d);
   if (lock !== 'open' && !fromNotification) return send(res, 423, { lock });
@@ -183,7 +184,7 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'method' });
     usedNow(d);
-    const r = p === '/phone/api/answer' ? await phoneAnswer(hooks.snap(), body, hooks.answered) : phoneRecap(hooks.snap(), String(body.id ?? ''));
+    const r = p === '/phone/api/answer' ? await phoneAnswer(hooks.snap(), body, hooks.answered) : p === '/phone/api/permit' ? phonePermit(hooks.snap(), body) : phoneRecap(hooks.snap(), String(body.id ?? ''));
     hooks.changed();
     return send(res, r.ok ? 200 : 400, r);
   }

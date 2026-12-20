@@ -39,6 +39,9 @@ function tabName(name: string | undefined, emoji: string): { title?: string; tab
   return { title: face ? name.slice(emoji.length + 1) : name, tabFace: face };
 }
 
+let liveNow = new Map<string, LiveSession>();
+export const liveSession = (id: string): LiveSession | undefined => liveNow.get(id);
+
 let windows: IdeWindow[] = [];
 export const getWindows = () => windows;
 
@@ -110,7 +113,10 @@ export function vscodeArchiveWins(hidden: Set<string>, sessions: SessionView[]):
 
 /** busy → idle seen in the session file = Claude finished a turn (works even without hooks). */
 function trackStatus(m: SessionMeta, l: LiveSession): void {
-  if (m.lastStatus === 'busy' && l.status !== 'busy') {
+  const inTurn = (status?: string) => status === 'busy' || status === 'waiting'; // waiting = a permission or question is open
+  // it went on after it asked: answered on the PC or the phone, even if the tool still runs (no PostToolUse yet)
+  if (l.status === 'busy' && m.needsYou && (l.statusUpdatedAt ?? 0) > m.needsYou.at) (delete m.needsYou, saveState());
+  if (inTurn(m.lastStatus) && !inTurn(l.status)) {
     const at = l.statusUpdatedAt ?? Date.now();
     if (!m.doneAt || m.doneAt < at - 5000) m.doneAt = at;
   }
@@ -157,7 +163,7 @@ export async function rebuild(): Promise<Snapshot> {
   const byId = new Map(transcripts.map((t) => [t.sessionId, t]));
   files = new Map(transcripts.map((t) => [t.sessionId, t.file]));
   firstPrompts = new Map(transcripts.flatMap((t) => (t.firstUserAt ? [[t.sessionId, t.firstUserAt] as const] : [])));
-  const liveById = new Map(live.map((l) => [l.sessionId, l]));
+  const liveById = (liveNow = new Map(live.map((l) => [l.sessionId, l])));
 
   // oldest live session keeps its animal on a clash
   assignAnimals([...live].sort((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0)).map((l) => l.sessionId));

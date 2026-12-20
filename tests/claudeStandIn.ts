@@ -36,8 +36,13 @@ export async function standInSession(server: TestServer, sessionId: string, titl
   const sessions = path.join(server.claudeDir, 'sessions');
   const files = [path.join(sessions, `${child.pid}.json`), path.join(sessions, `${child.pid}.test.key`)];
   fs.writeFileSync(files[1], JSON.stringify({ peerToken: token }));
-  fs.writeFileSync(files[0], JSON.stringify({ pid: child.pid, sessionId, cwd, startedAt: Date.now(), entrypoint: 'claude-vscode', status: 'idle', statusUpdatedAt: Date.now(), messagingSocketPath: pipe }));
+  const startedAt = Date.now();
+  /** what Claude writes about itself: busy, waiting (a dialog is open) or idle */
+  const setStatus = (status: string) => fs.writeFileSync(files[0], JSON.stringify({ pid: child.pid, sessionId, cwd, startedAt, entrypoint: 'claude-vscode', status, statusUpdatedAt: Date.now(), messagingSocketPath: pipe }));
+  setStatus('idle');
   return {
+    cwd,
+    setStatus,
     /** the messages that came in, checked for the right key */
     inbox: (): string[] => {
       const lines = fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));

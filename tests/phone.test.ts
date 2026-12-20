@@ -92,7 +92,7 @@ test('🔐 closed until your finger: nothing to read, nothing to do', async () =
   assert.deepEqual((await ask('/phone/api/me')).body, { paired: true, name: 'Test phone', lock: 'setup' });
   const closed = async (lock: string) => {
     for (const route of ['/phone/api/state', '/phone/api/events', '/phone/api/push', `/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`]) assert.deepEqual(await ask(route), { status: 423, body: { lock } }, route);
-    for (const route of ['/phone/api/here', '/phone/api/push', '/phone/api/push/test', '/phone/api/answer', '/phone/api/recap']) assert.equal((await ask(route, { id: FOX, text: 'x' })).status, 423, route);
+    for (const route of ['/phone/api/here', '/phone/api/push', '/phone/api/push/test', '/phone/api/answer', '/phone/api/recap', '/phone/api/permit']) assert.equal((await ask(route, { id: FOX, text: 'x' })).status, 423, route);
     for (const action of ['task-add', 'dump', 'ghost-start', 'cont-cancel', undefined]) assert.equal((await ask('/phone/api/act', { action, text: 'x' })).status, 423, action);
     // the buttons on a notification still work
     for (const action of ['seen', 'cont']) assert.equal((await ask('/phone/api/act', { action, id: 'gone' })).status, 400);
@@ -143,6 +143,88 @@ test('📨 your words reach Claude once, every letter whole', async () => {
   await until('it arrives', () => fox.inbox().length);
   assert.deepEqual(fox.inbox(), [words]);
   assert.equal((await answer(FOX, '   ', 'message-002')).body.ok, false);
+});
+
+/** Claude asks our hook, and waits: `answer` is what it gets back */
+const claudeAsks = (tool_name: string, tool_input: object, session_id = FOX) => {
+  fox.setStatus('waiting');
+  return server.post('/hook', { hook_event_name: 'PermissionRequest', session_id, cwd: fox.cwd, tool_name, tool_input });
+};
+const asks = async (count = 1) => until(`${count} open`, async () => ((await sessionOf(FOX)).asks.length === count ? (await sessionOf(FOX)).asks : undefined));
+const permit = async (ask: string, decision: string, answers?: object, id = FOX) => (await ask_('/phone/api/permit', { id, ask, decision, answers })).body;
+const ask_ = ask;
+const decisionOf = (reply: any) => reply.hookSpecificOutput?.decision;
+
+test('🔐 Allow and Deny reach Claude; everything it wants to do is shown', async () => {
+  const command = `echo hi \u202e && del x${'\n'.repeat(3)}&& ${'a'.repeat(20_000)} last`;
+  const first = claudeAsks('Bash', { command, dangerouslyDisableSandbox: true });
+  const [card] = await asks();
+  assert.equal(card.tool, 'Bash');
+  assert.deepEqual(card.fields, [
+    { name: 'command', text: command.replace('\u202e', '⟦U+202E⟧') },
+    { name: 'dangerouslyDisableSandbox', text: 'true' },
+  ]);
+  await until('it waits for you', async () => (await ask('/phone/api/state')).body.waiting.some((w: any) => w.id === FOX && w.what === 'asks a permission'));
+  assert.equal((await permit(card.id, 'allow', undefined, OWL)).ok, false); // another session's
+  assert.equal((await permit(card.id, 'always')).ok, false);
+  assert.deepEqual(await permit(card.id, 'allow'), { ok: true, message: '✅ Allowed.' });
+  assert.deepEqual(await permit(card.id, 'allow'), { ok: true, message: '✅ Allowed.' }); // sent again after a lost answer
+  assert.equal((await permit(card.id, 'deny')).ok, false); // too late to change your mind
+  assert.deepEqual(decisionOf(await first), { behavior: 'allow' });
+  await asks(0);
+  await until('it asks no more', async () => !(await ask('/phone/api/state')).body.waiting.some((w: any) => w.what === 'asks a permission'));
+
+  const second = claudeAsks('Write', { file_path: 'a.ts', content: 'x' });
+  await permit((await asks())[0].id, 'deny');
+  assert.equal(decisionOf(await second).behavior, 'deny');
+
+  const huge = claudeAsks('Write', { file_path: 'a.ts', content: 'x'.repeat(200_000) });
+  const [big] = await asks();
+  assert.ok(big.tooLong && !big.fields.length);
+  assert.match((await permit(big.id, 'allow')).message, /too long/);
+  await permit(big.id, 'deny');
+  await huge;
+});
+
+test('❓ Claude’s choice question', async () => {
+  const questions = [{ question: 'Which colour?', header: 'Colour', options: [{ label: 'Blue', description: 'calm' }, { label: 'Red' }], multiSelect: false }];
+  const reply = claudeAsks('AskUserQuestion', { questions });
+  const [card] = await asks();
+  assert.equal(card.questions[0].question, 'Which colour?');
+  assert.match((await permit(card.id, 'allow', {})).message, /Answer every question/);
+  assert.equal((await permit(card.id, 'allow', { 'Which colour?': 'Blue' })).ok, true);
+  assert.deepEqual(decisionOf(await reply), { behavior: 'allow', updatedInput: { questions, answers: { 'Which colour?': 'Blue' } } });
+});
+
+test('answered on the PC: the card goes, Claude gets no opinion from us', async () => {
+  // allowed there, and the tool already ran
+  const ran = claudeAsks('Bash', { command: 'npm test' });
+  const other = claudeAsks('Bash', { command: 'npm run build' });
+  await asks(2);
+  await server.post('/hook', { hook_event_name: 'PostToolUse', session_id: FOX, tool_name: 'Bash', tool_input: { command: 'npm test' } });
+  assert.deepEqual(await ran, {});
+  const [left] = await asks(1);
+  assert.equal(left.fields[0].text, 'npm run build');
+  // … or it still runs, or you denied it: Claude isn't waiting any more
+  await new Promise((resolve) => setTimeout(resolve, 600)); // long enough for "waiting" to be read
+  fox.setStatus('busy');
+  assert.deepEqual(await other, {});
+  assert.match((await permit(left.id, 'allow')).message, /already answered/);
+  await asks(0);
+});
+
+test('no phone may answer, or VS-Stagent stops: the PC’s dialog decides', async () => {
+  await pcPage('/api/devices/claude', { id: 'd1', on: false });
+  assert.deepEqual(await claudeAsks('Bash', { command: 'ls' }), {});
+  await pcPage('/api/devices/claude', { id: 'd1', on: true });
+  const open = claudeAsks('Bash', { command: 'ls' });
+  await asks();
+  await server.post('/api/quit');
+  assert.deepEqual(await open, {});
+  await until('it stopped', () => server.child!.exitCode !== null);
+  fox.setStatus('idle');
+  await server.start();
+  await openLock();
 });
 
 test('its tab is closed: your words wait in its 💬 box on the PC', async () => {
@@ -275,6 +357,24 @@ test('the app: finger, tabs, a task, answer a session, reset the lock', { skip: 
   await page.shows('Sent to');
   await until('it arrives', () => fox.inbox().includes('Yes, go on'));
   assert.equal(await page.run(`document.querySelector('textarea').value`), '');
+
+  // 🔐 a permission: the whole change, a second tap, and Claude goes on · ❓ a choice
+  const edit = claudeAsks('Edit', { file_path: 'c:\\project\\login.ts', old_string: 'const wait = 10;', new_string: 'const wait = 30;\nconst retries = 3;' });
+  await page.shows('Claude wants to use Edit');
+  await page.run('scrollTo(0, 0)');
+  await shot('permission');
+  await page.click('Allow…');
+  await page.click('Yes, allow it');
+  await page.shows('Allowed');
+  assert.equal(decisionOf(await edit).behavior, 'allow');
+  await page.hides('Claude wants to use Edit');
+  const choice = claudeAsks('AskUserQuestion', { questions: [{ question: 'Which colour?', options: [{ label: 'Blue', description: 'Calm, like the rest of the page' }, { label: 'Red', description: 'Louder' }] }] });
+  await page.shows('Which colour?');
+  await page.click('Blue');
+  await shot('question');
+  await page.click('Answer', '.ask');
+  assert.equal(decisionOf(await choice).updatedInput.answers['Which colour?'], 'Blue');
+  await page.hides('Which colour?');
 
   // 🧰 the notifications line is on top
   await page.click('Misc', '.tabs');

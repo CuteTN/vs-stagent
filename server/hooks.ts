@@ -5,14 +5,15 @@ import { meta, saveState, state } from './state.ts';
 import { cappedPrompted, cappedStopped, nativeResumed, onStopFailure } from './capped.ts';
 
 // Intake for Claude Code `http` hooks (wiki/data-sources.md, S4). Installed at user level by
-// scripts/install-hooks.mjs. We always answer `{}` so we never influence Claude's behaviour.
+// scripts/install-hooks.mjs. We always answer `{}` so we never influence Claude's behaviour. One exception (D-1125):
+// PermissionRequest may carry the answer you tapped on your phone (server/permits.ts).
 
 const NEEDS_YOU = new Set(['permission_prompt', 'elicitation_dialog']); // idle_prompt = just idle
 const LOG = path.join(DATA_DIR, 'hooks.log');
 const SETTINGS = path.join(CLAUDE_DIR, 'settings.json');
 
 /** the events scripts/install-hooks.mjs installs (keep in step) */
-export const HOOK_EVENTS = ['Notification', 'Stop', 'StopFailure', 'UserPromptSubmit', 'PostToolUse', 'SessionEnd'];
+export const HOOK_EVENTS = ['Notification', 'Stop', 'StopFailure', 'UserPromptSubmit', 'PostToolUse', 'SessionEnd', 'PermissionRequest'];
 const OUR_URL = /^http:\/\/127\.0\.0\.1:\d+\/hook$/;
 
 let installedCache: { mtime: number; installed: boolean; missing: string[] } = { mtime: -1, installed: false, missing: [] };
@@ -94,7 +95,13 @@ export function handleHook(p: any, transcript?: string): HookOutcome {
       // ⛽ Claude's own auto-continue fired at the reset: the session moves by itself, ours steps aside (D-1093)
       if (p.notification_type === 'quota_auto_resume_fired') return nativeResumed(id), { changed: true, id };
       if (!NEEDS_YOU.has(p.notification_type)) return { changed: firstEver, id };
-      m.needsYou = { at: now, message: trim(p.message, 160) ?? 'Claude needs you' };
+      // PermissionRequest may have said it already: the same wait, so one buzz on the phone
+      m.needsYou = { at: m.needsYou?.at ?? now, message: trim(p.message, 160) ?? 'Claude needs you' };
+      event = 'needs-you';
+      break;
+    case 'PermissionRequest': // 📱 the dialog is open on the PC (the Notification says the same a little later)
+      if (m.needsYou) return { changed: firstEver, id };
+      m.needsYou = { at: now, message: `Claude needs your permission to use ${trim(p.tool_name, 80) ?? 'a tool'}` };
       event = 'needs-you';
       break;
     case 'PostToolUse': // a tool ran → any permission prompt was answered
