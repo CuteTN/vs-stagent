@@ -472,11 +472,24 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 - [x] 🧪 Checked on a test server with real Lazer + Retrox (Haiku) in headless Edge: a pasted picture was seen ("red"), every card answered by a click reached them, two questions in one card worked, history after a restart keeps the files; link parsing checked with paths that don't exist (nothing opened)
 - [ ] 🧪 You: click a file link in Lazer's chat (it opens VSCode), attach a real file
 
-## 🩹 Sturdier (D-1112…D-1116, 2026-12-19) — built, not committed
+## 🩹 Sturdier (D-1112…D-1116, 2026-12-19) — ✅ built + committed (6b1e2af)
 - [x] 💾 `state.json` can't be half-written any more; hourly copies, and it goes back to one by itself
 - [x] 🩹 The server starts again after a crash; stop / restart saves first and never kills a stranger's pid
 - [x] 🖥️ ⚙ Start with Windows (off until you tick it); its exact command was run by hand on a test port
 - [x] 🧪 `npm test`
 - [ ] 🧪 You: tick ⚙ → 🖥️ Start with Windows, sign out and in: does the page open, with no window flashing up?
 
-## Phase 30 — 📱 the phone app does more — planning: [open-questions.md](open-questions.md), Q-MB1…Q-MB11
+## Phase 30 — 📱 the phone app does more (D-1118…D-1133, spec: [phone.md](phone.md)) — 30a + 30b built 2026-12-20 + committed
+- [x] Spike: Allow / Deny + choice questions from outside, through the `PermissionRequest` hook (2026-12-20, 5 of 5)
+- [x] 30a 3 tabs (Queue · Misc, Lazer's comes with 30d) + tasks: add, start, pause, done + Undo, tick a step; tests in `tests/phone.test.ts`. Adding a task tried on the phone ✅
+- [x] 30b the fingerprint on opening the app, the per-phone switch, a session's page (recap / reply), answering; 🩺 Test connection on top of Misc. Tried on the phone: first setup, an answer into a real session, the 15 min ✅
+- [ ] 30c Allow / Deny + choice questions; first check that the real VSCode dialog closes by itself
+- [ ] 30d 👽 Lazer, with his whole chat history
+- [ ] 30e 📖 Guide + quizzes
+
+## Phase 31 — 👋 less silent: don't forget the app exists — only an idea, waits for Q-MD1…Q-MD7 ([open-questions.md](open-questions.md))
+After Phase 30, or between two of its steps: it needs nothing from them. The steps if you take my picks:
+- [ ] Spike: a tray icon + a clickable notification from PowerShell, like `server/flash.ps1` (no new package): memory used, does it look right, does it go when the server stops or crashes
+- [ ] 31a the tray icon: a click opens the page, the right-click menu, the dot
+- [ ] 31b the daily notification
+- [ ] 31c ⚙ switches, tests, 📖 Guide + quizzes

@@ -3,29 +3,40 @@ import type http from 'node:http';
 import path from 'node:path';
 import type { Snapshot } from '../shared/types.ts';
 import { DIST_DIR } from './paths.ts';
-import { deviceByKey, nameFromAgent, onDeviceRemoved, pairingStatus, requestPairing, setPush, type Device } from './devices.ts';
+import { deviceByKey, nameFromAgent, onDeviceRemoved, onDevicesChange, pairingStatus, requestPairing, setPush, type Device } from './devices.ts';
 import { deviceName, phoneHost } from './tailscale.ts';
 import { cleanSub, vapidPublicKey } from './webpush.ts';
 import { testPush } from './push.ts';
 import { phoneAct, phoneView } from './phoneView.ts';
+import { finishLock, lockState, startLock, usedNow } from './phoneLock.ts';
+import { phoneAnswer, phoneRecap, phoneReply, phoneSession } from './phoneSession.ts';
+import { fileOf } from './store.ts';
 
 // 📱 The phone's door (Phase 29b…29d, D-1080). Requests whose Host is this PC's Tailscale name came through `tailscale
 // serve` (D-1079) and are handled here, and only here: they never reach the PC page's routes. An allowlist:
 //   GET  /                     the phone page (dist/phone.html) · /assets/* its files
 //   GET  /sw.js · /manifest.webmanifest · /icon-*.png · /apple-touch-icon.png   the phone app's own files (29c)
-//   GET  /phone/api/me         paired or not
+//   GET  /phone/api/me         paired or not, and 🔐 its lock
 //   POST /phone/api/pair       ask to pair (D-1083) · GET /phone/api/pair?id= its answer (the key comes as a cookie, once)
 // Paired devices only (the device key in its cookie), else 401:
+//   POST /phone/api/lock/start · /phone/api/lock/finish   🔐 set up or open the lock (30b, server/phoneLock.ts)
+//   POST /phone/api/act {seen | cont}                     the buttons on a notification work without it (D-1133)
+// … and unlocked, else 423 (D-1132):
+//   POST /phone/api/here       you're using the app: the 15 min start over
 //   GET  /phone/api/state      what waits, the top of the queue, your 💟 bank (29d) · GET /phone/api/events  the same, live
 //   GET  /phone/api/push       the PC's push key + is it on · POST /phone/api/push {sub} or {off} · POST /phone/api/push/test
-//   POST /phone/api/act        ⏸ pause · 💟 break · 👁️ seen · 📬 dump · 👻 ghost (29d)
+//   POST /phone/api/act        ⏸ pause · 💟 break · 👁️ seen · 📬 dump · 👻 ghost (29d) · 📝 tasks (30a)
+// … and allowed by [May read and answer Claude] on the PC, else 403 (D-1127):
+//   GET  /phone/api/session?id= · /phone/api/reply?id=  one session, Claude's whole last reply (30b)
+//   POST /phone/api/answer {id, text, messageId} · /phone/api/recap {id}
 // Everything else is a 404, whoever asks. Every POST must come from the phone page itself (Origin = https://<host>), as JSON.
 
 export const COOKIE = 'stagent_device';
+const CLAUDE_ROUTES = ['/phone/api/session', '/phone/api/reply', '/phone/api/answer', '/phone/api/recap'];
 const YEAR_S = 400 * 86_400; // browsers cap cookies at 400 days; every visit renews it
 
 /** what the phone door needs from the server: the lens view, and "something changed" after an action */
-let hooks: { snap: () => Snapshot; changed: () => void } | undefined;
+let hooks: { snap: () => Snapshot; changed: () => void; answered: (id: string) => void } | undefined;
 export const setPhoneHooks = (h: typeof hooks) => (hooks = h);
 
 /** is this request for the phone's door? Host = the Tailscale name, nothing else */
@@ -61,6 +72,7 @@ function file(res: http.ServerResponse, rel: string, cache: string): void {
 function readBody(req: http.IncomingMessage, max = 8_000): Promise<Record<string, unknown>> {
   return new Promise((resolve) => {
     let raw = '';
+    req.setEncoding('utf8'); // a letter cut in two between chunks stays whole
     req.on('data', (c) => (raw += c).length > max && req.destroy());
     req.on('end', () => {
       try {
@@ -74,7 +86,7 @@ function readBody(req: http.IncomingMessage, max = 8_000): Promise<Record<string
 }
 
 // ---- the live stream (29d): each paired phone that has the page open -----------------------------------------------
-const streams = new Map<http.ServerResponse, string>(); // → device id
+const streams = new Map<http.ServerResponse, Device>();
 export const PING_MS = 20_000; // the app calls the line dead after ~2.5 pings without a word (web/phone/main.tsx)
 let lastSent = '';
 
@@ -89,8 +101,20 @@ export function phoneBroadcast(): void {
 
 // [Remove] on the PC: that phone's live stream is cut at once (D-1083)
 onDeviceRemoved((id) => {
-  for (const [res, dev] of streams) if (dev === id) (streams.delete(res), res.end());
+  for (const [res, device] of streams) if (device.id === id) (streams.delete(res), res.end());
 });
+
+/** 🔐 15 min without use, or [Reset lock] on the PC: the page is told, and its stream ends */
+function closeLocked(): void {
+  for (const [res, device] of streams) {
+    if (lockState(device) === 'open') continue;
+    streams.delete(res);
+    res.end('event: locked\ndata: 1\n\n');
+  }
+}
+setInterval(closeLocked, 10_000).unref();
+// a switch or a lock changed on the PC: open pages look again
+onDevicesChange(() => (closeLocked(), (lastSent = ''), phoneBroadcast()));
 
 // the app's own files: the service worker must sit at the root to look after the whole page
 const APP_FILES = new Set(['/sw.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png']);
@@ -110,7 +134,7 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
     const key = cookieKey(req);
     const d = deviceByKey(key);
     if (!d) return send(res, 200, { paired: false });
-    return send(res, 200, { paired: true, name: d.name }, { 'set-cookie': cookieFor(key!) }); // renewed on every visit
+    return send(res, 200, { paired: true, name: d.name, lock: lockState(d) }, { 'set-cookie': cookieFor(key!) }); // renewed on every visit
   }
   if (req.method === 'POST' && p === '/phone/api/pair') {
     const fwd = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
@@ -129,16 +153,46 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
   // ---- paired devices only ----
   if (!p.startsWith('/phone/api/')) return send(res, 404, { error: 'not found' });
   const d: Device | undefined = deviceByKey(cookieKey(req));
-  const known = ['/phone/api/state', '/phone/api/events', '/phone/api/push', '/phone/api/push/test', '/phone/api/act'];
+  const known = ['/phone/api/state', '/phone/api/events', '/phone/api/push', '/phone/api/push/test', '/phone/api/act', '/phone/api/lock/start', '/phone/api/lock/finish', '/phone/api/here', ...CLAUDE_ROUTES];
   if (!known.includes(p)) return send(res, 404, { error: 'not found' });
   if (!d) return send(res, 401, { paired: false });
   if (!hooks) return send(res, 503, { error: 'starting' });
+
+  if (req.method === 'POST' && p === '/phone/api/lock/start') return send(res, 200, startLock(d, host));
+  if (req.method === 'POST' && p === '/phone/api/lock/finish') {
+    const r = finishLock(d, host, await readBody(req));
+    return send(res, r.ok ? 200 : 400, r);
+  }
+  const body = req.method === 'POST' ? await readBody(req, p === '/phone/api/answer' ? 150_000 : 8_000) : {};
+  const fromNotification = p === '/phone/api/act' && (body.action === 'seen' || body.action === 'cont');
+  const lock = lockState(d);
+  if (lock !== 'open' && !fromNotification) return send(res, 423, { lock });
+
+  // ---- unlocked ----
+  if (req.method === 'POST' && p === '/phone/api/here') return usedNow(d), send(res, 200, { ok: true });
+  if (CLAUDE_ROUTES.includes(p)) {
+    if (!d.claude) return send(res, 403, { allowed: false });
+    const id = url.searchParams.get('id') ?? '';
+    if (req.method === 'GET' && p === '/phone/api/session') {
+      const session = phoneSession(hooks.snap(), id);
+      return session ? send(res, 200, session) : send(res, 404, { error: 'gone' });
+    }
+    if (req.method === 'GET' && p === '/phone/api/reply') {
+      const reply = await phoneReply(hooks.snap(), id, fileOf(id));
+      return reply === undefined ? send(res, 404, { error: 'gone' }) : send(res, 200, { reply });
+    }
+    if (req.method !== 'POST') return send(res, 405, { error: 'method' });
+    usedNow(d);
+    const r = p === '/phone/api/answer' ? await phoneAnswer(hooks.snap(), body, hooks.answered) : phoneRecap(hooks.snap(), String(body.id ?? ''));
+    hooks.changed();
+    return send(res, r.ok ? 200 : 400, r);
+  }
 
   if (req.method === 'GET' && p === '/phone/api/state') return send(res, 200, phoneView(hooks.snap()));
   if (req.method === 'GET' && p === '/phone/api/events') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
     res.write(`event: view\ndata: ${JSON.stringify(phoneView(hooks.snap()))}\n\n`);
-    streams.set(res, d.id);
+    streams.set(res, d);
     // a real event, not an SSE comment: the app sees it, so a line that died quietly shows as one (D-1106)
     const ping = setInterval(() => res.write(`event: ping\ndata: ${Date.now()}\n\n`), PING_MS);
     req.on('close', () => (clearInterval(ping), streams.delete(res)));
@@ -146,20 +200,19 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
   }
   if (req.method === 'GET' && p === '/phone/api/push') return send(res, 200, { key: vapidPublicKey(), on: !!d.push, endpoint: d.push?.endpoint });
   if (req.method === 'POST' && p === '/phone/api/push') {
-    const body = await readBody(req);
     if (body.off === true) return send(res, 200, { ok: setPush(d.id, undefined) });
     const sub = cleanSub(body.sub);
     if (!sub) return send(res, 400, { error: 'That subscription doesn’t look right.' });
     return send(res, 200, { ok: setPush(d.id, sub) });
   }
   if (req.method === 'POST' && p === '/phone/api/push/test') {
-    const body = await readBody(req);
     const test = typeof body.test === 'string' && /^[a-z0-9]{1,32}$/i.test(body.test) ? body.test : undefined;
     const r = await testPush(d.id, test);
     return send(res, r.ok ? 200 : 502, r.ok ? { ok: true } : { ok: false, error: r.error ?? `HTTP ${r.status}` });
   }
   if (req.method === 'POST' && p === '/phone/api/act') {
-    const r = phoneAct(hooks.snap(), await readBody(req));
+    usedNow(d);
+    const r = phoneAct(hooks.snap(), body);
     hooks.changed();
     return send(res, r.ok ? 200 : 400, r);
   }

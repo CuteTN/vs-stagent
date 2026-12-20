@@ -43,13 +43,13 @@ export class TestServer {
   output = '';
   child?: ChildProcess;
 
-  constructor(state: object = QUIET_STATE) {
+  constructor(state: object = QUIET_STATE, readonly extraEnv: Record<string, string> = {}) {
     for (const dir of [this.dataDir, path.join(this.claudeDir, 'projects'), path.join(this.claudeDir, 'sessions')]) fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(this.stateFile, JSON.stringify(state));
   }
 
   get env() {
-    return { ...process.env, VS_STAGENT_DATA: this.dataDir, CLAUDE_CONFIG_DIR: this.claudeDir, PORT: String(this.port), VS_STAGENT_STARTUP_NAME: `VS-Stagent test ${process.pid}` };
+    return { ...process.env, VS_STAGENT_DATA: this.dataDir, CLAUDE_CONFIG_DIR: this.claudeDir, PORT: String(this.port), VS_STAGENT_STARTUP_NAME: `VS-Stagent test ${process.pid}`, ...this.extraEnv };
   }
   get url() {
     return `http://127.0.0.1:${this.port}`;

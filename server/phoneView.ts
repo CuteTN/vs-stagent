@@ -1,15 +1,16 @@
 import type { CappedView, Snapshot } from '../shared/types.ts';
 import { cappedAct } from './capped.ts';
 import { live } from '../shared/settings.ts';
-import { lazerQueue } from './lazerApi.ts';
+import { blockerRef, lazerQueue } from './lazerApi.ts';
 import { meta, saveState } from './state.ts';
-import { taskAction } from './tasks.ts';
+import { logActivity } from './stats.ts';
+import { createTask, lastRefusal, subtaskOp, taskAction } from './tasks.ts';
 import { endBreak, takeBreak } from './coach.ts';
 import { dumpAdd } from './brainDump.ts';
 import { ghostStart, ghostStop } from './ghosts.ts';
-import { pageSeen } from './moma.ts';
+import { pageSeen, userChose } from './moma.ts';
 
-// 📱 The phone page's data + its 5 actions (Phase 29d, D-1075…D-1077, D-1089). It reads the lens view (what the PC
+// 📱 The phone page's data + its actions (Phase 29d, D-1075…D-1077, D-1089; tasks: Phase 30a, D-1118). It reads the lens view (what the PC
 // page shows: D-1087), and keeps it short: what waits for you, the top of the queue, your 💟 bank, and what the
 // actions need. The rest stays on the PC. Never Claude's raw question (D-1086): a kind of wait instead.
 
@@ -25,13 +26,22 @@ const STATES: Record<string, { icon: string; word: string; rank: number }> = {
   idle: { icon: '⚪', word: 'Idle', rank: 5 },
 };
 
+export interface PhoneTask {
+  id: string;
+  title: string;
+  doing: boolean;
+  due?: string;
+  blocked?: string; // 🚧 the step it waits on
+  steps: { id: string; title: string; done: boolean; blocks: boolean }[];
+}
+
 export interface PhoneView {
   waiting: { id: string; emoji: string; name: string; what: string; title: string; since: number }[];
   reminders: { id: string; title: string }[];
   capped: { id: string; emoji: string; name: string; title: string; c: CappedView }[]; // ⛽ stopped by the usage limit (Phase 29e)
   sessions: { id: string; emoji: string; name: string; title: string; icon: string; word: string; since?: number }[]; // 📱 every live session + its state
   next: { id: string; kind: 'session' | 'task'; label: string; state: string; due?: string }[];
-  doing: { id: string; title: string }[];
+  tasks: PhoneTask[]; // 📝 every open task, in the Queue's order (Phase 30a)
   bank: number; // 💟 minutes you can take now
   brk: { until: number; min: number } | null;
   ghost: { start: number } | null;
@@ -54,8 +64,25 @@ export function phoneView(snap: Snapshot): PhoneView {
     .sort((a, b) => a.st.rank - b.st.rank || (b.s.stateSince ?? 0) - (a.s.stateSince ?? 0))
     .map(({ s, st }) => ({ id: s.id, emoji: s.animal.emoji, name: s.animal.name, title: s.title ?? s.folder, icon: st.icon, word: st.word, ...(s.stateSince ? { since: s.stateSince } : {}) }));
   const waitIds = new Set([...waiting, ...capped].map((w) => w.id));
-  const next = lazerQueue(snap)
-    .items.filter((i) => !waitIds.has(i.id))
+  const queue = lazerQueue(snap).items;
+  const taskById = new Map(snap.tasks.map((t) => [t.id, t]));
+  const tasks = queue.flatMap((i): PhoneTask[] => {
+    const t = i.kind === 'task' ? taskById.get(i.id) : undefined;
+    if (!t) return [];
+    return [
+      {
+        id: t.id,
+        title: t.title,
+        doing: t.state === 'doing',
+        ...(i.due ? { due: i.due } : {}),
+        ...(t.blocked ? { blocked: t.blocked.title } : {}),
+        steps: t.subtasks.map((s) => ({ id: s.id, title: s.title, done: s.done, blocks: !!s.blocker })),
+      },
+    ];
+  });
+  const doingIds = new Set(tasks.filter((t) => t.doing).map((t) => t.id)); // they have their own section
+  const next = queue
+    .filter((i) => !waitIds.has(i.id) && !doingIds.has(i.id))
     .slice(0, 5)
     .map((i) => ({ id: i.id, kind: i.kind, label: i.label, state: i.state, ...(i.due ? { due: i.due } : {}) }));
   const c = snap.coach;
@@ -65,7 +92,7 @@ export function phoneView(snap: Snapshot): PhoneView {
     capped,
     sessions,
     next,
-    doing: snap.tasks.filter((t) => t.state === 'doing' && !t.archived).map((t) => ({ id: t.id, title: t.title })),
+    tasks,
     bank: Math.min(c.bank, live.bankMax),
     brk: c.brk ? { until: c.brk.until, min: c.brk.min } : null,
     ghost: snap.ghost?.active ? { start: snap.ghost.active.start } : null,
@@ -74,7 +101,9 @@ export function phoneView(snap: Snapshot): PhoneView {
   };
 }
 
-export type PhoneAct = { ok: true; message?: string } | { ok: false; message: string };
+const dueText = (at: number) => new Date(at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+export type PhoneAct = { ok: true; message?: string; undo?: { action: string; id: string } } | { ok: false; message: string };
 
 /**
  * One tap on the phone. `snap` = the lens view: only what you can see there can be touched.
@@ -104,6 +133,31 @@ export function phoneAct(snap: Snapshot, body: Record<string, unknown>): PhoneAc
       const t = snap.tasks.find((x) => x.id === id && x.state === 'doing');
       if (!t) return { ok: false, message: 'That task isn’t running.' };
       return taskAction(id, 'pause') ? { ok: true, message: `⏸ Paused: ${t.title}` } : { ok: false, message: 'It didn’t pause.' };
+    }
+    case 'task-add': {
+      // 📝 the same words as the [📝 + task] box: "call mum fri 9am #home" (D-124, D-243)
+      const t = createTask(text ?? '', (ref) => blockerRef(snap, ref));
+      if (!t) return { ok: false, message: lastRefusal() ?? 'Write what it’s about first.' };
+      return { ok: true, message: `📝 Added: ${t.title}${t.due ? ` · due ${dueText(t.due)}` : ''}` };
+    }
+    case 'task-start':
+    case 'task-done':
+    case 'task-reopen': {
+      const op = body.action.slice('task-'.length);
+      const t = snap.tasks.find((x) => x.id === id && !x.archived);
+      if (!t) return { ok: false, message: 'That task isn’t there any more.' };
+      if ((t.state === 'done') !== (op === 'reopen') || (op === 'start' && t.state === 'doing')) return { ok: true }; // a second tap, or done on the PC meanwhile
+      if (!taskAction(id, op)) return { ok: false, message: lastRefusal() ?? 'That didn’t work.' };
+      if (op === 'start') (userChose(id), logActivity(id, 'task')); // like ▶ on the PC
+      if (op === 'done') return { ok: true, message: `✅ Done: ${t.title}`, undo: { action: 'task-reopen', id } };
+      return { ok: true, message: op === 'start' ? `▶ Started: ${t.title}` : `↩ Back on the list: ${t.title}` };
+    }
+    case 'step': {
+      // ☑️ the phone says which way it should be, not "flip it": a repeated tap can't undo the first
+      const step = snap.tasks.find((x) => x.id === id && !x.archived)?.subtasks.find((s) => s.id === body.step);
+      if (!step) return { ok: false, message: 'That step isn’t there any more.' };
+      if (step.done === (body.done === true)) return { ok: true };
+      return subtaskOp(id, 'toggle', { subId: step.id }) ? { ok: true } : { ok: false, message: lastRefusal() ?? 'That didn’t work.' };
     }
     case 'break': {
       // 💟 from your bank, like the ticket on the PC

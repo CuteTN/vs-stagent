@@ -1,42 +1,12 @@
 // 💬 What 👽 Lazer's and 🪬 Retrox's chats share (D-1111): markdown with links that work (web links in a new tab, local
 // files open in VSCode), ❓ multiple-choice question cards, and 📎 attachments (pick, paste or drop).
-import DOMPurify from 'dompurify';
-import { marked } from 'marked';
 import { useRef, useState, type ClipboardEvent, type DragEvent, type MouseEvent } from 'react';
 import type { LazerItem } from '../shared/types.ts';
 import { post } from './bits.tsx';
 
+export { chatMd } from './chatMd.ts';
+
 export type ChatWho = 'lazer' | 'retrox';
-
-const WEB = /^(https?:|mailto:)/i;
-/** an absolute Windows path, a UNC path or a file:// link, alone in a `code` span */
-const LOCAL_CODE = /^(?:[a-zA-Z]:[\\/]|\\\\[^\\]|file:\/\/)[^\n]*$/;
-
-/**
- * Markdown → safe HTML. A link to your own disk (`c:\x\a.ts`, `file:///…`, `src/a.ts:42`) can't be followed by the
- * browser (and the sanitizer drops it): it becomes a `data-local` link the page opens through the server.
- */
-export function chatMd(text: string): { __html: string } {
-  const html = marked.parse(text, { async: false, breaks: true }) as string;
-  const box = document.createElement('template');
-  box.innerHTML = html;
-  for (const a of box.content.querySelectorAll('a[href]')) {
-    const href = a.getAttribute('href') ?? '';
-    if (WEB.test(href)) (a.setAttribute('target', '_blank'), a.setAttribute('rel', 'noopener noreferrer'));
-    else if (!href.startsWith('#')) (a.setAttribute('data-local', href), a.setAttribute('href', '#'), a.setAttribute('title', `Open ${href}`));
-  }
-  for (const c of box.content.querySelectorAll('code')) {
-    const t = c.textContent?.trim() ?? '';
-    if (c.closest('pre, a') || !LOCAL_CODE.test(t)) continue;
-    const a = document.createElement('a');
-    a.setAttribute('href', '#');
-    a.setAttribute('data-local', t);
-    a.setAttribute('title', `Open ${t}`);
-    c.replaceWith(a);
-    a.append(c);
-  }
-  return { __html: DOMPurify.sanitize(box.innerHTML, { ADD_ATTR: ['target'] }) };
-}
 
 const toast = (text: string) => window.dispatchEvent(new CustomEvent('stagent:toast', { detail: text }));
 

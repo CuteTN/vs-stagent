@@ -22,6 +22,8 @@ export interface DeviceRow {
   addedAt: number;
   lastSeenAt?: number;
   notifications?: boolean; // 🔔 switched on in its app (29c)
+  claude?: boolean; // 💬 [May read and answer Claude] (30b)
+  locked?: boolean; // 🔐 its fingerprint lock is set up (30b)
 }
 export interface Waiting {
   code: string;
@@ -274,8 +276,17 @@ export function DevicesSettings() {
             <li key={d.id}>
               <span className="device-name">📱 {d.name}</span>
               <span className="muted small">
-                added {new Date(d.addedAt).toLocaleDateString()} · last seen {ago(d.lastSeenAt)} · {d.notifications ? '🔔 notifications on' : 'notifications off (switch them on in the phone app)'}
+                added {new Date(d.addedAt).toLocaleDateString()} · last seen {ago(d.lastSeenAt)} · {d.notifications ? '🔔 notifications on' : 'notifications off (switch them on in the phone app)'} · {d.locked ? '🔐 lock set up' : 'no lock yet (open the app on the phone to set it up)'}
               </span>
+              <label className="device-claude" title="💬 On this phone: read Claude's replies and recaps, and answer">
+                <input type="checkbox" checked={!!d.claude} onChange={(e) => post('/api/devices/claude', { id: d.id, on: e.target.checked }).then(() => load())} />
+                May read and answer Claude
+              </label>
+              {d.locked && (
+                <button className="btn" title="The fingerprint doesn't work any more? The phone sets up a new lock the next time its app opens" onClick={() => post('/api/devices/reset-lock', { id: d.id }).then(() => load())}>
+                  Reset lock
+                </button>
+              )}
               <button className="btn" onClick={() => post('/api/devices/remove', { id: d.id }).then(() => load())}>
                 Remove
               </button>

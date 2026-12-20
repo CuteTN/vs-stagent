@@ -1,0 +1,69 @@
+# 📱 The phone app does more (Phase 30, planned 2026-12-20)
+
+> **TL;DR** From the phone you can read where a session stands and answer it, manage tasks, press Allow / Deny, and later chat with 👽 Lazer.
+> Three tabs: **Queue · Lazer · Misc**. Opening the app needs your fingerprint / face; anything that talks to Claude also needs a switch on the PC.
+> Decided: D-1118…D-1133, nothing open. 30a and 30b are built, the rest isn't.
+> How the phone connects, pairs and buzzes: [devices.md](devices.md) (Phase 29, unchanged).
+
+## What it does
+
+| Part | How it works |
+|---|---|
+| 📋 **Queue tab** | today's "Waiting for you", ⛽ Capped, Doing now, Up next, Sessions; tap a row → its own page. Tasks live here too |
+| 🦊 **A session's page** | 🌰 Moma's recap when it's up to date (its "needs from you" on top); else Claude's short line. A tap opens the full last reply. No current recap → [🌰 Request recap] (works while Moma is off, D-566) |
+| 💬 **Answering** | one text box. Goes in through the session's own inbox, like 📨 on the PC (D-188). Tab closed → it says so and keeps your words as the 💬 draft on the PC card |
+| 📝 **Tasks** | add (with the same "fri 9am" dates and `#tags`), start, pause, done, tick a step. ✅ done has an [Undo] |
+| 🔐 **Allow / Deny** | the tool, what it's for, and the **whole** command / file change; [Allow] asks once more, [Deny] doesn't. Never "always allow". The PC's own dialog stays open: whoever answers first wins |
+| ❓ **Claude's choice questions** | the same way in: the options as buttons, + your own words |
+| 👽 **Lazer tab** | his one chat with its whole history, as on the PC, also while a lens is on (D-1131); text in and out, his Allow and question cards. He brings nothing up by himself there; name an item, also a hidden one, and he works on it |
+| 🧰 **Misc tab** | 💟 break · 👻 ghost · 📬 brain dump · 🔔 notifications + 🩺 test |
+
+## Who may do it
+
+| Lock | What it stops |
+|---|---|
+| An approved phone (D-1070) | strangers |
+| ⚙ 📱 Devices: **[May read and answer Claude]** per phone, **off** at first; the phone shows how to turn it on | an old tablet you once paired |
+| **Fingerprint / face** (or the phone's PIN) when the app opens, again after 15 min without use (D-1132) | someone holding your unlocked phone |
+
+- The fingerprint check is a passkey (WebAuthn): the phone signs a one-time number, the PC checks it. Your fingerprint never leaves the phone. Set up once per phone, the first time the app opens after the update.
+- The **server** holds the lock and the 15 minutes, not the page: while locked it sends no titles, tasks or replies and takes no actions.
+- One lock for the whole app, reading included. The buttons on a notification ([Seen], [Auto cont]) keep working without it (D-1133).
+- Lost the fingerprint setup → [Reset lock] on the PC in ⚙ 📱 Devices. A phone without any screen lock can't open the app until it has one.
+- Restarting VS-Stagent locks every phone. What you were typing is still there after unlocking.
+- Code: [phoneLock.ts](../server/phoneLock.ts) (the check), [phoneSession.ts](../server/phoneSession.ts) (read, recap, answer), [Lock.tsx](../web/phone/Lock.tsx), [SessionPage.tsx](../web/phone/SessionPage.tsx).
+- One message goes in once, also when the phone has to send it again: each carries its own number.
+- Notifications still never carry Claude's words (D-1086).
+
+## Spike: Allow / Deny from outside (2026-12-20) ✅
+Claude Code's `PermissionRequest` hook runs **next to** the host's dialog (VSCode's extension is such a host), the first answer wins. Tried with a real Claude (Haiku) and a stand-in host:
+
+| Case | Result |
+|---|---|
+| the hook says allow after 4 s, the dialog untouched | ran; the dialog was told "cancelled" |
+| the dialog answers while the hook still waits | ran at once |
+| the hook says deny, with a reason | not run, Claude reads the reason |
+| the hook has no opinion (`{}`) | the dialog decides as always |
+| a multiple-choice question | answered through `updatedInput.answers` |
+
+- **Not seen yet:** the real VSCode dialog closing by itself. First thing to check in 30c.
+- **Trap:** when the PC answers first, our waiting request is *not* closed. So the phone's card goes when the session moves on (a tool ran, Claude stopped, a new prompt), and a late tap says "already answered on the PC".
+- The hook waits 10 min by default; ours gets a long timeout, because you can be away for hours. VS-Stagent off or no phone may answer → an empty answer at once, nothing changes for Claude.
+- Needs the new hook: ❔ 🔧 Prerequisites → [Update], then restart open sessions.
+
+## Steps
+
+| Step | What | Your test |
+|---|---|---|
+| 30a ✅ built | 3 tabs (Lazer's hidden until 30d) + tasks | add, start, finish a task from the sofa |
+| 30b ✅ built | the fingerprint on opening, the switch, a session's page, answering | open the app, answer a finished session; wait 15 min, it asks again |
+| 30c | Allow / Deny + choice questions | allow one real command while VSCode shows its dialog |
+| 30d | 👽 Lazer | ask him something; name a hidden item |
+| 30e | 📖 Guide, quizzes | read it |
+
+Each step gets its tests in `npm test` (fake phone, stand-in session inbox, a software passkey) and is yours to try before the next one starts.
+
+## Not in Phase 30
+- Starting a new Claude session, or reopening a closed tab: easy to lose one you can't see (Q-MB1, Q-MB6).
+- The whole conversation, quick-reply buttons, Claude's words in a notification (Q-MB3…Q-MB5).
+- 🪬 Retrox, ⚙ Settings, 🧨 Danger zone, attachments.

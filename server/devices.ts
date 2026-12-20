@@ -21,6 +21,8 @@ export interface Device {
   addedAt: number;
   lastSeenAt?: number;
   push?: PushSub & { at: number }; // 🔔 its Web Push subscription (Phase 29c): where its notifications go
+  claude?: boolean; // 💬 [May read and answer Claude], off at first (D-1127)
+  lock?: { credentialId: string; publicKey: string; at: number }; // 🔐 its passkey: the public half only (D-1132)
 }
 
 export type PairStatus = 'waiting' | 'approved' | 'denied' | 'expired' | 'cancelled' | 'collected';
@@ -174,12 +176,29 @@ export function setPush(id: string, sub: PushSub | undefined, now = Date.now()):
   return true;
 }
 
+/** 💬 [May read and answer Claude] on the PC */
+export function setClaude(id: string, on: boolean): boolean {
+  return update(id, (d) => void (d.claude = on || undefined));
+}
+/** 🔐 its lock's key, or undefined = set it up again (server/phoneLock.ts) */
+export function setLockKey(id: string, lock: Device['lock']): boolean {
+  return update(id, (d) => void (d.lock = lock));
+}
+function update(id: string, change: (device: Device) => void): boolean {
+  const device = devices.find((x) => x.id === id);
+  if (!device) return false;
+  change(device);
+  save();
+  changed();
+  return true;
+}
+
 /** the devices that get notifications */
 export const pushDevices = (): (Device & { push: PushSub })[] => devices.filter((d): d is Device & { push: PushSub & { at: number } } => !!d.push);
 
 /** for the ⚙ 📱 Devices list (no hashes, no push keys) */
-export function devicesView(): { id: string; name: string; addedAt: number; lastSeenAt?: number; notifications: boolean }[] {
-  return devices.map(({ id, name, addedAt, lastSeenAt, push }) => ({ id, name, addedAt, lastSeenAt, notifications: !!push }));
+export function devicesView(): { id: string; name: string; addedAt: number; lastSeenAt?: number; notifications: boolean; claude: boolean; locked: boolean }[] {
+  return devices.map(({ id, name, addedAt, lastSeenAt, push, claude, lock }) => ({ id, name, addedAt, lastSeenAt, notifications: !!push, claude: !!claude, locked: !!lock }));
 }
 
 /** a short name from the browser when Tailscale doesn't say (iPhone / Android phone / …) */

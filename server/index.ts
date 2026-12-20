@@ -52,7 +52,8 @@ import { badgesExport, badgesImport, badgesSeen, badgesView, initBadges, onBadge
 import { emit } from './events.ts';
 import { checkNaps } from './naps.ts';
 import { initNotifier, notifierView, notifyStep, onNote } from './notifier.ts';
-import { answerPairing, devicesView, onDevicesChange, removeDevice, waitingRequest } from './devices.ts';
+import { answerPairing, devicesView, onDevicesChange, removeDevice, setClaude, waitingRequest } from './devices.ts';
+import { resetLock } from './phoneLock.ts';
 import { handlePhone, isPhoneRequest, phoneBroadcast, setPhoneHooks } from './phone.ts';
 import { initPush, pushLog } from './push.ts';
 import { SERVE_COMMAND, tailscaleView, turnOnServe } from './tailscale.ts';
@@ -144,7 +145,7 @@ onRetroxChange(() => {
 // 📱 the notifier (Phase 29a): where its notes go: your phones (29c, Web Push), and with 🚩 notifyTest this PC too
 initNotifier();
 initPush();
-setPhoneHooks({ snap: view, changed: () => scheduleRebuild(0) }); // 📱 the phone page reads the lens view (D-1087)
+setPhoneHooks({ snap: view, changed: () => scheduleRebuild(0), answered: dropDrafts }); // 📱 the phone page reads the lens view (D-1087)
 initCapped({ snap: getSnapshot, changed: () => scheduleRebuild(0) }); // ⛽ Auto continue's timer (Phase 29e); a missed reset is caught up
 onNote((n) => {
   if (!FEATURES.notifyTest) return;
@@ -217,6 +218,7 @@ function sendJson(res: http.ServerResponse, code: number, body: unknown): void {
 function readBody(req: http.IncomingMessage, max = 10_000): Promise<any> {
   return new Promise((resolve) => {
     let raw = '';
+    req.setEncoding('utf8'); // a letter cut in two between chunks stays whole
     req.on('data', (c) => (raw += c).length > max && req.destroy());
     req.on('end', () => {
       try {
@@ -371,6 +373,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       const op = url.pathname.slice('/api/devices/'.length);
       if (op === 'approve' || op === 'deny') return sendJson(res, 200, { ok: answerPairing(op === 'approve') });
       if (op === 'remove') return sendJson(res, 200, { ok: removeDevice(String(body.id ?? '')) });
+      if (op === 'claude') return sendJson(res, 200, { ok: setClaude(String(body.id ?? ''), body.on === true) });
+      if (op === 'reset-lock') return sendJson(res, 200, { ok: resetLock(String(body.id ?? '')) });
       if (op === 'serve') return sendJson(res, 200, await turnOnServe());
       return sendJson(res, 404, { error: 'not found' });
     }

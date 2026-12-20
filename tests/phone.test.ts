@@ -1,0 +1,299 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
+import type { AddressInfo } from 'node:net';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+import { openBrowser, skipPages, type Browser } from './browser.ts';
+import { standInSession } from './claudeStandIn.ts';
+import { QUIET_STATE, TestServer, until } from './helpers.ts';
+import { SoftPasskey } from './softPasskey.ts';
+
+// 📱 The phone app on a pretend Tailscale name, with one device already paired.
+const HOST = 'pc.example.ts.net';
+const KEY = 'test-device-key-0123456789';
+const COOKIE = `stagent_device=${KEY}`;
+const FOX = 'aaaaaaaa-0000-4000-8000-000000000001', OWL = 'aaaaaaaa-0000-4000-8000-000000000002';
+const FAR = Date.now() + 86_400_000;
+const server = new TestServer(
+  // OWL already has a current recap; FOX has none. Moma is off: no test starts a Claude run
+  { ...QUIET_STATE, sessions: { [OWL]: { recap: { lines: ['Tests pass', 'The page is live'], needsFromYou: 'Pick a colour', doneness: 'done', at: 1 }, recapOf: FAR } } },
+  { VS_STAGENT_PHONE_HOST: HOST },
+);
+const FULL_REPLY = `All **done**. ${'More words. '.repeat(500)}\n\n| File | Lines |\n|---|---|\n| a.ts | 3 |\n\nThe very end.`;
+
+const ask = (route: string, body?: object, headers: Record<string, string> = {}) =>
+  new Promise<{ status: number; body: any }>((resolve, reject) => {
+    const req = http.request(
+      { host: '127.0.0.1', port: server.port, path: route, method: body ? 'POST' : 'GET', headers: { host: HOST, origin: `https://${HOST}`, cookie: COOKIE, ...(body ? { 'content-type': 'application/json' } : {}), ...headers } },
+      (res) => {
+        let text = '';
+        res.on('data', (chunk) => (text += chunk)).on('end', () => resolve({ status: res.statusCode!, body: text.startsWith('{') ? JSON.parse(text) : text }));
+      },
+    );
+    req.on('error', reject).end(body && JSON.stringify(body));
+  });
+const act = async (body: object) => (await ask('/phone/api/act', body)).body;
+const taskOf = async (title: string) => (await ask('/phone/api/state')).body.tasks.find((t: any) => t.title === title);
+
+const finger = new SoftPasskey(HOST);
+const openLock = async (passkey = finger) => (await ask('/phone/api/lock/finish', passkey.answer((await ask('/phone/api/lock/start', {})).body))).body;
+const pcPage = (route: string, body: object) => server.post(route, body, { origin: server.url }); // the ⚙ page: a browser's Origin
+
+/** what `tailscale serve` does: https under the PC's private name. The certificate is made up for this run */
+function throwawayCertificate(): Buffer {
+  const script = `$rsa = [Security.Cryptography.RSA]::Create(2048)
+    $request = New-Object Security.Cryptography.X509Certificates.CertificateRequest('CN=${HOST}', $rsa, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
+    $certificate = $request.CreateSelfSigned([DateTimeOffset]::Now.AddDays(-1), [DateTimeOffset]::Now.AddDays(1))
+    [Convert]::ToBase64String($certificate.Export('Pfx', 'test'))`;
+  return Buffer.from(execFileSync('powershell.exe', ['-NoProfile', '-Command', script], { encoding: 'utf8', windowsHide: true }), 'base64');
+}
+let gateway: https.Server | undefined;
+async function openGateway(): Promise<number> {
+  gateway = https.createServer({ pfx: throwawayCertificate(), passphrase: 'test' }, (req, res) => {
+    const onward = http.request({ host: '127.0.0.1', port: server.port, path: req.url, method: req.method, headers: req.headers }, (answer) => (res.writeHead(answer.statusCode!, answer.headers), answer.pipe(res)));
+    onward.on('error', () => res.destroy());
+    res.on('close', () => onward.destroy());
+    req.pipe(onward);
+  });
+  await new Promise<void>((resolve) => gateway!.listen(0, '127.0.0.1', resolve));
+  return (gateway.address() as AddressInfo).port;
+}
+let fox: Awaited<ReturnType<typeof standInSession>>, owl: typeof fox;
+let page: Browser;
+
+before(async () => {
+  fs.writeFileSync(path.join(server.dataDir, 'devices.json'), JSON.stringify({ devices: [{ id: 'd1', name: 'Test phone', keyHash: crypto.createHash('sha256').update(KEY).digest('hex'), addedAt: 1 }] }));
+  fox = await standInSession(server, FOX, 'Fix the login', ['Looking at it.', FULL_REPLY]);
+  owl = await standInSession(server, OWL, 'Build the page', ['It is live.']);
+  await server.start();
+});
+after(async () => {
+  await page?.close();
+  gateway?.closeAllConnections();
+  gateway?.close();
+  await fox?.close();
+  await owl?.close();
+  await server.cleanUp();
+});
+
+test('only a paired phone, only from its own page, only its own routes', async () => {
+  assert.equal((await ask('/phone/api/state', undefined, { cookie: '' })).status, 401);
+  assert.equal((await ask('/phone/api/act', { action: 'task-add', text: 'x' }, { cookie: '' })).status, 401);
+  assert.equal((await ask('/phone/api/act', { action: 'task-add', text: 'x' }, { origin: 'https://evil.example' })).status, 403);
+  for (const route of ['/api/sessions', '/api/lazer', '/api/startup']) assert.equal((await ask(route)).status, 404, route);
+  for (const route of ['/api/quit', '/api/task/create', '/api/danger/clear']) assert.equal((await ask(route, {})).status, 404, route);
+});
+
+test('🔐 closed until your finger: nothing to read, nothing to do', async () => {
+  assert.deepEqual((await ask('/phone/api/me')).body, { paired: true, name: 'Test phone', lock: 'setup' });
+  const closed = async (lock: string) => {
+    for (const route of ['/phone/api/state', '/phone/api/events', '/phone/api/push', `/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`]) assert.deepEqual(await ask(route), { status: 423, body: { lock } }, route);
+    for (const route of ['/phone/api/here', '/phone/api/push', '/phone/api/push/test', '/phone/api/answer', '/phone/api/recap']) assert.equal((await ask(route, { id: FOX, text: 'x' })).status, 423, route);
+    for (const action of ['task-add', 'dump', 'ghost-start', 'cont-cancel', undefined]) assert.equal((await ask('/phone/api/act', { action, text: 'x' })).status, 423, action);
+    // the buttons on a notification still work
+    for (const action of ['seen', 'cont']) assert.equal((await ask('/phone/api/act', { action, id: 'gone' })).status, 400);
+  };
+  await closed('setup');
+  assert.equal((await ask('/phone/api/lock/start', {}, { cookie: '' })).status, 401);
+  assert.deepEqual(await openLock(), { ok: true });
+  assert.equal((await ask('/phone/api/state')).status, 200);
+
+  // a restart locks it again; another finger doesn't open it
+  await server.kill();
+  await server.start();
+  await closed('locked');
+  assert.equal((await openLock(new SoftPasskey(HOST, finger.credentialId))).ok, false);
+  await closed('locked');
+  assert.deepEqual(await openLock(), { ok: true });
+});
+
+const sessionOf = async (id: string) => (await ask(`/phone/api/session?id=${id}`)).body;
+const answer = (id: string, text: string, messageId: string) => ask('/phone/api/answer', { id, text, messageId });
+
+test('💬 only a phone you allowed reads and answers Claude', async () => {
+  for (const route of [`/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`]) assert.equal((await ask(route)).status, 403);
+  assert.equal((await answer(FOX, 'Hello', 'message-000')).status, 403);
+  assert.equal((await server.post('/api/devices/claude', { id: 'd1', on: true })).error, 'Only the ⚙ page can do that.');
+  assert.deepEqual(await pcPage('/api/devices/claude', { id: 'd1', on: true }), { ok: true });
+  assert.equal((await ask(`/phone/api/session?id=${FOX}`)).status, 200);
+  assert.ok(!JSON.stringify(await server.get('/api/devices')).includes('publicKey'));
+});
+
+test('🌰 the recap when it is current, else the first words; the full reply is whole', async () => {
+  await server.post('/hook', { hook_event_name: 'Stop', session_id: FOX, last_assistant_message: FULL_REPLY });
+  await until('it finished', async () => (await ask('/phone/api/state')).body.waiting.some((w: any) => w.id === FOX));
+  assert.deepEqual((await sessionOf(OWL)).recap, { lines: ['Tests pass', 'The page is live'], needsFromYou: 'Pick a colour' });
+  const session = await sessionOf(FOX);
+  assert.equal(session.recap, undefined);
+  assert.match(session.short, /^All done\. More words.*(More|words\.)…$/);
+  assert.ok(session.canRecap && !session.closed);
+  assert.equal((await ask(`/phone/api/reply?id=${FOX}`)).body.reply, FULL_REPLY.trim());
+  assert.equal((await ask('/phone/api/session?id=nope')).status, 404);
+});
+
+test('📨 your words reach Claude once, every letter whole', async () => {
+  const words = `Ừ, làm tiếp đi nhé 🦊 ${'ế'.repeat(15_000)}`;
+  const [first, again] = await Promise.all([answer(FOX, words, 'message-001'), answer(FOX, words, 'message-001')]);
+  assert.ok(first.body.ok && again.body.ok);
+  assert.match(first.body.message, /^📨 Sent to /);
+  await until('it arrives', () => fox.inbox().length);
+  assert.deepEqual(fox.inbox(), [words]);
+  assert.equal((await answer(FOX, '   ', 'message-002')).body.ok, false);
+});
+
+test('its tab is closed: your words wait in its 💬 box on the PC', async () => {
+  await owl.close();
+  const r = await answer(OWL, 'Blue, please', 'message-003');
+  assert.ok(r.body.kept, JSON.stringify(r.body));
+  assert.match(r.body.message, /tab is closed on the PC\. Your words wait there/);
+  await until('kept', async () => (await sessionOf(OWL)).draft === 'Blue, please');
+  assert.ok((await sessionOf(OWL)).closed);
+});
+
+test('📝 add with a date, start, tick a step, done, undo', async () => {
+  const added = await act({ action: 'task-add', text: 'Call the dentist tomorrow 9am' });
+  assert.match(added.message, /Added: Call the dentist · due .*09:00/);
+  const { id } = await until('it shows', () => taskOf('Call the dentist'));
+  await server.post('/api/task/sub', { id, op: 'add', title: 'Find the number' });
+  const step = (await until('the step shows', async () => (await taskOf('Call the dentist')).steps[0])).id;
+
+  await act({ action: 'task-start', id });
+  await until('doing', async () => (await taskOf('Call the dentist')).doing);
+  await act({ action: 'step', id, step, done: true });
+  await act({ action: 'step', id, step, done: true }); // a repeated tap doesn't untick it
+  await until('ticked', async () => (await taskOf('Call the dentist')).steps[0].done);
+
+  const done = await act({ action: 'task-done', id });
+  assert.deepEqual(done.undo, { action: 'task-reopen', id });
+  await until('gone from the list', async () => !(await taskOf('Call the dentist')));
+  assert.equal((await act({ action: 'task-done', id })).ok, true); // twice = still one win
+  assert.equal((await server.get('/api/pond')).wins.length, 1);
+  await act(done.undo);
+  await until('back', () => taskOf('Call the dentist'));
+  assert.equal((await server.get('/api/pond')).wins.length, 0);
+});
+
+test('a blocked task says why it can’t start; nonsense is refused kindly', async () => {
+  await act({ action: 'task-add', text: 'Send the parcel after "the box arrives"' });
+  const task = await until('it shows', () => taskOf('Send the parcel'));
+  assert.ok(task.blocked);
+  assert.match((await act({ action: 'task-start', id: task.id })).message, /still waiting/);
+  for (const body of [{ action: 'task-add', text: '  ' }, { action: 'task-done', id: 'nope' }, { action: 'step', id: task.id, step: 'nope' }, { action: 'toString' }]) {
+    const answer = await act(body);
+    assert.ok(answer.ok === false && answer.message, JSON.stringify(body));
+  }
+});
+
+test('🕶️ a task your lens hides can’t be seen or touched', async () => {
+  await act({ action: 'task-add', text: 'Secret plan #private' });
+  const { id } = await until('it shows', () => taskOf('Secret plan'));
+  const { tags } = await server.get('/api/sessions');
+  assert.ok(tags.some((t: any) => t.name === 'private'));
+  await server.post('/api/lens', { op: 'set', name: 'Public', expr: 'NOT private' });
+  await server.post('/api/lens', { op: 'switch', name: 'Public' });
+  await until('hidden', async () => !(await taskOf('Secret plan')));
+  assert.equal((await act({ action: 'task-done', id })).ok, false);
+  await server.post('/api/lens', { op: 'switch', lens: null });
+  await until('back', () => taskOf('Secret plan'));
+});
+
+test('the app: finger, tabs, a task, answer a session, reset the lock', { skip: skipPages }, async () => {
+  const shot = async (name: string) => process.env.SHOTS && (await page.screenshot(path.join(process.env.SHOTS, `phone-${name}.png`)));
+  const type = (selector: string, text: string) =>
+    page.run(`(() => {
+      const box = document.querySelector(${JSON.stringify(selector)});
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(box), 'value').set.call(box, ${JSON.stringify(text)});
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+  await pcPage('/api/devices/reset-lock', { id: 'd1' });
+  await pcPage('/api/devices/claude', { id: 'd1', on: false });
+  const port = await openGateway();
+  page = await openBrowser(path.join(server.dir, 'edge'), [`--host-resolver-rules=MAP ${HOST}:443 127.0.0.1:${port}`, '--ignore-certificate-errors']);
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await page.send('WebAuthn.enable');
+  const sensor = (await page.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } })).result.authenticatorId;
+  const url = `https://${HOST}/`;
+  await page.send('Network.setCookie', { name: 'stagent_device', value: KEY, url });
+  await page.send('Page.navigate', { url });
+
+  // 🔐 set it up; a wrong finger stays outside; the right one is asked for by itself
+  await page.shows('Lock this app');
+  await shot('lock');
+  await page.click('Set up the lock');
+  await page.shows('WAITING FOR YOU');
+  await server.kill();
+  await page.send('WebAuthn.setUserVerified', { authenticatorId: sensor, isUserVerified: false });
+  await server.start();
+  await page.shows('Locked');
+  await page.hides('WAITING FOR YOU');
+  await until('[Unlock]', () => page.run(`[...document.querySelectorAll('button')].some((b) => b.innerText === 'Unlock' && !b.disabled)`));
+  await page.click('Unlock');
+  await page.shows('Not unlocked');
+  await page.send('WebAuthn.setUserVerified', { authenticatorId: sensor, isUserVerified: true });
+  await page.send('Page.reload');
+  await page.shows('WAITING FOR YOU');
+
+  // 📝 a task
+  await type('.add-task input', 'Buy milk');
+  await until('[+ Add] wakes up', () => page.run(`!document.querySelector('.add-task button').disabled`));
+  await page.click('+ Add', '.add-task');
+  await page.shows('Added: Buy milk');
+  const { id } = await until('it is on the PC', () => taskOf('Buy milk'));
+  const row = `#item-${id}`;
+  await until('its row', () => page.run(`!!document.querySelector('${row}')`));
+  await page.click('Buy milk', row);
+  await until('its buttons', () => page.run(`document.querySelector('${row}').innerText.includes('Start')`));
+  await page.click('Start', row);
+  await page.shows('DOING NOW');
+  await shot('queue');
+  await page.click('Done', row);
+  await page.shows('Done: Buy milk');
+  await page.click('Undo', '.toast');
+  await until('back', () => page.run(`!!document.querySelector('${row}')`));
+
+  // 💬 a session's page: the PC must allow it first, then read and answer. What you type survives going back
+  await page.click('Fix the login', `#item-${FOX}`);
+  await page.shows('Your PC doesn’t let this phone do that yet');
+  await shot('not-allowed');
+  await pcPage('/api/devices/claude', { id: 'd1', on: true });
+  await page.shows('YOUR ANSWER');
+  await page.click('Full reply');
+  await page.shows('The very end.');
+  await page.click('Hide the full reply');
+  await shot('session');
+  await type('textarea', 'Yes, go on');
+  await page.run('history.back()');
+  await page.shows('WAITING FOR YOU');
+  await page.click('Fix the login', `#item-${FOX}`);
+  await page.shows('YOUR ANSWER');
+  assert.equal(await page.run(`document.querySelector('textarea').value`), 'Yes, go on');
+  await page.click('Send');
+  await page.shows('Sent to');
+  await until('it arrives', () => fox.inbox().includes('Yes, go on'));
+  assert.equal(await page.run(`document.querySelector('textarea').value`), '');
+
+  // 🧰 the notifications line is on top
+  await page.click('Misc', '.tabs');
+  await page.shows('BRAIN DUMP');
+  await page.hides('YOUR ANSWER');
+  assert.ok(await page.run(`document.body.innerText.indexOf('Test connection') < document.body.innerText.indexOf('BREAK')`));
+  await shot('misc');
+  assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true); // nothing sticks out
+
+  // [Reset lock] on the PC closes the open app at once; a notification's tap waits behind the lock
+  await type('textarea', 'A half-typed thought');
+  await pcPage('/api/devices/reset-lock', { id: 'd1' });
+  await page.shows('Lock this app');
+  await page.click('Set up the lock');
+  await page.shows('WAITING FOR YOU');
+  await page.click('Misc', '.tabs');
+  assert.equal(await page.run(`document.querySelector('textarea').value`), 'A half-typed thought');
+  await page.send('Page.navigate', { url: `${url}?item=${FOX}` });
+  await page.shows('YOUR ANSWER');
+  assert.equal(await page.run('location.search'), '');
+  assert.deepEqual(page.errors, []);
+});

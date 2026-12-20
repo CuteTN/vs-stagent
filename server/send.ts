@@ -16,7 +16,7 @@ interface Inbox {
   token: string;
 }
 
-function inboxOf(sessionId: string): Inbox | { error: string } {
+function inboxOf(sessionId: string): Inbox | { error: string; closed?: boolean } {
   let names: string[];
   try {
     names = fs.readdirSync(SESSIONS_DIR);
@@ -42,15 +42,15 @@ function inboxOf(sessionId: string): Inbox | { error: string } {
       return { error: "Can't read this session's inbox key." };
     }
   }
-  return { error: "That session isn't running right now. Use 💬 Prefill: it reopens the session with your text." };
+  return { error: "That session isn't running right now. Use 💬 Prefill: it reopens the session with your text.", closed: true };
 }
 
-export function sendToSession(sessionId: string, text: string): Promise<{ ok: boolean; message: string }> {
+export function sendToSession(sessionId: string, text: string): Promise<{ ok: boolean; message: string; closed?: boolean }> {
   const body = text.trim();
   if (!body) return Promise.resolve({ ok: false, message: 'Nothing to send.' });
   if (body.length > 20_000) return Promise.resolve({ ok: false, message: 'Too long (max 20,000 characters).' });
   const inbox = inboxOf(sessionId);
-  if ('error' in inbox) return Promise.resolve({ ok: false, message: inbox.error });
+  if ('error' in inbox) return Promise.resolve({ ok: false, message: inbox.error, closed: inbox.closed });
   return new Promise((resolve) => {
     let done = false;
     const finish = (ok: boolean, message: string) => (done ? undefined : ((done = true), resolve({ ok, message })));

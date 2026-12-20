@@ -1,6 +1,9 @@
 import { StrictMode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './phone.css';
+import { api, post, useKept, type Me } from './api.ts';
+import { Lock } from './Lock.tsx';
+import { SessionPage } from './SessionPage.tsx';
 import { CAP_WORD, capLine, resetWords } from '../../shared/capped.ts';
 import type { CappedView } from '../../shared/types.ts';
 
@@ -8,17 +11,11 @@ import type { CappedView } from '../../shared/types.ts';
 // notifications (29c: a service worker + Web Push), then your queue and 5 actions (29d, D-1076). Talks only to
 // /phone/api/* (the phone's own door, D-1080): it can't reach anything else on the PC.
 
-type Me = { paired: false } | { paired: true; name: string };
 type Step = { kind: 'idle' } | { kind: 'asking' } | { kind: 'waiting'; id: string; code: string; until: number } | { kind: 'done'; name: string } | { kind: 'error'; message: string };
 
 const isIos = /iPhone|iPad/.test(navigator.userAgent);
 const installed = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 const POLL_MS = 2000, TTL_MS = 2 * 60_000;
-
-async function api<T>(path: string, post = false): Promise<{ status: number; body: T }> {
-  const r = await fetch(path, { method: post ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store', headers: post ? { 'content-type': 'application/json' } : {}, body: post ? '{}' : undefined });
-  return { status: r.status, body: await r.json().catch(() => ({}) as T) };
-}
 
 const STATUS_TEXT: Record<string, string> = {
   denied: 'Your PC said no. If that was you by mistake, ask again.',
@@ -36,7 +33,7 @@ function Pair({ onPaired }: { onPaired: (name: string) => void }) {
   const ask = async () => {
     setStep({ kind: 'asking' });
     try {
-      const r = await api<{ id?: string; code?: string; error?: string }>('/phone/api/pair', true);
+      const r = await api<{ id?: string; code?: string; error?: string }>('/phone/api/pair', {});
       if (r.status !== 200 || !r.body.id) return setStep({ kind: 'error', message: r.body.error ?? 'The PC didn’t answer. Is VS-Stagent running?' });
       const id = r.body.id;
       setStep({ kind: 'waiting', id, code: r.body.code!, until: Date.now() + TTL_MS });
@@ -88,14 +85,10 @@ const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Noti
 
 const swReady = canPush ? navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready) : Promise.resolve(undefined);
 
-async function post<T = { ok?: boolean; message?: string; error?: string }>(path: string, body: unknown): Promise<{ status: number; body: T }> {
-  const r = await fetch(path, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  return { status: r.status, body: await r.json().catch(() => ({}) as T) };
-}
-
 type NotifyState = 'checking' | 'unsupported' | 'install-first' | 'blocked' | 'off' | 'on' | 'busy';
 
-function Notify({ say, link }: { say: (m: string, bad?: boolean) => void; link: Link }) {
+/** setupOnly = on the Queue tab: just the card that gets them switched on; the rest is in Misc */
+function Notify({ say, link, setupOnly }: { say: (m: string, bad?: boolean) => void; link: Link; setupOnly?: boolean }) {
   const [st, setSt] = useState<NotifyState>('checking');
   const look = async () => {
     if (isIos && !installed) return setSt('install-first');
@@ -138,6 +131,7 @@ function Notify({ say, link }: { say: (m: string, bad?: boolean) => void; link: 
   };
   const conn = useConnTest(st === 'on', link);
 
+  if (setupOnly && (st === 'on' || st === 'checking')) return null;
   if (st === 'on')
     return (
       <div className="notify-on small">
@@ -291,14 +285,77 @@ function ConnRows({ rows }: { rows: ConnRow[] }) {
   );
 }
 
-// ---- 29d: your queue + the 5 actions -------------------------------------------------------------------------------
+// ---- 29d + 30a: your queue, tasks + the actions -------------------------------------------------------------------------------
+interface PhoneTask {
+  id: string;
+  title: string;
+  doing: boolean;
+  due?: string;
+  blocked?: string;
+  steps: { id: string; title: string; done: boolean; blocks: boolean }[];
+}
+type Act = (body: Record<string, unknown>, then?: () => void) => Promise<void>;
+
+/** 📝 one task: a tap opens its steps and buttons; the one you're doing is always open */
+function TaskRow({ t, focus, busy, act }: { t: PhoneTask; focus: boolean; busy: boolean; act: Act }) {
+  const [tapped, setTapped] = useState(false);
+  const open = t.doing || tapped || focus;
+  const done = t.steps.filter((s) => s.done).length;
+  return (
+    <li id={`item-${t.id}`} className={`task ${focus ? 'focus' : ''}`}>
+      <button className="task-head" aria-expanded={open} disabled={t.doing} onClick={() => setTapped(!open)}>
+        <span className="clip">📝 {t.title}</span>
+        <span className="muted small">
+          {[t.due && `due ${t.due}`, t.steps.length > 0 && `${done}/${t.steps.length} steps`].filter(Boolean).join(' · ')}
+        </span>
+        {t.blocked && <span className="small cap-text">🚧 waits: {t.blocked}</span>}
+      </button>
+      {open && (
+        <>
+          {t.steps.map((s) => (
+            <label key={s.id} className={`step ${s.done ? 'done' : ''}`}>
+              <input type="checkbox" checked={s.done} disabled={busy} onChange={(e) => act({ action: 'step', id: t.id, step: s.id, done: e.target.checked })} />
+              <span>
+                {s.blocks ? '🚧 ' : ''}
+                {s.title}
+              </span>
+            </label>
+          ))}
+          <div className="chips">
+            <button className="pill" disabled={busy} onClick={() => act({ action: 'task-done', id: t.id })}>
+              ✓ Done
+            </button>
+            {t.doing ? (
+              <button className="pill" disabled={busy} onClick={() => act({ action: 'pause', id: t.id })}>
+                ⏸ Pause
+              </button>
+            ) : (
+              !t.blocked && (
+                <button className="pill" disabled={busy} onClick={() => act({ action: 'task-start', id: t.id })}>
+                  ▶ Start
+                </button>
+              )
+            )}
+          </div>
+        </>
+      )}
+    </li>
+  );
+}
+
+type Tab = 'queue' | 'misc'; // 👽 Lazer's comes with Phase 30d (D-1129)
+const TABS: [Tab, string, string][] = [
+  ['queue', '📋', 'Queue'],
+  ['misc', '🧰', 'Misc'],
+];
+
 interface View {
   waiting: { id: string; emoji: string; name: string; what: string; title: string; since: number }[];
   reminders: { id: string; title: string }[];
   capped?: { id: string; emoji: string; name: string; title: string; c: CappedView }[]; // ⛽ Phase 29e
   sessions?: { id: string; emoji: string; name: string; title: string; icon: string; word: string; since?: number }[]; // every live session + its state
   next: { id: string; kind: 'session' | 'task'; label: string; state: string; due?: string }[];
-  doing: { id: string; title: string }[];
+  tasks: PhoneTask[]; // 📝 every open task (Phase 30a)
   bank: number;
   brk: { until: number; min: number } | null;
   ghost: { start: number } | null;
@@ -318,7 +375,7 @@ const mins = (t: number) => {
 const DEAD_MS = 50_000, FRESH_MS = 25_000, GRACE_MS = 8_000, RETRY_MS = 10_000;
 type Link = { down: number | null; lastAt: number };
 
-function useLive(onGone: () => void): { view: View | null; link: Link } {
+function useLive(onGone: () => void, onLocked: () => void): { view: View | null; link: Link } {
   const [view, setView] = useState<View | null>(null);
   const [link, setLink] = useState<Link>({ down: null, lastAt: 0 });
   useEffect(() => {
@@ -338,11 +395,12 @@ function useLive(onGone: () => void): { view: View | null; link: Link } {
       es = new EventSource('/phone/api/events');
       es.addEventListener('view', (e) => (setView(JSON.parse((e as MessageEvent).data)), alive()));
       es.addEventListener('ping', alive);
+      es.addEventListener('locked', () => (es?.close(), onLocked())); // 🔐 15 min without use, or reset on the PC
       es.onerror = () => {
         lost();
         // removed on the PC? then this phone isn't paired any more
         api<Me>('/phone/api/me')
-          .then((r) => !r.body.paired && (es?.close(), onGone()))
+          .then((r) => (!r.body.paired ? (es?.close(), onGone()) : r.body.lock !== 'open' && (es?.close(), onLocked())))
           .catch(() => undefined);
       };
     };
@@ -395,35 +453,98 @@ function LinkNote({ link }: { link: Link }) {
   );
 }
 
-function Home({ name, onGone }: { name: string; onGone: () => void }) {
-  const { view, link } = useLive(onGone);
-  const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
-  const [focus, setFocus] = useState<string | null>(new URLSearchParams(location.search).get('item'));
-  const [dump, setDump] = useState('');
-  const [why, setWhy] = useState('');
+// 🔐 the lock's clock (D-1132): a touch or a key tells the PC you're here, at most once a minute. Back in front after
+// 15 min: locked at once, before the PC says so
+const LOCK_AFTER_MS = 15 * 60_000, HERE_MS = 60_000;
+function useLockClock(onLocked: () => void, onGone: () => void): void {
+  useEffect(() => {
+    let lastUse = Date.now(), lastTold = 0;
+    const used = () => {
+      const now = Date.now();
+      if (now - lastUse > LOCK_AFTER_MS) return onLocked();
+      lastUse = now;
+      if (now - lastTold < HERE_MS) return;
+      lastTold = now;
+      void post('/phone/api/here', {}).then(
+        (r) => (r.status === 423 ? onLocked() : r.status === 401 && onGone()),
+        () => (lastTold = 0),
+      );
+    };
+    const back = () => document.visibilityState === 'visible' && used();
+    used();
+    document.addEventListener('pointerdown', used);
+    document.addEventListener('keydown', used);
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      document.removeEventListener('pointerdown', used);
+      document.removeEventListener('keydown', used);
+      document.removeEventListener('visibilitychange', back);
+    };
+  }, []);
+}
+
+/** a session's page is a step in the browser's history: the phone's Back button returns to the list */
+function useSessionPage(): [string | null, (id: string) => void] {
+  const [session, setSession] = useState<string | null>(() => history.state?.session ?? null);
+  useEffect(() => {
+    const moved = () => (setSession(history.state?.session ?? null), window.scrollTo(0, 0));
+    window.addEventListener('popstate', moved);
+    return () => window.removeEventListener('popstate', moved);
+  }, []);
+  const open = (id: string) => {
+    if (history.state?.session) history.replaceState({ session: id }, '');
+    else history.pushState({ session: id }, '');
+    setSession(id);
+    window.scrollTo(0, 0);
+  };
+  return [session, open];
+}
+
+/** what a tap on a notification asked for */
+type Wanted = { item: string | null };
+
+function Home({ name, wanted, onHandled, onGone, onLocked }: { name: string; wanted: Wanted | null; onHandled: () => void; onGone: () => void; onLocked: () => void }) {
+  const { view, link } = useLive(onGone, onLocked);
+  useLockClock(onLocked, onGone);
+  const [session, openSession] = useSessionPage();
+  const [tab, setTab] = useState<Tab>('queue');
+  const [toast, setToast] = useState<{ text: string; bad?: boolean; undo?: Record<string, unknown> } | null>(null);
+  const [focus, setFocus] = useState<string | null>(null);
+  const [dump, setDump] = useKept('dump');
+  const [why, setWhy] = useKept('ghost');
+  const [newTask, setNewTask] = useKept('task');
+  const [restOpen, setRestOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const toastTimer = useRef<number | undefined>(undefined);
-  const say = (text: string, bad = false) => {
-    setToast({ text, bad });
+  const say = (text: string, bad = false, undo?: Record<string, unknown>) => {
+    setToast({ text, bad, undo });
     clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 4000);
+    toastTimer.current = window.setTimeout(() => setToast(null), undo ? 8000 : 4000);
   };
   useEffect(() => {
-    // a tap on a notification while the app is open: the service worker says which item
-    const onMsg = (e: MessageEvent) => e.data?.type === 'open' && setFocus(e.data.item ?? null);
-    navigator.serviceWorker?.addEventListener('message', onMsg);
-    return () => navigator.serviceWorker?.removeEventListener('message', onMsg);
-  }, []);
+    // a tap on a notification: a session that waits opens its page, anything else is marked in the list
+    if (!view || !wanted) return;
+    onHandled();
+    setTab('queue');
+    setFocus(wanted.item);
+    if (view.waiting.some((w) => w.id === wanted.item)) openSession(wanted.item!);
+    else if (history.state?.session) history.back();
+  }, [wanted, !!view]);
   useEffect(() => {
-    if (focus && view) document.getElementById(`item-${focus}`)?.scrollIntoView({ block: 'center' });
-  }, [focus, !!view]);
+    if (focus && view && !session) document.getElementById(`item-${focus}`)?.scrollIntoView({ block: 'center' });
+  }, [focus, !!view, session]);
 
-  const act = async (body: Record<string, unknown>, then?: () => void) => {
+  const onStatus = (status: number) => {
+    if (status === 401) onGone();
+    if (status === 423) onLocked();
+    return status === 401 || status === 423;
+  };
+  const act: Act = async (body, then) => {
     setBusy(true);
     try {
-      const r = await post('/phone/api/act', body);
-      if (r.status === 401) return onGone();
-      if (r.body.ok) (then?.(), r.body.message && say(r.body.message));
+      const r = await post<{ ok?: boolean; message?: string; undo?: Record<string, unknown> }>('/phone/api/act', body);
+      if (onStatus(r.status)) return;
+      if (r.body.ok) (then?.(), r.body.message && say(r.body.message, false, r.body.undo));
       else say(r.body.message ?? 'That didn’t work.', true);
     } catch {
       say('Can’t reach your PC (Tailscale off?)', true);
@@ -433,14 +554,30 @@ function Home({ name, onGone }: { name: string; onGone: () => void }) {
   };
 
   const v = view;
+  const tasks = v?.tasks ?? [];
+  const restTasks = tasks.filter((t) => !t.doing && !v?.next.some((i) => i.id === t.id));
+  const waitingCount = v ? v.waiting.length + v.reminders.length : 0;
+  const taskRow = (t: PhoneTask) => <TaskRow key={t.id} t={t} focus={focus === t.id} busy={busy} act={act} />;
   const chips = v ? [...new Set([5, 10, 15, v.bank])].filter((m) => m >= 1 && m <= v.bank).sort((a, b) => a - b) : [];
   return (
     <>
       <LinkNote link={link} />
-      <Notify say={say} link={link} />
+      {tab === 'queue' && !session && <Notify say={say} link={link} setupOnly />}
       {!v ? (
         <p className="muted">Loading your queue…</p>
-      ) : (
+      ) : session ? (
+        <SessionPage
+          key={session}
+          id={session}
+          row={v.sessions?.find((s) => s.id === session)}
+          changed={v}
+          waits={v.waiting.some((w) => w.id === session)}
+          say={say}
+          onBack={() => history.back()}
+          onSeen={() => act({ action: 'seen', id: session })}
+          onStatus={onStatus}
+        />
+      ) : tab === 'queue' ? (
         <>
           <section className="card">
             <h2>Waiting for you</h2>
@@ -448,13 +585,13 @@ function Home({ name, onGone }: { name: string; onGone: () => void }) {
             <ul className="rows">
               {v.waiting.map((w) => (
                 <li key={w.id} id={`item-${w.id}`} className={focus === w.id ? 'focus' : ''}>
-                  <div className="row-main">
+                  <button className="row-main row-open" onClick={() => openSession(w.id)}>
                     <b>
                       {w.emoji} {w.name}
                     </b>{' '}
                     {w.what} <span className="muted">· {mins(w.since)}</span>
-                    <div className="muted small clip">{w.title}</div>
-                  </div>
+                    <span className="muted small clip">{w.title}</span>
+                  </button>
                   <button className="pill" disabled={busy} onClick={() => act({ action: 'seen', id: w.id })}>
                     👁️ Seen
                   </button>
@@ -477,14 +614,14 @@ function Home({ name, onGone }: { name: string; onGone: () => void }) {
                   const { text, button } = capLine(x.c);
                   return (
                     <li key={x.id} id={`item-${x.id}`} className={focus === x.id ? 'focus' : ''}>
-                      <div className="row-main">
+                      <button className="row-main row-open" onClick={() => openSession(x.id)}>
                         <b>
                           {x.emoji} {x.name}
                         </b>{' '}
                         <span className="muted">· {resetWords(x.c)}</span>
-                        <div className="muted small clip">{x.title}</div>
-                        {text && <div className="small cap-text">{text}</div>}
-                      </div>
+                        <span className="muted small clip">{x.title}</span>
+                        {text && <span className="small cap-text block">{text}</span>}
+                      </button>
                       {(button === 'auto' || button === 'now') && (
                         <button className="pill" disabled={busy} onClick={() => act({ action: 'cont', id: x.id })}>
                           {button === 'now' ? (
@@ -509,6 +646,60 @@ function Home({ name, onGone }: { name: string; onGone: () => void }) {
             </section>
           )}
 
+          {tasks.some((t) => t.doing) && (
+            <section className="card">
+              <h2>Doing now</h2>
+              <ul className="rows">{tasks.filter((t) => t.doing).map(taskRow)}</ul>
+            </section>
+          )}
+
+          {v.next.length > 0 && (
+            <section className="card">
+              <h2>Up next</h2>
+              <ul className="rows">
+                {v.next.map((i) => {
+                  const task = tasks.find((t) => t.id === i.id);
+                  return task ? (
+                    taskRow(task)
+                  ) : (
+                    <li key={i.id} id={`item-${i.id}`} className={focus === i.id ? 'focus' : ''}>
+                      <button className="row-main row-open" onClick={() => openSession(i.id)}>
+                        <span className="clip">
+                          {i.label}
+                          {i.due && <span className="muted small"> · due {i.due}</span>}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
+          <section className="card">
+            <h2>Tasks</h2>
+            <form
+              className="add-task"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (newTask.trim()) void act({ action: 'task-add', text: newTask }, () => setNewTask(''));
+              }}
+            >
+              <input className="field" aria-label="New task" placeholder="Call mum fri 9am" value={newTask} maxLength={200} enterKeyHint="done" onChange={(e) => setNewTask(e.target.value)} />
+              <button className="pill" disabled={busy || !newTask.trim()}>
+                + Add
+              </button>
+            </form>
+            {restTasks.length > 0 && (
+              <details open={restOpen || restTasks.some((t) => t.id === focus)} onToggle={(e) => setRestOpen(e.currentTarget.open)}>
+                <summary>
+                  {restTasks.length} more {restTasks.length === 1 ? 'task' : 'tasks'}
+                </summary>
+                <ul className="rows">{restTasks.map(taskRow)}</ul>
+              </details>
+            )}
+          </section>
+
           {!!v.sessions?.length && (
             // 📱 every open session and what it's doing, in the PC card's words
             <section className="card">
@@ -516,12 +707,12 @@ function Home({ name, onGone }: { name: string; onGone: () => void }) {
               <ul className="rows">
                 {v.sessions.map((x) => (
                   <li key={x.id} className={focus === x.id ? 'focus' : ''}>
-                    <div className="row-main">
+                    <button className="row-main row-open" onClick={() => openSession(x.id)}>
                       <b>
                         {x.emoji} {x.name}
                       </b>
-                      <div className="muted small clip">{x.title}</div>
-                    </div>
+                      <span className="muted small clip">{x.title}</span>
+                    </button>
                     <span className="state-chip">
                       {x.icon} {x.word}
                       {x.since ? <span className="muted"> · {mins(x.since)}</span> : null}
@@ -532,22 +723,10 @@ function Home({ name, onGone }: { name: string; onGone: () => void }) {
             </section>
           )}
 
-          {v.doing.length > 0 && (
-            <section className="card">
-              <h2>Doing now</h2>
-              <ul className="rows">
-                {v.doing.map((t) => (
-                  <li key={t.id} id={`item-${t.id}`} className={focus === t.id ? 'focus' : ''}>
-                    <div className="row-main clip">📝 {t.title}</div>
-                    <button className="pill" disabled={busy} onClick={() => act({ action: 'pause', id: t.id })}>
-                      ⏸ Pause
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
+        </>
+      ) : (
+        <>
+          <Notify say={say} link={link} />
           <section className="card">
             <h2>💟 Break</h2>
             {v.brk ? (
@@ -610,27 +789,30 @@ function Home({ name, onGone }: { name: string; onGone: () => void }) {
             </div>
           </section>
 
-          {v.next.length > 0 && (
-            <section className="card">
-              <h2>Up next</h2>
-              <ul className="rows">
-                {v.next.map((i) => (
-                  <li key={i.id} id={`item-${i.id}`} className={focus === i.id ? 'focus' : ''}>
-                    <div className="row-main clip">
-                      {i.label}
-                      {i.due && <span className="muted small"> · due {i.due}</span>}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
           <p className="foot">
             This phone is <b>{name}</b> on your PC’s ⚙ 📱 Devices list. Everything else stays on the PC.
           </p>
         </>
       )}
-      {toast && <div className={`toast ${toast.bad ? 'bad' : ''}`}>{toast.text}</div>}
+      {toast && (
+        <div className={`toast ${toast.bad ? 'bad' : ''}`} role="status">
+          <span>{toast.text}</span>
+          {toast.undo && (
+            <button className="link" onClick={() => (setToast(null), void act(toast.undo!))}>
+              Undo
+            </button>
+          )}
+        </div>
+      )}
+      <nav className="tabs">
+        {TABS.map(([id, icon, word]) => (
+          <button key={id} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => (session && history.back(), setTab(id), window.scrollTo(0, 0))}>
+            <span className="tab-icon">{icon}</span> {word}
+            {id === 'queue' && !!waitingCount && <span className="tab-count">{waitingCount}</span>}
+            {id === 'misc' && (v?.ghost || v?.brk) && <span className="tab-dot" aria-label={v.ghost ? 'a ghost is here' : 'on a break'} />}
+          </button>
+        ))}
+      </nav>
     </>
   );
 }
@@ -672,11 +854,23 @@ function InstallButton() {
 function PhoneApp() {
   const [me, setMe] = useState<Me | null>(null);
   const [err, setErr] = useState('');
+  const [wanted, setWanted] = useState<Wanted | null>(() => {
+    const item = new URLSearchParams(location.search).get('item');
+    return item ? { item } : null;
+  });
   useEffect(() => {
+    // the app is already open: the service worker says which notification you tapped. Kept here, so it outlives the lock
+    const onMsg = (e: MessageEvent) => e.data?.type === 'open' && setWanted({ item: e.data.item ?? null });
+    navigator.serviceWorker?.addEventListener('message', onMsg);
+    if (location.search) history.replaceState(history.state, '', '/'); // a reload doesn't open it again
+    return () => navigator.serviceWorker?.removeEventListener('message', onMsg);
+  }, []);
+  const look = () =>
     api<Me>('/phone/api/me')
       .then((r) => setMe(r.body))
       .catch(() => setErr('Can’t reach your PC. Is Tailscale on, here and on the PC?'));
-  }, []);
+  useEffect(() => void look(), []);
+  const gone = () => setMe({ paired: false });
   return (
     <main>
       <h1>
@@ -685,8 +879,9 @@ function PhoneApp() {
       <InstallButton />
       {err && <p className="error">{err}</p>}
       {!me && !err && <p className="muted">Looking for your PC…</p>}
-      {me && !me.paired && <Pair onPaired={(name) => setMe({ paired: true, name })} />}
-      {me?.paired && <Home name={me.name} onGone={() => setMe({ paired: false })} />}
+      {me && !me.paired && <Pair onPaired={(name) => setMe({ paired: true, name, lock: 'setup' })} />}
+      {me?.paired && me.lock !== 'open' && <Lock lock={me.lock} onOpen={() => setMe({ ...me, lock: 'open' })} onGone={gone} onReset={look} />}
+      {me?.paired && me.lock === 'open' && <Home name={me.name} wanted={wanted} onHandled={() => setWanted(null)} onGone={gone} onLocked={() => (setMe({ ...me, lock: 'locked' }), void look())} />}
     </main>
   );
 }

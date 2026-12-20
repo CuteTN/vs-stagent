@@ -3,46 +3,30 @@
 > New questions only. Answer inline with `=>`. **Bold** = my recommendation only — a skipped question stays open, never auto-answered.
 > Answered ones move to [decisions.md](decisions.md) and leave this file.
 
-## 📱 Phase 30: the phone app does more (2026-12-19)
+## 👋 Less silent: don't forget the app exists (2026-12-20)
 
-**Today** the phone can: mark a session 👁️ seen, ⛽ continue a capped one, ⏸ pause a task, take / end a 💟 break, 📬 brain dump, 👻 ghost.
-It never shows Claude's words and never reaches 👽 Lazer (D-1080, D-1086). Anything that answers Claude changes that, so the safety questions come first.
+**Now:** ⚙ Start with Windows (D-1114) starts it hidden: no window, no browser tab, no icon. Nothing on the PC shows it runs, so you can forget it.
 
-**What I know from the code**
-- 📨 Sending text into a session already works on the PC (D-188), but only while its VSCode tab is open. The phone can use the same way.
-- A permission prompt (Allow / Deny) in VSCode can't be answered that way. Claude Code's hooks might allow it: needs a spike first.
-- Claude's last reply is already on the PC card (short) and kept up to ~4,000 characters.
+| Way | Good | Bad |
+|---|---|---|
+| A box at sign-in: "Open VS-Stagent?" | can't be missed | in the way while everything else starts; after a week you close it without reading |
+| A tray icon (by the clock) | always there, one click opens the page | Windows 11 puts new icons behind the `^`: you drag it out once. A small helper program keeps running (some memory) |
+| One Windows notification a day | says something useful ("3 wait for you"), a click opens the page, goes by itself | Do not disturb hides it |
+| The page opens by itself at sign-in | simplest, nothing to click | a tab every time, also when you only wanted to watch a film |
 
-### What it should do
-- **Q-MB1** Which of these, and in what order? (a) read Claude's last reply + answer it · (b) Allow / Deny a permission · (c) tasks: add, start, done, tick a step · (d) chat with 👽 Lazer · (e) start a new Claude session · (f) something else. **a → c → b → d; not e: a session you can't see in VSCode is easy to lose.**
-  =>
-- **Q-MB2** When do you reach for the phone most? (a) away from home · (b) on the sofa, PC in the next room · (c) in bed / on a break. It decides what comes first on the screen. **No recommendation, only you know.**
-  =>
+My pick: the tray icon (always there) + one notification a day (reaches out to you). No box.
 
-### Reading + answering Claude
-- **Q-MB3** How much of Claude's reply? (a) the short line from the card · (b) **the short line, a tap opens the full last reply** · (c) the whole conversation.
+- **Q-MD1** What should remind you? (a) **tray icon + one notification a day** · (b) tray icon only · (c) notification only · (d) the box at sign-in · (e) the page opens by itself
   =>
-- **Q-MB4** May its words also be in the notification itself? It shows on your lock screen. (a) **no, only inside the app (as today)** · (b) yes, the short line.
+- **Q-MD2** When does the daily notification come? (a) right at sign-in · (b) **a few minutes after the first sign-in / wake-up of the day, so it isn't lost among the others; a PC that never shuts down gets it too** · (c) at the start of your ⚙ work hours
   =>
-- **Q-MB5** How do you answer? (a) a text box · (b) **a text box + quick buttons ("yes, go on", "continue", "stop and explain")**, which you can edit in ⚙ · (c) only quick buttons. (The phone keyboard's microphone works in any text box.)
+- **Q-MD3** On days off and outside your work days? (a) **no notification, the icon stays** · (b) every day the same
   =>
-- **Q-MB6** The session's VSCode tab is closed, so it can't receive. (a) **say so, and keep your text as its 💬 draft for when you're back** · (b) reopen it on the PC while you're away.
+- **Q-MD4** Already opened the page that day? (a) **then no notification: you didn't forget** · (b) it comes anyway
   =>
-
-### Allow / Deny
-- **Q-MB7** If the spike works, what may the phone allow? (a) everything · (b) **everything, but it shows the full command first and needs a second tap** · (c) only reading and editing files, commands stay on the PC · (d) only Deny.
+- **Q-MD5** What does the tray icon do? A click opens the page. Right-click: (a) **Open · Restart · Stop** · (b) also 📝 + task, 👻 ghost, 📬 brain dump · (c) nothing, just the click
   =>
-
-### Safety
-- **Q-MB8** Today an approved phone stays approved. Once it can talk to Claude, whoever holds your unlocked phone can have Claude run things on your PC. (a) **ask for fingerprint / face before the first answer, again after 15 min without use** · (b) every time · (c) the phone's own lock is enough.
+- **Q-MD6** Does the icon show a number? (a) no, always the same 🛸 · (b) **a small dot when something waits for you** · (c) how many wait
   =>
-- **Q-MB9** A switch per phone in ⚙ 📱 Devices, "May answer Claude"? (a) **yes, off until you turn it on** · (b) no, every approved phone may.
-  =>
-
-### 👽 Lazer, if you picked him
-- **Q-MB10** He sees items your 🕶️ lens hides; the phone never does. (a) **his chat opens on the phone only while the lens is 🌐 All** · (b) always · (c) no Lazer on the phone.
-  =>
-
-### The screen
-- **Q-MB11** One long page today. With more to do: (a) keep one page · (b) **3 tabs at the bottom: Now · Sessions · Tasks (+ Lazer later)**.
+- **Q-MD7** On for whom? (a) **on together with ⚙ Start with Windows, each with its own switch to turn it off** · (b) off until you tick it
   =>

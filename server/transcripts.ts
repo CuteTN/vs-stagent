@@ -198,6 +198,27 @@ export async function recentDialogue(file: string, since: number, maxChars = 600
   }
 }
 
+/** 📱 Claude's newest words in full: the last message with text (one message = several lines, each a part of it) */
+export async function lastReplyOf(file: string, maxChars = 100_000): Promise<string | undefined> {
+  try {
+    const size = (await fs.promises.stat(file)).size;
+    const start = Math.max(0, size - TAIL);
+    const parts: string[] = [];
+    let messageId: unknown;
+    for (const l of parseLines(await readSlice(file, start, size - start), start > 0).reverse()) {
+      if (l.type !== 'assistant' || l.isSidechain) continue;
+      const text = assistantText(l);
+      if (!text) continue;
+      if (parts.length && (!messageId || l.message?.id !== messageId)) break;
+      messageId = l.message?.id;
+      parts.unshift(text);
+    }
+    return parts.length ? parts.join('\n\n').slice(0, maxChars) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** All VSCode-extension transcripts. Unchanged files come from cache. */
 export async function scanTranscripts(): Promise<TranscriptInfo[]> {
   const out: TranscriptInfo[] = [];
