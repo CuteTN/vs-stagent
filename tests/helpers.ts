@@ -49,7 +49,7 @@ export class TestServer {
   }
 
   get env() {
-    return { ...process.env, VS_STAGENT_DATA: this.dataDir, CLAUDE_CONFIG_DIR: this.claudeDir, PORT: String(this.port), VS_STAGENT_STARTUP_NAME: `VS-Stagent test ${process.pid}`, ...this.extraEnv };
+    return { ...process.env, VS_STAGENT_DATA: this.dataDir, CLAUDE_CONFIG_DIR: this.claudeDir, PORT: String(this.port), VS_STAGENT_STARTUP_NAME: `VS-Stagent test ${process.pid}`, VS_STAGENT_TRAY: path.join(repoDir, 'tests', 'silentTray.mjs'), ...this.extraEnv };
   }
   get url() {
     return `http://127.0.0.1:${this.port}`;
@@ -70,7 +70,7 @@ export class TestServer {
   }
   /** like a crash or a power cut: no time to save */
   async kill() {
-    if (!this.child || this.child.exitCode !== null) return;
+    if (!this.child || this.child.exitCode !== null || this.child.signalCode) return;
     const gone = new Promise((resolve) => this.child!.once('exit', resolve));
     this.child.kill('SIGKILL');
     await gone;

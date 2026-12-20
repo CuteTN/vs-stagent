@@ -27,7 +27,7 @@ node scripts/install-hooks.mjs    # once: "needs you" / "done" from every sessio
 
 No terminal? Double-click **`start-vs-stagent.cmd`** / **`stop-vs-stagent.cmd`**: they run the same two scripts through Git for Windows. `start-vs-stagent.cmd` starts it in the background: its window closes by itself and VS-Stagent keeps running. **`start-vs-stagent-no-open.cmd`** = the same without a new browser tab (a restart while the page is open). For a desktop / Start shortcut, give it the icon in `assets/vs-stagent.ico` (Properties → Change Icon).
 
-To have it start by itself when you sign in to Windows: ⚙ Settings → 🖥️ Start with Windows.
+To have it start by itself when you sign in to Windows: ⚙ Settings → 🖥️ Start with Windows. It then shows an icon next to the clock (click = open, right-click = restart or stop) and says hello once a day.
 
 Tests: `npm run build`, then `npm test` (its own folders and ports: never your data).
 

@@ -86,7 +86,7 @@ Session {
 | Live updates | SSE |
 | Storage | `%LOCALAPPDATA%\VS-Stagent\state.json` (sessions meta, Moma, tasks, ledger, trash, wellness, ⚙ settings) + `apps.json` (your app list) — never inside the app folder (D-198). Written whole or not at all, with copies in `backups\` (D-1112, `server/safeFile.ts`) |
 | LLM | `claude` CLI — your normal Claude Code login, no API key |
-| Start | `./start-vs-stagent.sh` (build if needed, run, open browser); `start-vs-stagent.cmd` / `stop-vs-stagent.cmd` = double-click wrappers that find Git for Windows' bash and run the `.sh` (D-230); the `.cmd` starts with `--background`: server in its own hidden window (PowerShell `Start-Process`), output → `server.log` in the data folder (D-231). In the background `scripts/keep-running.mjs` starts the server again after a crash (D-1113); `scripts/stop-server.mjs` stops it; ⚙ → 🖥️ starts it at login (D-1114) |
+| Start | `./start-vs-stagent.sh` (build if needed, run, open browser); `start-vs-stagent.cmd` / `stop-vs-stagent.cmd` = double-click wrappers that find Git for Windows' bash and run the `.sh` (D-230); the `.cmd` starts with `--background`: server in its own hidden window (PowerShell `Start-Process`), output → `server.log` in the data folder (D-231). In the background `scripts/keep-running.mjs` starts the server again after a crash (D-1113); `scripts/stop-server.mjs` stops it; ⚙ → 🖥️ starts it at login (D-1114), with an icon next to the clock and a daily hello (D-1140…D-1145) |
 | Tests | `npm test` (Node's own test runner): the real server, the keeper and the built page in a hidden Edge, all on throwaway folders + ports (D-1116) |
 
 ## Not chosen

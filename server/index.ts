@@ -40,6 +40,7 @@ import { addSpot, blindSpots, deleteSpot, editSpot, improveSpot, mergeSpots, tid
 import { isOwnAgent } from './ownAgents.ts';
 import { DATA_DIR, DIST_DIR, IDE_DIR, PORT, PROJECTS_DIR, REPO_DIR, SESSIONS_DIR } from './paths.ts';
 import { healthSeen, setStartup, startupView } from './startup.ts';
+import { pageOpened, sayHello, stopTray, trayStep } from './tray.ts';
 import { meta, saveState, saveStateNow, state } from './state.ts';
 import { onUsageChange } from './usage.ts';
 import { ghostDraft, ghostMinPerWorkDay, ghostStart, ghostStop, ghostView } from './ghosts.ts';
@@ -91,6 +92,7 @@ function scheduleRebuild(delay = 400): void {
       onSnapshot(view()); // Moma decides if that's worth a rescore (debounced); hidden items never wake her (D-239)
       broadcast();
       phoneBroadcast(); // 📱 the phone page's short view, if a phone has it open (29d)
+      trayStep(view(), () => void quit()); // 👋 the icon next to the clock (Phase 31)
       notifyStep(view()); // 📱 what deserves a buzz, if you're away (D-1082); the lens view: hidden items never buzz (D-1087)
       if (!retroxReady) (retroxReady = true, initRetrox()); // 🪬 the retro on screen, once his dropdown has a snapshot to read
       armBlockerTimer();
@@ -280,6 +282,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   // Local-only tool, but a random web page could still POST to localhost: only accept our own origin.
   const origin = req.headers.origin;
   if (req.method !== 'GET' && origin && !ALLOWED_ORIGINS.has(origin)) return sendJson(res, 403, { error: 'origin' });
+  if (origin && req.method === 'POST') pageOpened(); // 👋 a click in a page that was open since yesterday
 
   if (url.pathname === '/api/sessions') return sendJson(res, 200, view());
 
@@ -335,6 +338,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   if (req.method === 'GET' && url.pathname === '/api/lazer/spots') return sendJson(res, 200, { spots: blindSpots(), hidden: state.settings.hideBlindSpots }); // 🧠 D-274 · 🙈 D-291
 
   if (url.pathname === '/api/events') {
+    pageOpened(); // 👋
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
     res.write(`event: snapshot\ndata: ${JSON.stringify(view())}\n\n`);
     res.write(`event: lazer\ndata: ${JSON.stringify(lazerState())}\n\n`);
@@ -649,7 +653,11 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       return sendJson(res, r.ok ? 200 : 500, { ...r, setup: setupView() });
     }
     if (url.pathname === '/api/quit') return (sendJson(res, 200, { ok: true }), void quit());
-    if (url.pathname === '/api/startup') return sendJson(res, 200, await setStartup(body.on === true)); // 🖥️ start with Windows
+    if (url.pathname === '/api/startup') {
+      const done = await setStartup(body.on === true); // 🖥️ start with Windows
+      scheduleRebuild(0); // 👋 the icon comes or goes with it
+      return sendJson(res, 200, done);
+    }
     if (url.pathname === '/api/health/seen') {
       healthSeen();
       scheduleRebuild(0);
@@ -1027,11 +1035,13 @@ server.on('error', (e: NodeJS.ErrnoException) => {
   process.exit(e.code === 'EADDRINUSE' ? EXIT_PORT_BUSY : 1);
 });
 
-await rebuild();
+await Promise.all([rebuild(), startupView()]);
 server.listen(PORT, '127.0.0.1', () => {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(PID_FILE, String(process.pid));
   console.log(`VS-Stagent → http://127.0.0.1:${PORT}  (${getSnapshot().sessions.length} sessions)`);
+  sayHello(view()); // 👋 (Phase 31)
+  trayStep(view(), () => void quit());
 });
 const cleanup = () => {
   flushLogs(); // 🪵 a log still in its Undo window is kept, not lost
@@ -1045,6 +1055,7 @@ const cleanup = () => {
 };
 /** stop-vs-stagent, or a restart: save, close the hosted Claude runs, go. Exit code 0 = keep-running.mjs stays down too. */
 async function quit(): Promise<void> {
+  stopTray();
   releasePermissions();
   stopMoma();
   restartLazer();

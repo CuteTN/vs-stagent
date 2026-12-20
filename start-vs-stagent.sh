@@ -14,7 +14,7 @@ for arg in "$@"; do
   case "$arg" in
     --no-open) OPEN=0 ;;
     --background) BG=1 ;;
-    --at-login) AT_LOGIN=1; OPEN=0; BG=1 ;;
+    --at-login) AT_LOGIN=1; OPEN=0; BG=1; export VS_STAGENT_AT_LOGIN=1 ;;
     *) echo "unknown option: $arg (try --no-open or --background)" >&2; exit 1 ;;
   esac
 done

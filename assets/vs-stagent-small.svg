@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- the same fox for 16-24 px: next to the clock. Bigger parts, no small details. See vs-stagent.svg -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c2c4f"/><stop offset="1" stop-color="#121627"/></linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a" stop-opacity=".95"/><stop offset="1" stop-color="#ffd23f" stop-opacity=".18"/></linearGradient>
+    <linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b6f9c6"/><stop offset="1" stop-color="#2fa552"/></linearGradient>
+    <linearGradient id="fox" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffa050"/><stop offset="1" stop-color="#f2681f"/></linearGradient>
+    <clipPath id="clip"><rect width="256" height="256" rx="56"/></clipPath>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#bg)"/>
+  <g clip-path="url(#clip)">
+    <path d="M70 50H186L256 256H0Z" fill="url(#beam)"/>
+    <path d="M78 36a50 34 0 0 1 100 0Z" fill="#8fdcf5"/>
+    <ellipse cx="128" cy="48" rx="108" ry="26" fill="#62dc83"/>
+    <path d="M46 92Q46 74 62 84L100 112Q128 104 156 112L194 84Q210 74 210 92L212 124Q234 150 222 170Q206 204 144 238Q128 246 112 238Q50 204 34 170Q22 150 44 124Z" fill="#ff8630"/>
+    <path d="M32 164Q96 148 128 206Q160 148 224 164Q208 204 144 238Q128 246 112 238Q48 204 32 164Z" fill="#fff6ea"/>
+    <ellipse cx="94" cy="156" rx="15" ry="18" fill="#2a1a1f"/><ellipse cx="162" cy="156" rx="15" ry="18" fill="#2a1a1f"/>
+    <ellipse cx="128" cy="226" rx="20" ry="15" fill="#2a1a1f"/>
+  </g>
+</svg>

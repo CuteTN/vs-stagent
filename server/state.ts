@@ -68,6 +68,8 @@ export interface State {
   stats?: { act: { t: number; id: string; kind: 'prompt' | 'jump' | 'task' }[]; replies: { t: number; ms: number }[]; tickets: { t: number; kind: 'earned' | 'taken'; min: number }[]; care?: { t: number; kind: 'water' | 'stretch' }[]; spend?: { t: number; usd: number; who: 'crew' | 'moma' | 'lazer' | 'retrox' }[]; naps?: { t: number; day: string; from: string; to: string; through: boolean }[] }; // 📊 kept 60 days (D-184); care = 💧🧘 done (D-228); spend = 🛸 $ per run (D-229); naps = 🎐 each nap that ended, gone through or not (D-859, D-863)
   energyOverride?: { level: 1 | 2 | 3; at: number; date: string }; // 🔋 your tap: wins until the next break (D-179)
   recovered?: Recovered; // 💾 state.json was broken or missing at a start → the page's notice until [Got it] (D-1112)
+  openedDay?: string; // 👋 the last day (YYYY-MM-DD) you had the page open on this PC → no hello notification (D-1143)
+  helloDay?: string; // 👋 the day of the last hello notification: once a day at most
   introAt?: number; // 👋 you finished or skipped the first-start intro (D-170) → it won't open by itself again
   vscodeHidden?: string[]; // sessions archived in VSCode, as last seen → newly archived ones count as wins
   coach?: {

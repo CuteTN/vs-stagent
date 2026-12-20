@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { Settings } from '../shared/settings.ts';
 import type { HealthView } from '../shared/types.ts';
 import { post } from './bits.tsx';
 
@@ -47,7 +48,7 @@ interface StartupView {
   error?: string;
 }
 
-export function StartupSettings() {
+export function StartupSettings({ s, save }: { s: Settings; save: (change: Partial<Settings>) => void }) {
   const [view, setView] = useState<StartupView | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -68,6 +69,20 @@ export function StartupSettings() {
         <input type="checkbox" checked={!!view?.on} disabled={!view || busy} onChange={(e) => set(e.target.checked)} />
         <span>Start VS-Stagent when I sign in to Windows</span>
       </label>
+      {/* 👋 so you don't forget it's there (D-1140) */}
+      <label className="settings-row check-row">
+        <input type="checkbox" checked={s.trayIcon} disabled={!view?.on} onChange={(e) => save({ trayIcon: e.target.checked })} />
+        <span>Show an icon next to the clock</span>
+      </label>
+      <label className="settings-row check-row">
+        <input type="checkbox" checked={s.helloNote} disabled={!view?.on} onChange={(e) => save({ helloNote: e.target.checked })} />
+        <span>Say hello once a day, when I sign in</span>
+      </label>
+      <p className="muted small">
+        {view?.on
+          ? 'Click the icon to open this page; a red dot on it means something waits for you. Can’t see it? Click the ^ next to the clock and drag it out, once. The hello is one silent Windows notification; none if you opened this page earlier that day.'
+          : 'The icon and the hello work only while VS-Stagent starts with Windows.'}
+      </p>
       <p className="muted small">
         It starts hidden, without opening a browser tab. Your phone only gets notifications while VS-Stagent runs, so turn this on if you use one.
       </p>

@@ -39,6 +39,7 @@ import { FeelChip, feelButtons } from './Feel.tsx';
 import { sandwich } from '../shared/sandwich.ts';
 import type { Tag } from '../shared/tags.ts';
 import { CAP_WORD, capLine, resetWords } from '../shared/capped.ts';
+import FAVICON from '../assets/vs-stagent-small.svg?raw'; // 🦊 the browser tab's icon
 
 
 const STATE = {
@@ -180,9 +181,8 @@ function useTabSignals(needsYou: number, done: number) {
     const n = needsYou + done;
     document.title = n ? `(${n}) VS-Stagent` : 'VS-Stagent';
     const dot = needsYou ? '#FF4F5E' : done ? '#4FD36B' : '';
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🛸</text>${
-      dot ? `<circle cx="78" cy="22" r="20" fill="${dot}" stroke="#23262e" stroke-width="6"/>` : ''
-    }</svg>`;
+    // 🦊 the app icon's small drawing (D-1146), the dot bottom right like on the icon next to the clock
+    const svg = dot ? FAVICON.replace('</svg>', `<circle cx="196" cy="196" r="54" fill="${dot}" stroke="#23262e" stroke-width="16"/></svg>`) : FAVICON;
     const link = document.querySelector<HTMLLinkElement>('link[rel=icon]');
     if (link) link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
   }, [needsYou, done]);

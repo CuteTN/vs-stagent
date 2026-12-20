@@ -215,8 +215,22 @@ When something becomes `needs-you` or `done`:
 
 | Where | What |
 |-------|------|
-| Browser tab | Title `(2) VS-Stagent` + favicon gets a coloured dot (red = needs you, green = done) |
+| Browser tab | Title `(2) VS-Stagent` + the 🦊 favicon (D-1146) gets a coloured dot (red = needs you, green = done) |
 | Taskbar | Browser button **flashes** (Win32 `FlashWindowEx`, silent) until you switch to it — S8 |
 | Page | New NOW card slides in with a slow glow pulse (3×, then still) in the session's colour |
 
-No sound. No popups — **one exception**: the forgotten-click alarm (`needs-you` > 10 min while VS-Stagent isn't active → silent Windows notification, repeat after 10 min; both ⚙, D-67, D-225).
+No sound. No popups — **one exception**: the forgotten-click alarm (`needs-you` > 10 min while VS-Stagent isn't active → silent Windows notification, repeat after 10 min; both ⚙, D-67, D-225). A second one since Phase 31: the silent hello, once a day at sign-in (D-1141).
+
+## 👋 Less silent: the icon and the hello (Phase 31, D-1140…D-1145) — as built
+
+Both only while ⚙ Start with Windows is on, each with its own checkbox under it.
+
+| Part | What | File |
+|---|---|---|
+| Icon next to the clock | click = open the page · right-click = Open VS-Stagent, Restart, Stop · red dot = something waits for you, the number in the hover text (same number as on the browser tab, so the 🕶️ lens counts) | `server/tray.ps1` |
+| Hello | one silent Windows notification at the first sign-in of the day: how many wait, how many tasks are due today, what's next. Click = open the page | `server/toast.ps1` |
+| Deciding when | `trayStep`, `sayHello`, `pageOpened` | `server/tray.ts` |
+
+- The icon is its own small PowerShell process (about 66 MB, almost no CPU). It goes by itself when the server stops or crashes: the server starts it through `cmd.exe`, because Windows kills what a killed server started, and a killed icon stays next to the clock as a dead picture.
+- Restart runs `start-vs-stagent.cmd --no-open`, hidden. It is not a sign-in, so no hello.
+- Tests use stand-ins (`VS_STAGENT_TRAY`, `VS_STAGENT_TOAST`): nothing shows on your screen.

@@ -489,9 +489,9 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 - [x] 30e 📖 Guide: new part 📲 The phone app, 📱 Your phone is now only about the buzz and connecting; 4 new quizzes (unverified), one line in the tour; proofread 2026-12-21 (2 rounds)
 - [ ] 🧪 You: read 📲 The phone app in the Guide, verify its 4 quizzes
 
-## Phase 31 — 👋 less silent: don't forget the app exists — only an idea, waits for Q-MD1…Q-MD7 ([open-questions.md](open-questions.md))
-After Phase 30, or between two of its steps: it needs nothing from them. The steps if you take my picks:
-- [ ] Spike: a tray icon + a clickable notification from PowerShell, like `server/flash.ps1` (no new package): memory used, does it look right, does it go when the server stops or crashes
-- [ ] 31a the tray icon: a click opens the page, the right-click menu, the dot
-- [ ] 31b the daily notification
-- [ ] 31c ⚙ switches, tests, 📖 Guide + quizzes
+## Phase 31 — 👋 less silent: don't forget the app exists (D-1140…D-1145, spec: [ui.md](ui.md#-less-silent-the-icon-and-the-hello-phase-31-d-1140d-1145--as-built)) — built 2026-12-21
+- [x] Spike: a tray icon + a clickable notification from PowerShell, no new package: about 66 MB, goes when the server stops or crashes
+- [x] 31a the icon next to the clock: click, right-click menu, dot
+- [x] 31b the daily hello
+- [x] 31c ⚙ switches, tests (`tests/tray.test.ts`), 📖 Guide + 2 quizzes (unverified)
+- [ ] 🧪 You: tick ⚙ → 🖥️ Start with Windows, drag the icon out of the ^, sign out and in: icon there, one hello, a click opens the page

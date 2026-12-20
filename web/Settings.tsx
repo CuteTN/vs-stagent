@@ -254,7 +254,7 @@ export function SettingsPage({ snap, section }: { snap: Snapshot; section?: stri
 
       <section id="settings-startup" className={`guide-sec ${section === 'startup' ? 'focus' : ''}`}>
         <h2>🖥️ Start with Windows</h2>
-        <StartupSettings />
+        <StartupSettings s={s} save={save} />
       </section>
 
       <section id="settings-loose"className={`guide-sec ${section === 'loose' ? 'focus' : ''}`}>

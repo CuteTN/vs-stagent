@@ -80,6 +80,9 @@ export interface Settings {
   /** ⛽ at this % of the 5-hour / weekly Claude limit, offer to turn 🛸 Moma off (D-635) */
   limitWarn5h: number;
   limitWarnWeek: number;
+  /** 👋 while ⚙ Start with Windows is on: the icon next to the clock · the hello notification at sign-in (D-1140) */
+  trayIcon: boolean;
+  helloNote: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -122,12 +125,14 @@ export const DEFAULT_SETTINGS: Settings = {
   blockerEveryHours: 6,
   limitWarn5h: 90,
   limitWarnWeek: 95,
+  trayIcon: true,
+  helloNote: true,
 };
 
 /**
  * ⟲ which settings each ⚙ section resets (D-662). 🕶️ lenses + tags and 🫧 loose ends hold your data, not settings: no ⟲
  * there (D-663). `moma` also resets her switches kept outside `Settings` (auto, budget, 🤐 mutes). retroxModel lives on
- * the 🪬 tab, so only [⟲ Reset default] resets it.
+ * the 🪬 tab, so only [⟲ Reset default] resets it; same for trayIcon + helloNote (their section's main switch is Windows' own).
  */
 export const SECTION_KEYS: Record<string, (keyof Settings)[]> = {
   theme: ['theme'],
@@ -218,6 +223,8 @@ export function cleanSettings(raw: unknown, base: Settings = DEFAULT_SETTINGS): 
     blockerEveryHours: int(r.blockerEveryHours, base.blockerEveryHours, 1, 168),
     limitWarn5h: int(r.limitWarn5h, base.limitWarn5h, 50, 100),
     limitWarnWeek: int(r.limitWarnWeek, base.limitWarnWeek, 50, 100),
+    trayIcon: typeof r.trayIcon === 'boolean' ? r.trayIcon : base.trayIcon,
+    helloNote: typeof r.helloNote === 'boolean' ? r.helloNote : base.helloNote,
   };
 }
 

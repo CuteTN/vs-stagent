@@ -74,6 +74,8 @@ node scripts/install-hooks.mjs --uninstall   # removes only VS-Stagent's hooks (
 ```
 Stop the server (`./stop-vs-stagent.sh`), delete the folder. Your data (priorities, tasks, wins, settings, 👽 Lazer's folder) lives in `%LOCALAPPDATA%\VS-Stagent\`. Delete that too if you want a clean slate.
 
+One registry key may stay behind, harmless: the name and icon of the daily hello. To remove it: `reg delete "HKCU\Software\Classes\AppUserModelId\VS-Stagent" /f` (Command Prompt or PowerShell).
+
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -95,6 +97,7 @@ Stop the server (`./stop-vs-stagent.sh`), delete the folder. Your data (prioriti
 | `~/.claude/sessions`, `~/.claude/projects` (transcripts), `~/.claude/ide` | `%LOCALAPPDATA%\VS-Stagent\` (your queue, tasks, wins, settings, logs; never the app folder) |
 | VSCode's `state.vscdb` (Claude's archive list; **read-only** copy in memory) | `~/.claude/settings.json`, only when **you** run the hook installer |
 | | One value in your own Windows startup list (registry, `HKCU\…\Run`), only while ⚙ → 🖥️ Start with Windows is ticked |
+| | The app's name + icon for its daily hello notification (registry, `HKCU\Software\Classes\AppUserModelId\VS-Stagent`) |
 | | `%LOCALAPPDATA%\VS-Stagent\lazer\` (👽 Lazer's folder) + its chats in `~/.claude/projects/` |
 | | A session's transcript gets one name line, only when **you** press 🦊 Face on tab |
 | | 💬 New Chat / 👽 New Lazer move Lazer's old files to the Recycle Bin |

@@ -29,14 +29,19 @@ export interface StartupView {
   backups: { count: number; newestAt?: number };
 }
 
+let isOn = false;
+/** as last read from Windows: at the start, and whenever ⚙ shows or changes it */
+export const startsWithWindows = () => isOn;
+
 export async function startupView(): Promise<StartupView> {
   const [run, approved] = await Promise.all([reg('query', RUN_KEY, '/v', VALUE_NAME), reg('query', APPROVED_KEY, '/v', VALUE_NAME)]);
   const command = valueIn(run, 'REG_SZ');
   const offInTaskManager = /^.[13579BDF]/i.test(valueIn(approved, 'REG_BINARY') ?? ''); // an odd first byte = disabled there
   const ours = command?.toLowerCase() === startupCommand().toLowerCase();
   const backups = listBackups();
+  isOn = ours && !offInTaskManager;
   return {
-    on: ours && !offInTaskManager,
+    on: isOn,
     elsewhere: command && !ours && !offInTaskManager ? command : undefined,
     backups: { count: backups.length, newestAt: backups[0]?.at },
   };
