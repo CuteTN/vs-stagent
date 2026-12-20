@@ -32,7 +32,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Focus fills the bank, up to an hour a day. Nobody hands out breaks for opening the Pond, however cute it is.',
     tags: ['stagent', 'focus'],
     guide: 'coach',
-    guideHash: 'de6f41df',
+    guideHash: '74e2538b',
     status: 'verified',
   },
   {
@@ -43,7 +43,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Work stuff at the office, study at night: everything else steps aside and the crew stops scoring it. Tags are just how you tell it what belongs.',
     tags: ['stagent', 'focus'],
     guide: 'lens',
-    guideHash: 'db955beb',
+    guideHash: 'd7868d50',
     status: 'verified',
   },
   {
@@ -73,11 +73,11 @@ export const STAGENT: Quiz[] = [
     q: 'What does every win become?',
     choices: ['A creature in the 🐠 Pond', 'Points on a leaderboard', 'A star on your 📅 Calendar'],
     answer: 0,
-    explain: 'Sessions bring their animal; a task earns a 🪙 coin, and a short 🎮 game decides its animal. They live there for good. Keep the file from the Pond’s [Export] button safe: it’s the only backup.',
+    explain: 'Sessions bring their animal; a task earns a 🪙 coin, and a short 🎮 game decides its animal. They live there for good. The [🐠 Export] button saves them to a file you can keep somewhere else.',
     tags: ['stagent'],
     guide: 'pond',
-    guideHash: '839ebc05',
-    status: 'verified',
+    guideHash: '9eeb4b18',
+    status: 'unverified',
   },
   {
     id: 'stagent-008',
@@ -164,7 +164,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Only reminder cards (bedtime, water, stretch, your own) and the [🚑 Emergency! End break early!] button stay. Nothing locks: roam if you like.',
     tags: ['stagent', 'focus'],
     guide: 'coach',
-    guideHash: 'de6f41df',
+    guideHash: '74e2538b',
     status: 'verified',
   },
   {
@@ -395,7 +395,7 @@ export const STAGENT: Quiz[] = [
     explain: 'It counts everywhere it should, just never by name. 👽 Lazer still sees it, so "where is my task?" gets an answer.',
     tags: ['stagent'],
     guide: 'lens',
-    guideHash: 'db955beb',
+    guideHash: 'd7868d50',
     status: 'verified',
   },
   {
@@ -428,7 +428,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Never a pop-up. The card has a [💤 Going] button, and a [🔜 15 more min] button for as often as you like.',
     tags: ['stagent', 'sleep'],
     guide: 'reminders',
-    guideHash: '947406cd',
+    guideHash: '0968d0c6',
     status: 'verified',
   },
   {
@@ -439,7 +439,7 @@ export const STAGENT: Quiz[] = [
     explain: 'At 1.5× (and at least 15 min). Just so you know, no judgement.',
     tags: ['stagent', 'focus'],
     guide: 'reminders',
-    guideHash: '947406cd',
+    guideHash: '0968d0c6',
     status: 'verified',
   },
   {
@@ -450,7 +450,7 @@ export const STAGENT: Quiz[] = [
     explain: 'About 1 minute per 10 minutes of focused work, up to an hour a day.',
     tags: ['stagent'],
     guide: 'coach',
-    guideHash: 'de6f41df',
+    guideHash: '74e2538b',
     status: 'verified',
   },
   {
@@ -461,7 +461,7 @@ export const STAGENT: Quiz[] = [
     explain: 'It catches the click you forgot: a silent Windows notification that names the session, only while you’re in another window.',
     tags: ['stagent'],
     guide: 'alarm',
-    guideHash: 'efe231f7',
+    guideHash: '4fea57b1',
     status: 'unverified',
   },
   {
@@ -472,7 +472,7 @@ export const STAGENT: Quiz[] = [
     explain: 'They swim, perch, graze and hunt on their own. A click is just a fright.',
     tags: ['stagent'],
     guide: 'pond',
-    guideHash: '839ebc05',
+    guideHash: '9eeb4b18',
     status: 'verified',
   },
   {
@@ -483,7 +483,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Inside the [💟 Break] card, or when a creature in the Pond shows a [💭] bubble: click it. Never in the middle of your work.',
     tags: ['stagent'],
     guide: 'quizzes',
-    guideHash: 'dbbc09fa',
+    guideHash: '8f519dd0',
     status: 'verified',
   },
   {
@@ -494,7 +494,7 @@ export const STAGENT: Quiz[] = [
     explain: 'They’re for fun and learning: nothing is scored, and a right one never earns break time. It only counts toward a 🏅 badge.',
     tags: ['stagent'],
     guide: 'quizzes',
-    guideHash: 'dbbc09fa',
+    guideHash: '8f519dd0',
     status: 'verified',
   },
   {
@@ -550,7 +550,7 @@ export const STAGENT: Quiz[] = [
     explain: 'He studies how you really did a finished task, asks short questions and draws how it should have gone. Planning is Moma’s; feelings are Lazer’s.',
     tags: ['stagent'],
     guide: 'retrox',
-    guideHash: 'cc4ce5c2',
+    guideHash: 'a0a77ac5',
     status: 'verified',
   },
   {
@@ -561,7 +561,7 @@ export const STAGENT: Quiz[] = [
     explain: '⏳ = talked, never written (neither the [✅ Final] button nor the [♾️ Write] button was pressed): the [⏳ Continue retro] button picks up where you left off. The [♾️] icon = written.',
     tags: ['stagent'],
     guide: 'retrox',
-    guideHash: 'cc4ce5c2',
+    guideHash: 'a0a77ac5',
     status: 'verified',
   },
   {
@@ -572,7 +572,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Flowcharts use diamonds for decisions. Lost in the shapes? The [?] button above the chart explains every one.',
     tags: ['stagent'],
     guide: 'retrox',
-    guideHash: 'cc4ce5c2',
+    guideHash: 'a0a77ac5',
     status: 'verified',
   },
   {
@@ -583,7 +583,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Delays don’t count in a retro; real blockers do. Agent steps (🤖) and cross-checks (🔍) are the blue ones.',
     tags: ['stagent'],
     guide: 'retrox',
-    guideHash: 'cc4ce5c2',
+    guideHash: 'a0a77ac5',
     status: 'verified',
   },
   {
@@ -594,7 +594,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Retrox proposes; you see every change first, as a before/after view (and can rename or pick another profile). Nothing is written until you click the [♾️ Write] button.',
     tags: ['stagent', 'ai'],
     guide: 'retrox',
-    guideHash: 'cc4ce5c2',
+    guideHash: 'a0a77ac5',
     status: 'verified',
   },
   {
@@ -616,7 +616,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Every done copy is its own task, so they’d flood the list. One row per series, newest first; its [▸] button opens the older ones.',
     tags: ['stagent'],
     guide: 'retrox',
-    guideHash: 'cc4ce5c2',
+    guideHash: 'a0a77ac5',
     status: 'unverified',
   },
   {
@@ -627,7 +627,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Write a retro and that item’s animals earn an aura (hover one: ✨ aura). What an aura does, you find out in the Pond!',
     tags: ['stagent'],
     guide: 'retrox',
-    guideHash: 'cc4ce5c2',
+    guideHash: 'a0a77ac5',
     status: 'verified',
   },
   {
@@ -638,7 +638,7 @@ export const STAGENT: Quiz[] = [
     explain: 'He’s cold on purpose: one job, the flow. A [👽 Ask Lazer] button moves your message to Lazer, who is happy to talk about the week.',
     tags: ['stagent'],
     guide: 'retrox',
-    guideHash: 'cc4ce5c2',
+    guideHash: 'a0a77ac5',
     status: 'verified',
   },
   {
@@ -705,7 +705,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Spinning is a quiet [🌀 spinning] label: no alarm, no jumping the queue. The crew sees it too and may push it up a little.',
     tags: ['stagent', 'ai'],
     guide: 'spinning',
-    guideHash: 'b7bce1fd',
+    guideHash: '958c88be',
     status: 'verified',
   },
   {
@@ -815,7 +815,7 @@ export const STAGENT: Quiz[] = [
     explain: "Each suggestion (a task, a 🎗️ reminder or the bin) shows on the card with a checkbox. Tick the ones you like, then click the [✓ Apply ticked] button. Lazer never applies anything himself.",
     tags: ['stagent', 'ai'],
     guide: 'dump',
-    guideHash: 'fc391ed0',
+    guideHash: '53853649',
     status: 'verified',
   },
   {
@@ -826,7 +826,7 @@ export const STAGENT: Quiz[] = [
     explain: "Keepsakes show how far you’ve come, and they add up. Drag one anywhere in the Pond, on land or in the water, and it stays there.",
     tags: ['stagent'],
     guide: 'keepsakes',
-    guideHash: 'ef4489fd',
+    guideHash: '53458b81',
     status: 'verified',
   },
   {
@@ -837,7 +837,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Click it to find out: a 🧩 quiz, or a thank-you, a short line from that animal about its win, with the win’s name and date under it. The [💭] switch above the Pond turns both off.',
     tags: ['stagent'],
     guide: 'keepsakes',
-    guideHash: 'ef4489fd',
+    guideHash: '53458b81',
     status: 'verified',
   },
   {
@@ -845,11 +845,11 @@ export const STAGENT: Quiz[] = [
     q: "Your 🎃 trick of the week has run for a week. What happens on Monday?",
     choices: ["It says if the trick helped your 📊 numbers", "It’s dropped, and never suggested again", "Nothing: it stays until you skip it"],
     answer: 0,
-    explain: "The same line compares one of your numbers with the week before and says ✅ helped or ➖ no change. Then you choose: the [Keep] button tries it one more week, the [Drop] button gets a new one. Moma won’t suggest the same trick again within 8 weeks, unless you keep it.",
+    explain: "The same line compares one of your numbers with the week before and shows the [✅ helped] label or the [➖ no change] label. Then you choose: the [Keep] button tries it one more week, the [Drop] button gets a new one. Moma won’t suggest the same trick again within 8 weeks, unless you keep it.",
     tags: ['stagent', 'adhd'],
     guide: 'trick',
-    guideHash: '07e851f0',
-    status: 'verified',
+    guideHash: 'a62debcc',
+    status: 'unverified',
   },
   {
     id: 'stagent-082',
@@ -881,7 +881,7 @@ export const STAGENT: Quiz[] = [
     explain: 'That’s the loop limit: 5 unless Retrox sets another. 🔴 = at the limit the run stops with the [🔴 Needs you] label, so a check that keeps failing can’t loop forever. With 🟢 it would move on by itself.',
     tags: ['stagent', 'ai'],
     guide: 'retrox',
-    guideHash: 'cc4ce5c2',
+    guideHash: 'a0a77ac5',
     status: 'verified',
   },
   {
@@ -892,7 +892,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Only steps that run side by side, start fresh, or need another model start an agent of their own; an agent costs a hand-over. The rest your chat does itself.',
     tags: ['stagent', 'ai'],
     guide: 'retrox',
-    guideHash: 'cc4ce5c2',
+    guideHash: 'a0a77ac5',
     status: 'verified',
   },
   {
@@ -1058,7 +1058,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Away = no mouse or keyboard for 3 minutes, or a locked screen. While you’re at the PC, the phone stays quiet.',
     tags: ['stagent', 'focus'],
     guide: 'phone',
-    guideHash: '66b00d20',
+    guideHash: '4f081702',
     status: 'unverified',
   },
   {
@@ -1069,7 +1069,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Both screens show a code; click the [✅ Approve] button on the PC only if they match. The [Remove] button takes a phone out again.',
     tags: ['stagent'],
     guide: 'phone',
-    guideHash: '66b00d20',
+    guideHash: '4f081702',
     status: 'unverified',
   },
   {
@@ -1080,7 +1080,52 @@ export const STAGENT: Quiz[] = [
     explain: 'It’s in the phone app. It checks each way your PC and phone talk and says which one is broken. On Android, the battery saver is the usual culprit.',
     tags: ['stagent'],
     guide: 'phone',
-    guideHash: '66b00d20',
+    guideHash: '4f081702',
+    status: 'unverified',
+  },
+  // ---- Phase 30: 📲 the phone app ----
+  {
+    id: 'stagent-103',
+    q: 'You put the phone app down and come back 20 minutes later. What does it want?',
+    choices: ['A new code from the PC', 'Your fingerprint, face or PIN', 'Nothing, it stays open'],
+    answer: 1,
+    explain: 'It asks when it opens, and again after 15 minutes without use. Once locked, it shows nothing of your list, even on an unlocked phone.',
+    tags: ['stagent'],
+    guide: 'phone-app',
+    guideHash: 'd426efaa',
+    status: 'unverified',
+  },
+  {
+    id: 'stagent-104',
+    q: 'Claude asks for permission, on your PC and on your phone. Where do you answer?',
+    choices: ['On either one: the first answer wins', 'Only on the PC', 'On both, or it doesn’t count'],
+    answer: 0,
+    explain: 'The question stays open in both places until one of them is answered. On the phone, the card shows the whole command or file change first.',
+    tags: ['stagent', 'ai'],
+    guide: 'phone-app',
+    guideHash: 'd426efaa',
+    status: 'unverified',
+  },
+  {
+    id: 'stagent-105',
+    q: 'Your connected phone won’t show Claude’s replies. What’s missing?',
+    choices: ['A paid Tailscale account', 'A second fingerprint on the phone', 'A ticked checkbox on the PC'],
+    answer: 2,
+    explain: 'Each new phone starts without it: tick its [May read and answer Claude] checkbox in the [📱 Devices] section in ⚙ Settings. 👽 Lazer’s chat on the phone needs it too.',
+    tags: ['stagent'],
+    guide: 'phone-app',
+    guideHash: 'd426efaa',
+    status: 'unverified',
+  },
+  {
+    id: 'stagent-106',
+    q: 'You answer Claude from the phone: “yes, delete those files”. Why might it still wait for your OK on the PC?',
+    choices: ['The phone cuts off long messages', 'It isn’t sure the words are yours', 'Phone answers arrive an hour late'],
+    answer: 1,
+    explain: 'It sees them as a message from VS-Stagent, not from you, so it’s careful with big steps. “Go on” works fine from the phone.',
+    tags: ['stagent', 'ai'],
+    guide: 'phone-app',
+    guideHash: 'd426efaa',
     status: 'unverified',
   },
 ];

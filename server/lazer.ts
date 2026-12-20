@@ -257,7 +257,13 @@ const skillNames = (): string[] => {
 };
 let skillsBefore: string[] | undefined;
 
-export function sendToLazer(text: string, files?: unknown): { ok: boolean; message?: string } {
+/** 📱 what an open Allow card is about, in full */
+export const openInput = (requestId: string): Record<string, unknown> | undefined => {
+  const input = pending.get(requestId)?.input;
+  return input && typeof input === 'object' ? (input as Record<string, unknown>) : undefined;
+};
+
+export function sendToLazer(text: string, files?: unknown, fromPhone = false): { ok: boolean; message?: string } {
   const up = saveUploads('lazer', files); // 📎 (D-1111)
   if (!up.ok) return up;
   const t = text.trim() || (up.rel.length ? 'See the attached file' + (up.rel.length > 1 ? 's.' : '.') : '');
@@ -277,7 +283,7 @@ export function sendToLazer(text: string, files?: unknown): { ok: boolean; messa
   status = 'thinking';
   newTurn(); // 🪵 one auto log per message of yours (D-753)
   // 🪵 he hears which item you're on and whether [Auto log] is on; your bubble doesn't show it (D-722, D-723)
-  const content: ContentBlock[] = [{ type: 'text', text: t + attachLines(up.rel) + contextLine() }, ...up.images];
+  const content: ContentBlock[] = [{ type: 'text', text: t + attachLines(up.rel) + contextLine(fromPhone) }, ...up.images];
   send({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null });
   notify();
   emit({ type: 'lazer:message', at: Date.now() });

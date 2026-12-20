@@ -1,8 +1,8 @@
 # 📱 The phone app does more (Phase 30, planned 2026-12-20)
 
-> **TL;DR** From the phone you can read where a session stands and answer it, manage tasks, press Allow / Deny, and later chat with 👽 Lazer.
+> **TL;DR** From the phone you can read where a session stands and answer it, manage tasks, press Allow / Deny, and chat with 👽 Lazer.
 > Three tabs: **Queue · Lazer · Misc**. Opening the app needs your fingerprint / face; anything that talks to Claude also needs a switch on the PC.
-> Decided: D-1118…D-1133, nothing open. 30a, 30b and 30c are built, the rest isn't.
+> Decided: D-1118…D-1139, nothing open. 30a…30e are built; 30d is not tried with the real Lazer yet.
 > How the phone connects, pairs and buzzes: [devices.md](devices.md) (Phase 29, unchanged).
 
 ## What it does
@@ -54,15 +54,23 @@ Claude Code's `PermissionRequest` hook runs **next to** the host's dialog (VSCod
 - Code: [permits.ts](../server/permits.ts), [AskCard.tsx](../web/phone/AskCard.tsx).
 - Needs the new hook: ❔ 🔧 Prerequisites → [Update], then restart open sessions.
 
+## 👽 Lazer on the phone (30d)
+- The same chat as on the PC: a message from either side shows on both. Needs the lock open **and** [May read and answer Claude] (D-1137).
+- He writes word by word, so the phone gets only the messages that changed, about 3 times a second, and only while his tab is open. The switch off, the lock or [Remove] closes that line at once.
+- Messages from the phone carry `📱 from their phone` in the line he gets anyway ("working on …"): short answers, and he brings up nothing by himself (D-1138). It never shows in your bubble.
+- His cards work like a session's: the whole command, [Allow] asks once more, never "always allow". ⏹ Stop, and [Undo] of a 🪵 log.
+- Only on the PC: attachments, the list after `@`, templates, model / mode, new chat (D-1139).
+- Code: [phoneLazer.ts](../server/phoneLazer.ts), [LazerPage.tsx](../web/phone/LazerPage.tsx); his rule is in [lazer-home/CLAUDE.md](../lazer-home/CLAUDE.md).
+
 ## Steps
 
 | Step | What | Your test |
 |---|---|---|
-| 30a ✅ built | 3 tabs (Lazer's hidden until 30d) + tasks | add, start, finish a task from the sofa |
+| 30a ✅ built | 3 tabs + tasks | add, start, finish a task from the sofa |
 | 30b ✅ built | the fingerprint on opening, the switch, a session's page, answering | open the app, answer a finished session; wait 15 min, it asks again |
 | 30c ✅ built | Allow / Deny + choice questions | allow one real command while VSCode shows its dialog |
-| 30d | 👽 Lazer | ask him something; name a hidden item |
-| 30e | 📖 Guide, quizzes | read it |
+| 30d ✅ built | 👽 Lazer | ask him something; name a hidden item |
+| 30e ✅ built | 📖 Guide (its own part, 📲 The phone app), 4 quizzes, one line in the tour | read it |
 
 Each step gets its tests in `npm test` (fake phone, stand-in session inbox, a software passkey) and is yours to try before the next one starts.
 

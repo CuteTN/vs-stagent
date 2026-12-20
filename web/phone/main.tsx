@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './phone.css';
 import { api, post, useKept, type Me } from './api.ts';
 import { Lock } from './Lock.tsx';
+import { LazerPage } from './LazerPage.tsx';
 import { SessionPage } from './SessionPage.tsx';
 import { CAP_WORD, capLine, resetWords } from '../../shared/capped.ts';
 import type { CappedView } from '../../shared/types.ts';
@@ -343,9 +344,10 @@ function TaskRow({ t, focus, busy, act }: { t: PhoneTask; focus: boolean; busy: 
   );
 }
 
-type Tab = 'queue' | 'misc'; // 👽 Lazer's comes with Phase 30d (D-1129)
+type Tab = 'queue' | 'lazer' | 'misc'; // D-1129
 const TABS: [Tab, string, string][] = [
   ['queue', '📋', 'Queue'],
+  ['lazer', '👽', 'Lazer'],
   ['misc', '🧰', 'Misc'],
 ];
 
@@ -577,6 +579,8 @@ function Home({ name, wanted, onHandled, onGone, onLocked }: { name: string; wan
           onSeen={() => act({ action: 'seen', id: session })}
           onStatus={onStatus}
         />
+      ) : tab === 'lazer' ? (
+        <LazerPage up={link.down === null} refresh={v} say={say} onStatus={onStatus} />
       ) : tab === 'queue' ? (
         <>
           <section className="card">

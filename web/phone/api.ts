@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 // 📱 The phone app's line to the PC's phone door (server/phone.ts): /phone/api/* only
 
@@ -15,6 +15,18 @@ export async function api<T>(path: string, body?: unknown): Promise<{ status: nu
   return { status: r.status, body: await r.json().catch(() => ({}) as T) };
 }
 export const post = <T = { ok?: boolean; message?: string; error?: string }>(path: string, body: unknown) => api<T>(path, body);
+
+/** a number per message: the same words sent again after a lost answer carry the same one, so they arrive once */
+export function useMessageId() {
+  const last = useRef<{ text: string; id: string }>(undefined);
+  return {
+    of: (text: string) => {
+      if (last.current?.text !== text) last.current = { text, id: Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => byte.toString(16).padStart(2, '0')).join('') };
+      return last.current.id;
+    },
+    done: () => void (last.current = undefined),
+  };
+}
 
 /** what you're typing survives the lock closing and a reload, until it's sent */
 export function useKept(name: string): [string, (text: string) => void] {

@@ -22,7 +22,7 @@ const PHILOSOPHY = [
 // Every name the rest of the page uses, once, before it's used
 const WHO = [
   '**Tabs** (hotkeys 1–6): the [📋 Queue] tab · [⚖️ Quorum] tab · [📅 Calendar] tab · [👽 Lazer] tab · [🪬 Retrox] tab · [📊 Stats] tab.',
-  '**The header** has the [🐠] button (the Pond), the [🏅] button (your badges), the [⚙] button (Settings) and the [❔] button (Help), plus small ones, each explained below: the [🛸 Moma] switch (on / off) · [🕶️] button (lens) · [💟] button (break) · [👻] button (ghost) · [📬] button (brain dump) · [🔔 Allow alarm] button (until you click it) · [📱] button (your phone) · [🔋] button (energy) · [🎮 Game] button (a game, while you have a 🪙 coin).',
+  '**The header** has the [🐠] button (the Pond), the [🏅] button (your badges), the [⚙] button (Settings) and the [❔] button (Help), plus small ones, each explained below: the [🛸 Moma] switch (on / off) · [🕶️] button (lens: show only some of your items) · [💟] button (break) · [👻] button (ghost) · [📬] button (brain dump) · [🔔 Allow alarm] button (until you click it) · [📱] button (your phone) · [🔋] button (energy) · [🎮 Game] button (a game, while you have a 🪙 coin).',
   '**Session** = a Claude Code chat in VSCode. **📝 Task** = your own to-do.',
   '📋 **Queue**: the one list of every session and task, sorted for you. You’ll spend most of your time here.',
   '🛸 **Moma**: the AI planner. Scores everything and picks what’s next.',
@@ -55,7 +55,7 @@ export function GuidePage({ focus, onTour, onSetup }: { focus?: string; onTour: 
       <div className="guide-body">
       <h1>📖 Guide</h1>
       <p className="muted">
-        Everyone and everything on this page. Short version: <button className="link" onClick={() => onTour(0)}>▶ the 2-minute tour</button>. Just installed?{' '}
+        Everyone and everything in VS-Stagent. Short version: <button className="link" onClick={() => onTour(0)}>▶ the 2-minute tour</button>. Just installed?{' '}
         <button className="link" onClick={() => glideTo(document.getElementById('guide-setup'))}>
           🔧 Check the prerequisites
         </button>{' '}

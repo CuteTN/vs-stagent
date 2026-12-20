@@ -14,19 +14,21 @@ export interface Ask {
   questions?: AskQuestion[];
 }
 interface Props {
-  sessionId: string;
+  who: string; // Claude, or 👽 Lazer (30d)
+  route: string;
+  target: object; // whose question: a session's id
   ask: Ask;
   say: (text: string, bad?: boolean) => void;
   onStatus: (status: number) => boolean;
 }
 
-function useDecide({ sessionId, ask, say, onStatus }: Props) {
+function useDecide({ route, target, ask, say, onStatus }: Props) {
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
   const decide = async (decision: 'allow' | 'deny', answers?: Record<string, string>) => {
     setBusy(true);
     try {
-      const r = await post('/phone/api/permit', { id: sessionId, ask: ask.id, decision, ...(answers ? { answers } : {}) });
+      const r = await post(route, { ...target, ask: ask.id, decision, ...(answers ? { answers } : {}) });
       if (onStatus(r.status)) return;
       if (r.body.ok) setOver(true); // the card goes with the next view; no second tap meanwhile
       say(r.body.message ?? 'That didn’t work.', !r.body.ok);
@@ -48,7 +50,7 @@ export function PermissionCard(props: Props) {
   const { decide, off } = useDecide(props);
   return (
     <section className="card ask">
-      <h2>🔐 Claude wants to use {ask.tool}</h2>
+      <h2>🔐 {props.who} wants to use {ask.tool}</h2>
       {ask.fields.map((field) => (
         <div key={field.name} className="ask-field">
           <div className="muted small">{field.name}</div>
@@ -101,7 +103,7 @@ export function QuestionCard(props: Props & { questions: AskQuestion[] }) {
   };
   return (
     <section className="card ask">
-      <h2>❓ Claude asks</h2>
+      <h2>❓ {props.who} asks</h2>
       {questions.map((q, i) => (
         <div key={q.question} className="ask-question">
           <p>

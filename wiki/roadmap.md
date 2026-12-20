@@ -479,13 +479,15 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 - [x] 🧪 `npm test`
 - [ ] 🧪 You: tick ⚙ → 🖥️ Start with Windows, sign out and in: does the page open, with no window flashing up?
 
-## Phase 30 — 📱 the phone app does more (D-1118…D-1133, spec: [phone.md](phone.md)) — 30a + 30b built 2026-12-20 + committed (fadab04) · 30c built 2026-12-20 + committed
+## Phase 30 — 📱 the phone app does more (D-1118…D-1139, spec: [phone.md](phone.md)) — 30a + 30b built 2026-12-20 + committed (fadab04) · 30c built 2026-12-20 + committed (3130f14) · 30d built 2026-12-20, 30e 2026-12-21, committed
 - [x] Spike: Allow / Deny + choice questions from outside, through the `PermissionRequest` hook (2026-12-20, 5 of 5)
 - [x] 30a 3 tabs (Queue · Misc, Lazer's comes with 30d) + tasks: add, start, pause, done + Undo, tick a step; tests in `tests/phone.test.ts`. Adding a task tried on the phone ✅
 - [x] 30b the fingerprint on opening the app, the per-phone switch, a session's page (recap / reply), answering; 🩺 Test connection on top of Misc. Tried on the phone: first setup, an answer into a real session, the 15 min ✅
 - [x] 30c Allow / Deny + choice questions (hook `PermissionRequest`). Tried with the real VSCode: Deny, Allow and a choice question work, the dialog closes by itself ✅. Not tried yet: answering on the PC first
-- [ ] 30d 👽 Lazer, with his whole chat history
-- [ ] 30e 📖 Guide + quizzes
+- [x] 30d 👽 Lazer, with his whole chat history, his Allow and question cards, ⏹, 🪵 undo. Tested with a stand-in Lazer, not yet with the real one
+- [ ] 🧪 You: restart VS-Stagent, then talk to the real Lazer from the phone
+- [x] 30e 📖 Guide: new part 📲 The phone app, 📱 Your phone is now only about the buzz and connecting; 4 new quizzes (unverified), one line in the tour; proofread 2026-12-21 (2 rounds)
+- [ ] 🧪 You: read 📲 The phone app in the Guide, verify its 4 quizzes
 
 ## Phase 31 — 👋 less silent: don't forget the app exists — only an idea, waits for Q-MD1…Q-MD7 ([open-questions.md](open-questions.md))
 After Phase 30, or between two of its steps: it needs nothing from them. The steps if you take my picks:

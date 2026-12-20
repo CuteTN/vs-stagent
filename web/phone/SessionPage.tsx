@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { chatMd } from '../chatMd.ts';
-import { api, post, useKept } from './api.ts';
+import { api, post, useKept, useMessageId } from './api.ts';
+import { NotAllowed } from './NotAllowed.tsx';
 import { PermissionCard, QuestionCard, type Ask } from './AskCard.tsx';
 
 // 📱 💬 One session (Phase 30b, D-1120…D-1123): 🌰 the recap, Claude's whole last reply on a tap, and your answer
@@ -38,15 +39,13 @@ interface Props {
   onStatus: (status: number) => boolean; // locked / not paired any more: true = handled
 }
 
-const newMessageId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => byte.toString(16).padStart(2, '0')).join('');
-
 export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onStatus }: Props) {
   const [detail, setDetail] = useState<Detail | 'not-allowed' | 'gone' | null>(null);
   const [reply, setReply] = useState<string | null>(null);
   const [replyOpen, setReplyOpen] = useState(false);
   const [text, setText] = useKept(`answer:${id}`);
   const [busy, setBusy] = useState(false);
-  const message = useRef<{ text: string; id: string }>(undefined);
+  const message = useMessageId();
   const lastRow = useRef(row);
   if (row) lastRow.current = row;
 
@@ -74,12 +73,10 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onSt
 
   const send = async () => {
     setBusy(true);
-    // the same words sent again after a lost answer carry the same number: Claude gets them once
-    if (message.current?.text !== text) message.current = { text, id: newMessageId() };
     try {
-      const r = await post<{ ok?: boolean; message?: string; kept?: boolean }>('/phone/api/answer', { id, text, messageId: message.current.id });
+      const r = await post<{ ok?: boolean; message?: string; kept?: boolean }>('/phone/api/answer', { id, text, messageId: message.of(text) });
       if (onStatus(r.status)) return;
-      if (r.body.ok || r.body.kept) (setText(''), (message.current = undefined));
+      if (r.body.ok || r.body.kept) (setText(''), message.done());
       say(r.body.message ?? 'That didn’t work.', !r.body.ok);
     } catch {
       say('Can’t reach your PC. Your words are still here.', true);
@@ -123,17 +120,11 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onSt
       ) : detail === 'gone' ? (
         <p className="muted">That session isn’t there any more.</p>
       ) : detail === 'not-allowed' ? (
-        <section className="card">
-          <h2>💬 Read and answer</h2>
-          <p>
-            Your PC doesn’t let this phone do that yet. On the PC: <b>⚙ → 📱 Devices</b>, then tick <b>May read and answer Claude</b> next to this phone.
-          </p>
-          <p className="muted small">This page notices it by itself.</p>
-        </section>
+        <NotAllowed what="💬 Read and answer" />
       ) : (
         <>
           {detail.asks.map((ask) =>
-            ask.questions ? <QuestionCard key={ask.id} questions={ask.questions} sessionId={id} ask={ask} say={say} onStatus={onStatus} /> : <PermissionCard key={ask.id} sessionId={id} ask={ask} say={say} onStatus={onStatus} />,
+            ask.questions ? <QuestionCard key={ask.id} questions={ask.questions} who="Claude" route="/phone/api/permit" target={{ id }} ask={ask} say={say} onStatus={onStatus} /> : <PermissionCard key={ask.id} who="Claude" route="/phone/api/permit" target={{ id }} ask={ask} say={say} onStatus={onStatus} />,
           )}
           <section className="card">
             <h2>{detail.recap ? '🌰 Recap' : 'Claude’s last words'}</h2>

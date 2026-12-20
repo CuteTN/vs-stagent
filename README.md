@@ -40,6 +40,7 @@ Dev (hot-reload UI): run `npm run server` and `npm run dev:web` → http://127.0
 | `server/` | tiny Node server: reads `~/.claude` (read-only), SSE, jump |
 | `server/focus-and-open.ps1` | focus the VSCode window, confirm it's in front, open the exact session tab |
 | `web/` | React page |
+| `web/phone/` | the phone app (optional): `server/phone.ts` is its only way in |
 | `shared/types.ts` | types used by both |
 | `%LOCALAPPDATA%\VS-Stagent\` | Your data: queue, tasks, wins, settings, logs, 👽 Lazer's folder (outside the app folder, D-198) |
 

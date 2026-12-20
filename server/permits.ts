@@ -36,7 +36,8 @@ export const onPermitsChange = (fn: () => void) => (changed = fn);
 const HIDDEN_LETTERS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u115f\u1160\u200b\u200c\u200e\u200f\u2028-\u202e\u2060-\u206f\u3164\ufeff\uffa0\u{e0000}-\u{e007f}]/gu;
 export const visible = (text: string): string => text.replace(/\r\n/g, '\n').replace(HIDDEN_LETTERS, (letter) => `⟦U+${letter.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}⟧`);
 
-function shown(input: Record<string, unknown>): Pick<Ask, 'fields' | 'tooLong'> {
+/** every field, whole (D-1134); 👽 Lazer's cards use it too */
+export function shownWhole(input: Record<string, unknown>): Pick<Ask, 'fields' | 'tooLong'> {
   const fields = Object.entries(input).map(([name, value]) => ({ name: visible(name), text: visible(typeof value === 'string' ? value : JSON.stringify(value, null, 2)) }));
   const length = fields.reduce((sum, field) => sum + field.name.length + field.text.length, 0);
   return length > MAX_SHOWN ? { fields: [], tooLong: true } : { fields };
@@ -63,7 +64,7 @@ export function holdPermission(body: any, res: http.ServerResponse, now = Date.n
     at: now,
     tool: visible(body.tool_name),
     folder: typeof body.cwd === 'string' ? visible(body.cwd) : '',
-    ...shown(input),
+    ...shownWhole(input),
     ...(questions ? { questions } : {}),
     input,
     release: (answer) => {

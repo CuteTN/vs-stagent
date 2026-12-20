@@ -10,6 +10,7 @@ import { after, before, test } from 'node:test';
 import { openBrowser, skipPages, type Browser } from './browser.ts';
 import { standInSession } from './claudeStandIn.ts';
 import { QUIET_STATE, TestServer, until } from './helpers.ts';
+import { standInLazer } from './lazerStandIn.ts';
 import { SoftPasskey } from './softPasskey.ts';
 
 // 📱 The phone app on a pretend Tailscale name, with one device already paired.
@@ -63,12 +64,15 @@ async function openGateway(): Promise<number> {
   return (gateway.address() as AddressInfo).port;
 }
 let fox: Awaited<ReturnType<typeof standInSession>>, owl: typeof fox;
+let lazer: ReturnType<typeof standInLazer>;
 let page: Browser;
 
 before(async () => {
   fs.writeFileSync(path.join(server.dataDir, 'devices.json'), JSON.stringify({ devices: [{ id: 'd1', name: 'Test phone', keyHash: crypto.createHash('sha256').update(KEY).digest('hex'), addedAt: 1 }] }));
   fox = await standInSession(server, FOX, 'Fix the login', ['Looking at it.', FULL_REPLY]);
   owl = await standInSession(server, OWL, 'Build the page', ['It is live.']);
+  lazer = standInLazer(server.dir);
+  server.extraEnv.VS_STAGENT_CLAUDE_EXE = lazer.exe;
   await server.start();
 });
 after(async () => {
@@ -91,8 +95,8 @@ test('only a paired phone, only from its own page, only its own routes', async (
 test('🔐 closed until your finger: nothing to read, nothing to do', async () => {
   assert.deepEqual((await ask('/phone/api/me')).body, { paired: true, name: 'Test phone', lock: 'setup' });
   const closed = async (lock: string) => {
-    for (const route of ['/phone/api/state', '/phone/api/events', '/phone/api/push', `/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`]) assert.deepEqual(await ask(route), { status: 423, body: { lock } }, route);
-    for (const route of ['/phone/api/here', '/phone/api/push', '/phone/api/push/test', '/phone/api/answer', '/phone/api/recap', '/phone/api/permit']) assert.equal((await ask(route, { id: FOX, text: 'x' })).status, 423, route);
+    for (const route of ['/phone/api/state', '/phone/api/events', '/phone/api/push', `/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`, '/phone/api/lazer/allowed', '/phone/api/lazer/events']) assert.deepEqual(await ask(route), { status: 423, body: { lock } }, route);
+    for (const route of ['/phone/api/here', '/phone/api/push', '/phone/api/push/test', '/phone/api/answer', '/phone/api/recap', '/phone/api/permit', ...['send', 'permit', 'stop', 'undo-log'].map((what) => `/phone/api/lazer/${what}`)]) assert.equal((await ask(route, { id: FOX, text: 'x' })).status, 423, route);
     for (const action of ['task-add', 'dump', 'ghost-start', 'cont-cancel', undefined]) assert.equal((await ask('/phone/api/act', { action, text: 'x' })).status, 423, action);
     // the buttons on a notification still work
     for (const action of ['seen', 'cont']) assert.equal((await ask('/phone/api/act', { action, id: 'gone' })).status, 400);
@@ -115,7 +119,8 @@ const sessionOf = async (id: string) => (await ask(`/phone/api/session?id=${id}`
 const answer = (id: string, text: string, messageId: string) => ask('/phone/api/answer', { id, text, messageId });
 
 test('💬 only a phone you allowed reads and answers Claude', async () => {
-  for (const route of [`/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`]) assert.equal((await ask(route)).status, 403);
+  for (const route of [`/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`, '/phone/api/lazer/events']) assert.equal((await ask(route)).status, 403);
+  assert.equal((await ask('/phone/api/lazer/send', { text: 'Hello', messageId: 'message-000' })).status, 403);
   assert.equal((await answer(FOX, 'Hello', 'message-000')).status, 403);
   assert.equal((await server.post('/api/devices/claude', { id: 'd1', on: true })).error, 'Only the ⚙ page can do that.');
   assert.deepEqual(await pcPage('/api/devices/claude', { id: 'd1', on: true }), { ok: true });
@@ -234,6 +239,119 @@ test('its tab is closed: your words wait in its 💬 box on the PC', async () =>
   assert.match(r.body.message, /tab is closed on the PC\. Your words wait there/);
   await until('kept', async () => (await sessionOf(OWL)).draft === 'Blue, please');
   assert.ok((await sessionOf(OWL)).closed);
+});
+
+/** 👽 his tab on a phone: the chat put together from the steps the server sends */
+function openLazer() {
+  const chat = { items: [] as any[], status: '', logs: [] as any[], workingOn: undefined as string | undefined, steps: 0, bytes: 0, closed: false };
+  const req = http.request({ host: '127.0.0.1', port: server.port, path: '/phone/api/lazer/events', headers: { host: HOST, cookie: COOKIE } }, (res) => {
+    let text = '';
+    res.setEncoding('utf8').on('data', (chunk) => {
+      const events = (text += chunk).split('\n\n');
+      text = events.pop()!;
+      for (const event of events.filter((e) => e.startsWith('event: lazer'))) {
+        const { drop, from, items, ...rest } = JSON.parse(event.slice(event.indexOf('data: ') + 6));
+        Object.assign(chat, { logs: [], workingOn: undefined }, rest, { items: [...chat.items.slice(drop, drop + from), ...items], steps: chat.steps + 1, bytes: chat.bytes + event.length });
+      }
+    });
+    res.on('close', () => (chat.closed = true));
+  });
+  req.on('error', () => (chat.closed = true)).end();
+  return { chat, close: () => req.destroy() };
+}
+let lazerMessage = 100;
+const tellLazer = async (text: string, messageId = `message-${++lazerMessage}`) => (await ask('/phone/api/lazer/send', { text, messageId })).body;
+const lazerPermit = async (ask_: string, decision: string, answers?: object) => (await ask('/phone/api/lazer/permit', { ask: ask_, decision, answers })).body;
+
+test('👽 Lazer: the same chat as on the PC, your words once, only what changed is sent', async () => {
+  const phone = openLazer();
+  await until('the chat', () => phone.chat.steps);
+  const [first, again] = await Promise.all([tellLazer('Chào Lazer 👋', 'message-100'), tellLazer('Chào Lazer 👋', 'message-100')]);
+  assert.ok(first.ok && again.ok);
+  await until('his answer', () => phone.chat.status === 'idle' && phone.chat.items.at(-1)?.text === 'You said: **Chào Lazer 👋**');
+  assert.deepEqual(phone.chat.items, (await server.get('/api/lazer')).items);
+  assert.equal(lazer.messages().length, 1);
+  assert.match(lazer.messages()[0], /^Chào Lazer 👋\n\n\(VS-Stagent: working on nothing .* 📱 from their phone\)$/);
+  await server.post('/api/lazer/send', { text: 'From the PC' });
+  await until('seen on the phone too', () => phone.chat.items.at(-1)?.text === 'You said: **From the PC**' && phone.chat.status === 'idle');
+  assert.ok(!lazer.messages()[1].includes('📱'));
+  assert.equal((await tellLazer('  ')).ok, false);
+
+  // a long chat isn't sent again for every word
+  const before = phone.chat.bytes, stepsBefore = phone.chat.steps;
+  await tellLazer('slow');
+  assert.match((await tellLazer('one more')).message, /still busy/);
+  await until('all his words', () => phone.chat.items.at(-1)?.text === 'All **20** words.' && phone.chat.status === 'idle');
+  const steps = phone.chat.steps - stepsBefore;
+  assert.ok(steps >= 4 && steps <= 15, `${steps} steps`);
+  assert.ok(phone.chat.bytes - before < steps * 600, `${phone.chat.bytes - before} bytes in ${steps} steps`);
+  assert.deepEqual(phone.chat.items, (await server.get('/api/lazer')).items);
+
+  // ⏹ stop; a late tap does nothing
+  await tellLazer('wait');
+  await until('he thinks', () => phone.chat.items.at(-1)?.text === 'Thinking about it');
+  for (let i = 0; i < 2; i++) (assert.ok((await ask('/phone/api/lazer/stop', {})).body.ok), await until('stopped', () => phone.chat.status === 'idle'));
+  assert.equal(phone.chat.items.filter((item) => item.kind === 'note').length, 1);
+  phone.close();
+});
+
+test('👽 his cards: the whole command, never "always"; his question', async () => {
+  const phone = openLazer();
+  const card = () => until('a card', () => (phone.chat.status === 'waiting' && !phone.chat.items.at(-1).outcome ? phone.chat.items.at(-1) : undefined));
+  await tellLazer('permit');
+  const permission = await card();
+  assert.deepEqual(permission.fields.map((field: any) => field.name), ['command', 'description']);
+  assert.ok(permission.fields[0].text.endsWith('a last'));
+  assert.match((await tellLazer('hurry')).message, /waiting for your answer/);
+  assert.equal((await lazerPermit(permission.requestId, 'always')).ok, false);
+  assert.deepEqual(await lazerPermit(permission.requestId, 'allow'), { ok: true, message: '✅ Allowed.' });
+  assert.ok((await lazerPermit(permission.requestId, 'allow')).ok); // sent again after a lost answer
+  assert.equal((await lazerPermit(permission.requestId, 'deny')).ok, false);
+  await until('he goes on', () => phone.chat.status === 'idle');
+  assert.equal(lazer.decisions().length, 1);
+  assert.equal(lazer.decisions()[0].behavior, 'allow');
+  assert.equal(lazer.decisions()[0].updatedPermissions, undefined);
+
+  await tellLazer('huge');
+  const big = await card();
+  assert.ok(big.tooLong && !big.fields.length);
+  assert.match((await lazerPermit(big.requestId, 'allow')).message, /too long/);
+  await lazerPermit(big.requestId, 'deny');
+  await until('denied', () => phone.chat.status === 'idle');
+  assert.equal(lazer.decisions()[1].behavior, 'deny');
+
+  await tellLazer('choose');
+  const question = await card();
+  assert.match((await lazerPermit(question.requestId, 'allow', {})).message, /Answer every question/);
+  assert.ok((await lazerPermit(question.requestId, 'allow', { 'Which planet?': 'Mars' })).ok);
+  await until('answered', () => phone.chat.status === 'idle');
+  assert.deepEqual(lazer.decisions()[2].updatedInput.answers, { 'Which planet?': 'Mars' });
+  assert.equal((await lazerPermit('nope', 'allow')).ok, false);
+  phone.close();
+});
+
+test('👽 🪵 a log can be taken back; the switch off or a lock closes his tab', async () => {
+  const phone = openLazer();
+  await server.post('/api/lazer/working', { ref: FOX });
+  assert.ok((await server.post('/api/lazer/log', { ref: FOX, request: 'Do it', summary: 'Did it' })).ok);
+  const log = await until('the log', () => phone.chat.logs[0]);
+  assert.match(phone.chat.workingOn!, /Fix the login/);
+  assert.ok((await ask('/phone/api/lazer/undo-log', { lid: log.lid })).body.ok);
+  await until('taken back', () => !phone.chat.logs.length);
+  assert.equal((await ask('/phone/api/lazer/undo-log', { lid: log.lid })).body.ok, false);
+  await server.post('/api/lazer/working', { ref: '' });
+
+  await pcPage('/api/devices/claude', { id: 'd1', on: false });
+  await until('closed by the switch', () => phone.chat.closed);
+  await pcPage('/api/devices/claude', { id: 'd1', on: true });
+  const next = openLazer();
+  await until('open again', () => next.chat.steps);
+  // a restart keeps the phone out until the finger
+  await server.kill();
+  await until('closed', () => next.chat.closed);
+  await server.start();
+  assert.equal((await ask('/phone/api/lazer/events')).status, 423);
+  await openLock();
 });
 
 test('📝 add with a date, start, tick a step, done, undo', async () => {
@@ -375,6 +493,44 @@ test('the app: finger, tabs, a task, answer a session, reset the lock', { skip: 
   await page.click('Answer', '.ask');
   assert.equal(decisionOf(await choice).updatedInput.answers['Which colour?'], 'Blue');
   await page.hides('Which colour?');
+
+  // 👽 Lazer: his chat, his cards, what you type stays
+  await page.click('Lazer', '.tabs');
+  await page.shows('Ready');
+  const tell = async (text: string) => {
+    await type('.composer textarea', text);
+    await until('[Send] wakes up', () => page.run(`[...document.querySelectorAll('.composer button')].some((b) => b.innerText === 'Send' && !b.disabled)`));
+    await page.click('Send', '.composer');
+  };
+  await tell('What is next?');
+  await page.shows('You said: What is next?');
+  await tell('slow please');
+  await page.shows('Stop');
+  await page.shows('word5');
+  await page.shows('All 20 words.');
+  assert.ok(await until('the newest words are in view', () => page.run('document.documentElement.scrollHeight - innerHeight - scrollY < 5')));
+  await shot('lazer');
+  await tell('permit it');
+  await page.shows('Lazer wants to use Bash');
+  await shot('lazer-permission');
+  await page.click('Allow…');
+  await page.click('Yes, allow it');
+  await page.hides('Lazer wants to use Bash');
+  await page.shows('allowed');
+  await tell('choose one');
+  await page.shows('Which planet?');
+  await page.click('Mars');
+  await shot('lazer-question');
+  await page.click('Answer', '.ask');
+  await page.hides('Lazer asks');
+  await page.shows('Ready');
+  await type('.composer textarea', 'Half a thought');
+  assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+  await pcPage('/api/devices/claude', { id: 'd1', on: false });
+  await page.shows('Your PC doesn’t let this phone do that yet');
+  await pcPage('/api/devices/claude', { id: 'd1', on: true });
+  await page.shows('All 20 words.');
+  assert.equal(await page.run(`document.querySelector('.composer textarea').value`), 'Half a thought');
 
   // 🧰 the notifications line is on top
   await page.click('Misc', '.tabs');

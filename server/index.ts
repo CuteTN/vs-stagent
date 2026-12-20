@@ -55,6 +55,7 @@ import { initNotifier, notifierView, notifyStep, onNote } from './notifier.ts';
 import { answerPairing, devicesView, onDevicesChange, removeDevice, setClaude, waitingRequest } from './devices.ts';
 import { resetLock } from './phoneLock.ts';
 import { holdPermission, onPermitsChange, permissionOver, releasePermissions, sweepPermissions } from './permits.ts';
+import { phoneLazerChanged } from './phoneLazer.ts';
 import { handlePhone, isPhoneRequest, phoneBroadcast, setPhoneHooks } from './phone.ts';
 import { initPush, pushLog } from './push.ts';
 import { SERVE_COMMAND, tailscaleView, turnOnServe } from './tailscale.ts';
@@ -123,6 +124,7 @@ setInterval(() => void recheckLoose(), 60_000); // 🫧 committed + pushed meanw
 // 👽 Lazer streams often (token by token) → its own SSE event, throttled, never rebuilds the snapshot
 let lazerTimer: NodeJS.Timeout | undefined;
 const lazerChanged = () => {
+  phoneLazerChanged(); // 📱 his tab on the phone (30d)
   if (lazerTimer) return;
   lazerTimer = setTimeout(() => {
     lazerTimer = undefined;
@@ -148,7 +150,7 @@ onRetroxChange(() => {
 initNotifier();
 initPush();
 onPermitsChange(() => scheduleRebuild(50)); // 📱 a permission to show, or gone
-setPhoneHooks({ snap: view, changed: () => scheduleRebuild(0), answered: dropDrafts }); // 📱 the phone page reads the lens view (D-1087)
+setPhoneHooks({ snap: view, changed: () => scheduleRebuild(0), answered: dropDrafts, sayToLazer: (text) => sayToLazer(text, undefined, true) }); // 📱 the phone page reads the lens view (D-1087)
 initCapped({ snap: getSnapshot, changed: () => scheduleRebuild(0) }); // ⛽ Auto continue's timer (Phase 29e); a missed reset is caught up
 onNote((n) => {
   if (!FEATURES.notifyTest) return;
@@ -202,6 +204,14 @@ const TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
 };
+
+/** 👽 your message to Lazer, from the page or the phone */
+function sayToLazer(words: string, files?: unknown, fromPhone = false): { ok: boolean; message?: string } {
+  const text = words.slice(0, 20_000);
+  const r = sendToLazer(expandMentions(getSnapshot(), text), files, fromPhone);
+  if (r.ok) followMentions(getSnapshot(), text); // 🪵 the last @item you name = "Working on" (D-752); a refused message changes nothing
+  return r;
+}
 
 /** 💬 once you've messaged a session, Lazer's and Moma's drafts for it are stale — don't show them again */
 function dropDrafts(id: string): void {
@@ -441,10 +451,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     if (url.pathname.startsWith('/api/lazer/')) {
       const op = url.pathname.slice('/api/lazer/'.length);
       if (op === 'send') {
-        const text = String(body.text ?? '').slice(0, 20_000);
-        const r = sendToLazer(expandMentions(getSnapshot(), text), body.files);
-        if (r.ok) followMentions(getSnapshot(), text); // 🪵 the last @item you name = "Working on" (D-752); a refused message changes nothing
-        return sendJson(res, 200, r);
+        return sendJson(res, 200, sayToLazer(String(body.text ?? ''), body.files));
       }
       // 🪵 work log (D-701…D-711, D-752…D-755) · 📋 templates (D-712…D-715)
       if (op === 'working') return sendJson(res, 200, setWorkingOn(getSnapshot(), typeof body.ref === 'string' && body.ref ? body.ref : null));

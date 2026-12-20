@@ -68,12 +68,13 @@ export function clearWorkingOn(): void {
 }
 
 /** what Lazer is told with each of your messages (never shown in your bubble) */
-export function contextLine(): string {
+export function contextLine(fromPhone = false): string {
   const w = box().workingOn;
   const auto = state.settings.lazerAutoLog;
+  const phone = fromPhone ? ' · 📱 from their phone' : ''; // D-1128, explained in lazer-home/CLAUDE.md
   return w
-    ? `\n\n(VS-Stagent: working on ${w.emoji} "${w.title}" (${w.id}) · 🪵 auto log ${auto ? 'ON' : 'OFF'})`
-    : `\n\n(VS-Stagent: working on nothing · 🪵 auto log ${auto ? 'ON' : 'OFF'})`;
+    ? `\n\n(VS-Stagent: working on ${w.emoji} "${w.title}" (${w.id}) · 🪵 auto log ${auto ? 'ON' : 'OFF'}${phone})`
+    : `\n\n(VS-Stagent: working on nothing · 🪵 auto log ${auto ? 'ON' : 'OFF'}${phone})`;
 }
 export const CONTEXT_RE = /\n\n\(VS-Stagent: working on [\s\S]*$/;
 

@@ -10,6 +10,7 @@ import { testPush } from './push.ts';
 import { phoneAct, phoneView } from './phoneView.ts';
 import { finishLock, lockState, startLock, usedNow } from './phoneLock.ts';
 import { phoneAnswer, phonePermit, phoneRecap, phoneReply, phoneSession } from './phoneSession.ts';
+import { lazerPermit, lazerSayOnce, lazerStop, lazerUndoLog, readLazer } from './phoneLazer.ts';
 import { fileOf } from './store.ts';
 
 // 📱 The phone's door (Phase 29b…29d, D-1080). Requests whose Host is this PC's Tailscale name came through `tailscale
@@ -30,14 +31,17 @@ import { fileOf } from './store.ts';
 //   GET  /phone/api/session?id= · /phone/api/reply?id=  one session, Claude's whole last reply (30b)
 //   POST /phone/api/answer {id, text, messageId} · /phone/api/recap {id}
 //   POST /phone/api/permit {id, ask, decision, answers}   🔐 Allow / Deny, ❓ a choice (30c, server/permits.ts)
+//   /phone/api/lazer/*   👽 his chat, live, your words, his cards, ⏹, 🪵 undo (30d, server/phoneLazer.ts)
 // Everything else is a 404, whoever asks. Every POST must come from the phone page itself (Origin = https://<host>), as JSON.
 
 export const COOKIE = 'stagent_device';
 const CLAUDE_ROUTES = ['/phone/api/session', '/phone/api/reply', '/phone/api/answer', '/phone/api/recap', '/phone/api/permit'];
+const LAZER = '/phone/api/lazer/';
+const LAZER_ROUTES = ['allowed', 'events', 'send', 'permit', 'stop', 'undo-log'].map((what) => LAZER + what);
 const YEAR_S = 400 * 86_400; // browsers cap cookies at 400 days; every visit renews it
 
 /** what the phone door needs from the server: the lens view, and "something changed" after an action */
-let hooks: { snap: () => Snapshot; changed: () => void; answered: (id: string) => void } | undefined;
+let hooks: { snap: () => Snapshot; changed: () => void; answered: (id: string) => void; sayToLazer: (text: string) => { ok: boolean; message?: string } } | undefined;
 export const setPhoneHooks = (h: typeof hooks) => (hooks = h);
 
 /** is this request for the phone's door? Host = the Tailscale name, nothing else */
@@ -88,6 +92,7 @@ function readBody(req: http.IncomingMessage, max = 8_000): Promise<Record<string
 
 // ---- the live stream (29d): each paired phone that has the page open -----------------------------------------------
 const streams = new Map<http.ServerResponse, Device>();
+const lazerStreams = new Map<http.ServerResponse, Device>(); // 👽 his tab is open (30d)
 export const PING_MS = 20_000; // the app calls the line dead after ~2.5 pings without a word (web/phone/main.tsx)
 let lastSent = '';
 
@@ -100,9 +105,17 @@ export function phoneBroadcast(): void {
   for (const res of streams.keys()) res.write(`event: view\ndata: ${data}\n\n`);
 }
 
+function openStream(req: http.IncomingMessage, res: http.ServerResponse, device: Device, open: Map<http.ServerResponse, Device>): void {
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+  open.set(res, device);
+  // a real event, not an SSE comment: the app sees it, so a line that died quietly shows as one (D-1106)
+  const ping = setInterval(() => res.writableEnded || res.write(`event: ping\ndata: ${Date.now()}\n\n`), PING_MS);
+  req.on('close', () => (clearInterval(ping), open.delete(res)));
+}
+
 // [Remove] on the PC: that phone's live stream is cut at once (D-1083)
 onDeviceRemoved((id) => {
-  for (const [res, device] of streams) if (device.id === id) (streams.delete(res), res.end());
+  for (const open of [streams, lazerStreams]) for (const [res, device] of open) if (device.id === id) (open.delete(res), res.end());
 });
 
 /** 🔐 15 min without use, or [Reset lock] on the PC: the page is told, and its stream ends */
@@ -112,6 +125,8 @@ function closeLocked(): void {
     streams.delete(res);
     res.end('event: locked\ndata: 1\n\n');
   }
+  // 👽 also when [May read and answer Claude] goes off
+  for (const [res, device] of lazerStreams) if (lockState(device) !== 'open' || !device.claude) (lazerStreams.delete(res), res.end());
 }
 setInterval(closeLocked, 10_000).unref();
 // a switch or a lock changed on the PC: open pages look again
@@ -154,7 +169,7 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
   // ---- paired devices only ----
   if (!p.startsWith('/phone/api/')) return send(res, 404, { error: 'not found' });
   const d: Device | undefined = deviceByKey(cookieKey(req));
-  const known = ['/phone/api/state', '/phone/api/events', '/phone/api/push', '/phone/api/push/test', '/phone/api/act', '/phone/api/lock/start', '/phone/api/lock/finish', '/phone/api/here', ...CLAUDE_ROUTES];
+  const known = ['/phone/api/state', '/phone/api/events', '/phone/api/push', '/phone/api/push/test', '/phone/api/act', '/phone/api/lock/start', '/phone/api/lock/finish', '/phone/api/here', ...CLAUDE_ROUTES, ...LAZER_ROUTES];
   if (!known.includes(p)) return send(res, 404, { error: 'not found' });
   if (!d) return send(res, 401, { paired: false });
   if (!hooks) return send(res, 503, { error: 'starting' });
@@ -164,15 +179,26 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
     const r = finishLock(d, host, await readBody(req));
     return send(res, r.ok ? 200 : 400, r);
   }
-  const body = req.method === 'POST' ? await readBody(req, p === '/phone/api/answer' || p === '/phone/api/permit' ? 150_000 : 8_000) : {};
+  const body = req.method === 'POST' ? await readBody(req, p === '/phone/api/answer' || p === '/phone/api/permit' || p.startsWith(LAZER) ? 150_000 : 8_000) : {};
   const fromNotification = p === '/phone/api/act' && (body.action === 'seen' || body.action === 'cont');
   const lock = lockState(d);
   if (lock !== 'open' && !fromNotification) return send(res, 423, { lock });
 
   // ---- unlocked ----
   if (req.method === 'POST' && p === '/phone/api/here') return usedNow(d), send(res, 200, { ok: true });
+  if (!d.claude && (CLAUDE_ROUTES.includes(p) || LAZER_ROUTES.includes(p))) return send(res, 403, { allowed: false });
+  if (req.method === 'GET' && p === `${LAZER}allowed`) return send(res, 200, { allowed: true });
+  if (req.method === 'GET' && p === `${LAZER}events`) {
+    openStream(req, res, d, lazerStreams);
+    return readLazer(res);
+  }
+  if (req.method === 'POST' && LAZER_ROUTES.includes(p)) {
+    usedNow(d);
+    const what = p.slice(LAZER.length);
+    const r = what === 'send' ? lazerSayOnce(body, hooks.sayToLazer) : what === 'permit' ? lazerPermit(body) : what === 'stop' ? lazerStop() : what === 'undo-log' ? lazerUndoLog(body) : undefined;
+    return r ? send(res, r.ok ? 200 : 400, r) : send(res, 405, { error: 'method' });
+  }
   if (CLAUDE_ROUTES.includes(p)) {
-    if (!d.claude) return send(res, 403, { allowed: false });
     const id = url.searchParams.get('id') ?? '';
     if (req.method === 'GET' && p === '/phone/api/session') {
       const session = phoneSession(hooks.snap(), id);
@@ -191,12 +217,8 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
 
   if (req.method === 'GET' && p === '/phone/api/state') return send(res, 200, phoneView(hooks.snap()));
   if (req.method === 'GET' && p === '/phone/api/events') {
-    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+    openStream(req, res, d, streams);
     res.write(`event: view\ndata: ${JSON.stringify(phoneView(hooks.snap()))}\n\n`);
-    streams.set(res, d);
-    // a real event, not an SSE comment: the app sees it, so a line that died quietly shows as one (D-1106)
-    const ping = setInterval(() => res.write(`event: ping\ndata: ${Date.now()}\n\n`), PING_MS);
-    req.on('close', () => (clearInterval(ping), streams.delete(res)));
     return;
   }
   if (req.method === 'GET' && p === '/phone/api/push') return send(res, 200, { key: vapidPublicKey(), on: !!d.push, endpoint: d.push?.endpoint });

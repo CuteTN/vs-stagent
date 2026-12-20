@@ -207,7 +207,7 @@ export const GUIDE: GuideSection[] = [
     tag: 'office stuff at the office, study at night',
     step: 8,
     body: [
-      'Tags and lenses show only what fits where you are right now: office stuff at the office, study at night. Give tasks and sessions **tags** (the [🏷️] button on a card, or #study in the [📝 + task] box). A session also counts its task’s tags (marked with the [📦] icon).',
+      'Tags and lenses show only what fits where you are right now: office stuff at the office, study at night. Give tasks and sessions **tags** (the [🏷️] button on a card, or #study in the [📝 + task] box). A session also counts its task’s tags (the [📦] icon on such a tag means “from its task”).',
       'A **🕶️ lens** is a saved rule about tags. **work** shows only work items; **NOT gym** shows everything except gym; **untagged** means "no tags at all". An empty rule shows everything, and so does the [🌐 All] row in the lens menu. Switch lenses with the [🕶️] button in the header (or hotkey F).',
       'Bigger rules work too: **work AND NOT (gym OR personal)**. Use round brackets ( ) to group.',
       'Items your lens hides vanish from the Queue, search and the Quorum, never alert you, and the crew stops scoring them. 👽 Lazer still sees them, so "where is my task?" gets an answer. 🏆 Wins, the 🐠 Pond and 📊 Stats still count them, shown with a [Hidden item 🙈] label.',
@@ -294,7 +294,7 @@ export const GUIDE: GuideSection[] = [
       'Talk to him in his chat box. Type **/** to name one of your Claude skills (saved instructions Claude can load), or **@** to name a task or session. He sticks to the retro on purpose: anything off-topic goes to 👽 Lazer, with an [👽 Ask Lazer] button that moves your message there.',
       'On the right he draws a chart of how it should have gone. The [🤖] icon = a step Claude can do without you · the [🔍] icon = a check step: a fresh agent re-checks the step just before it · the [🚧] icon = you wait · the [💬] icon = a better prompt for that step (hover it). The [?] button above the chart explains every colour and shape.',
       'Later, a Claude session can follow this chart on a similar task; one go is a **run**. Each step with the [🤖] icon also has a [🔰] label, like the [🔰 Sonnet · high] label: which Claude model runs it, and how hard it thinks.',
-      'To save tokens, only steps with the [🤖 own agent] label go to a separate helper agent; your Claude chat does the rest itself.',
+      'Not every step with the [🤖] icon gets its own helper agent: to save tokens, only those with the [🤖 own agent] label do. Your Claude chat does the others itself.',
       'Some steps repeat until they pass: a loop, drawn as an arrow going back. The arrow shows how many tries are allowed (5 unless Retrox sets another) and what happens when they run out: the [🟢] icon = the run moves on by itself, the [🔴] icon = it stops and needs you. Ask Retrox to change any of it, or ask your Claude chat to change it for just that run.',
       'When the chart looks right, press the [✅ Final] button: Retrox drafts the changes to your ♾️ Redox (next section) and shows them as a before/after view. Nothing is saved until you click the [♾️ Write] button, after a quick check (see ♾️ Redox).',
       'Pick his model in the model menu at the top of his chat (it shows the current model, Opus by default).',
@@ -329,9 +329,9 @@ export const GUIDE: GuideSection[] = [
     tag: 'finish things, earn break minutes',
     step: 6,
     body: [
-      'Working earns you breaks, and everything you finish is kept as a win. Finish a task, or archive a finished session in VSCode, and it lands on the 🏆 **wins** list at the top of the Queue. Work time (a task with the [⏳ Doing] label, time on Claude sessions) inside your work hours earns 💟 **break minutes**: about 1 per 10 minutes, banked for the day, up to an hour.',
+      'Working earns you breaks, and everything you finish is kept as a win. Finish a task, or archive a finished session in VSCode, and it lands on the [🏆] list (your wins) at the top of the Queue. Work time (a task with the [⏳ Doing] label, time on Claude sessions) inside your work hours earns 💟 **break minutes**: about 1 per 10 minutes, banked for the day, up to an hour.',
       'Take a break with the [💟] button in the header (it shows your banked minutes). Only your Queue hides; the rest of the app still works. A [💟 Break] card in the corner counts down. On it: the [🧩 Quiz] button for a quick quiz, the [🐠 Pond] button to visit your wins, the [🚑 End break] button to stop early, and the [▾] button to shrink the card.',
-      'During a break the [📋 Queue] tab turns into the [👿] tab and hides your work on purpose: it’s guarding your break. Need to stop early? It has the [🚑 Emergency! End break early!] button. Only reminder cards (bedtime, water, stretch, your own: see Reminders below) still show. Jumping into a session or opening an app from a task asks first. Afterwards a "while you were away" card tells you what changed.',
+      'During a break the [📋 Queue] tab turns into the [👿] tab and hides your work on purpose: it’s guarding your break. Need to stop early? It has the [🚑 Emergency! End break early!] button. Only reminder cards (bedtime, water, stretch, your own: see Reminders below) still show. Jumping into a session or opening an app from a task asks first. Afterwards a [While you were away] card tells you what changed.',
     ],
   },
   {
@@ -344,7 +344,7 @@ export const GUIDE: GuideSection[] = [
       '💧 **Drink** and 🧘 **stretch** nudges come every so often. A card’s [stop these] link turns off just that kind.',
       '💤 **Bedtime** (default 22:00). With the [Let running Claude work finish first] checkbox ticked (same section), it waits until nothing is working (at most an hour). The card has two buttons: the [💤 Going] button, or the [🔜 15 more min] button (as often as you like). After bedtime a quiet [🌙] icon sits next to the [Now] card, and 📊 Stats keep a [🌙] card of your late nights.',
       '🎗️ **Your own reminders** (or tell 👽 Lazer "remind me at 15:00 to call the bank"): text + time, every day or just once. Missed ones wait for you the same day. Give one a 🏷️ tag, and while your lens hides that tag, the reminder still shows up but without its text.',
-      '⏰ When a task takes much longer than Moma guessed (1.5 times, and at least 15 min over), the [Now] card shows how far over you are. 🤹🏻‍♂️ Juggling more than 5 sessions at once? One gentle card a day suggests closing some (change the number, or switch it off with the [🤹🏻‍♂️ Too many open] checkbox, in the same Reminders section).',
+      '⏰ When a task takes much longer than Moma guessed (1.5 times, and at least 15 min over), the [Now] card shows how far over you are. 🤹🏻‍♂️ Juggling more than 5 sessions at once? One gentle card a day suggests closing some (change the number, or switch it off with the [🤹🏻‍♂️ Too many open] checkbox, in the same section).',
     ],
   },
   {
@@ -393,7 +393,7 @@ export const GUIDE: GuideSection[] = [
     body: [
       '📬 The brain dump is a place to park random thoughts mid-work, so they stop buzzing in your head. Read them back later.',
       'Press the [📬] button in the header (next to the [👻] button), or hotkey B. A [Brain dump] card opens near the top of the Queue. Type a thought and press Enter (Shift+Enter for a new line). Press the [📬] button again to close it; your notes stay.',
-      'Each note has two buttons. The [📝] button turns it into a 📝 task: its first line is the title, and date words like "fri 15:00" work, like in the [📝 + task] box. The red [✕] button deletes it (with an [Undo] button, for a few seconds).',
+      'Each note has two buttons. The [📝] button turns it into a 📝 task: its first line is the title, and date words like "fri 15:00" work, like in the [📝 + task] box. The [✕] button deletes it (with an [Undo] button, for a few seconds).',
       'Lots to sort? The [👽 Sort] button opens 👽 Lazer with "Sort my 📬 brain dump" typed in. Send it: Lazer suggests a task, a 🎗️ reminder or the bin for each note. Each suggestion shows on the card with a checkbox. Tick the ones you like, then click the [✓ Apply ticked] button. Lazer never applies anything himself.',
     ],
   },
@@ -417,7 +417,7 @@ export const GUIDE: GuideSection[] = [
     body: [
       '🌀 Spinning warns you when Claude is going in circles, so it doesn’t burn time and tokens for nothing. Sometimes a session works and works and gets nowhere.',
       'A working session gets a [🌀 spinning] label when the same action fails, or the same error comes back, 3 times in 10 minutes, or when it keeps going for 15 minutes without changing a single file. The label says how long it has been spinning, and how many tokens it used in that time.',
-      'It stays quiet: no alarm, and it doesn’t jump the queue. Have a look when you can. The crew sees it too, and may push it up a little (or roast it).',
+      'It stays quiet: no alarm, and the session doesn’t go to the top by itself. Have a look when you can. The crew sees it too, and may rank it a little higher (or roast it).',
     ],
   },
   {
@@ -450,7 +450,7 @@ export const GUIDE: GuideSection[] = [
     title: 'The alarm',
     tag: 'catches the click you forgot',
     body: [
-      'The alarm reminds you when a session has waited for your answer too long, so a forgotten click doesn’t stall it. Despite the name it makes no sound: it’s a Windows notification that names the session, and it only shows while you’re in another window.',
+      'The alarm reminds you when a session has waited for your answer too long, so a forgotten click doesn’t stall it. Despite the name it makes no sound: it’s a Windows notification that names the session, and it only shows while you’re not on the VS-Stagent page.',
       'Click the [🔔 Allow alarm] button in the header once to let your browser show it; the button is gone after that. How long it waits, and how often it repeats: the [🔔 Forgotten-click alarm] section in ⚙ Settings.',
     ],
   },
@@ -462,11 +462,27 @@ export const GUIDE: GuideSection[] = [
     step: 9,
     body: [
       'Your phone can buzz when something needs you while you’re away from your PC, so you can leave the desk without checking back. It’s optional: everything else works without a phone.',
-      'It buzzes when a Claude session finishes, needs you or gets stopped by the usage limit, when one of your own reminders is due, and when your break is over. Only while you’re away: no mouse or keyboard for 3 minutes, or a locked screen (Windows key + L). Sessions hidden by your 🕶️ lens never buzz.',
-      'To connect it, click the [📱] button in the header, then its [Set it up →] button. That opens the [📱 Devices] section in ⚙ Settings, which walks you through 5 steps (about 10 minutes, once). You need the free Tailscale app on both the PC and the phone: a private network for your own devices only, so your list is never on the open internet.',
-      'No phone gets in without you: each new one shows a code, and you click the [✅ Approve] button on the PC if the codes match. VS-Stagent’s phone app is a page you open on the phone during the setup; tap its [🔔 Turn on notifications] button. On an iPhone, first add the app to the Home Screen (the [Share] button, then the [Add to Home Screen] row). Lost a phone? Click its [Remove] button in the [📱 Devices] section.',
-      'The phone app also shows what waits for you and what every open session is doing. From there you can mark a session as seen, continue a capped one, pause a task, start a break, catch a 👻 ghost or drop a 📬 brain dump. Everything else stays on the PC.',
-      'No buzz? Tap the [🩺 Test connection] button in the phone app: it checks each way your PC and phone talk, and says which one is broken. Your PC has to be awake, with VS-Stagent running (the [🖥️ Start with Windows] section in ⚙ Settings starts it for you). On Android, the usual culprit is the battery saver; the phone app lists the settings to change.',
+      'It buzzes when a Claude session finishes, needs you or gets stopped by the usage limit, when one of your own reminders is due, and when your break is over. Only while you’re away: no mouse or keyboard for 3 minutes, or a locked screen (Windows key + L). Sessions hidden by your 🕶️ lens never buzz. A locked PC is fine, a sleeping one isn’t: it has to stay awake, with VS-Stagent running (the [🖥️ Start with Windows] section in ⚙ Settings starts it for you).',
+      'To connect it, click the [📱] button in the header, then the [Set it up →] button in the popup that opens. It takes you to the [📱 Devices] section in ⚙ Settings, with 5 steps to follow (about 10 minutes, once). You need the free Tailscale app on both the PC and the phone: a private network for your own devices only, so your list is never on the open internet.',
+      'VS-Stagent’s phone app is a page you open on the phone during the setup. On an iPhone, first add that page to the Home Screen (Safari’s [Share] button, then the [Add to Home Screen] row) and open it from there. Then, on any phone, tap the app’s [🔔 Turn on notifications] button.',
+      'No phone gets in without you: when a new phone asks to connect, the phone and the PC each show a code. Same code on both? Click the [✅ Approve] button on the PC. Lost a phone? Click its [Remove] button in the [📱 Devices] section.',
+      'No buzz? Tap the [🩺 Test connection] button in the phone app: it checks each part of the connection between your PC and phone, and says which one is broken. On Android, the usual culprit is the battery saver; the phone app lists the settings to change.',
+    ],
+  },
+  {
+    id: 'phone-app',
+    emoji: '📲',
+    title: 'The phone app',
+    tag: 'answer Claude from the sofa',
+    body: [
+      'The phone app keeps your work going while you’re away from the PC: you read what Claude did, answer it, and allow or deny what it asks for. It’s the app you connect in the 📱 Your phone part, just above.',
+      'First, allow it on the PC, for each phone: tick the phone’s [May read and answer Claude] checkbox in the [📱 Devices] section in ⚙ Settings. Until then, the phone can’t read or answer Claude, or talk to 👽 Lazer.',
+      'The app is locked with your fingerprint, your face or the phone’s PIN. It asks when it opens, and again after 15 minutes without use. After that, someone who picks up your unlocked phone can’t see your list. The fingerprint doesn’t work any more? On the PC, click the phone’s [Reset lock] button, also in the [📱 Devices] section; the app then sets up a new lock.',
+      'On the [📋 Queue] tab, tap a session. You see a short recap, or Claude’s last words, and the [📄 Full reply] button shows everything. Type your answer below it. Is the session’s tab closed in VSCode? Then Claude can’t get your answer yet. It’s kept for you: back at the PC, click the [💬 Message] button on the session’s card and your answer is in the box. Its [📋 Copy] button copies it and reopens the session; paste it there with Ctrl+V.',
+      'Does Claude ask for permission? A card on the session’s page shows the whole command or file change, with a [Deny] button and an [Allow…] button (tap once more to confirm). Does it ask a question with choices? Then the card shows those to tap. Both stay open on the PC too: the first answer counts, on either one.',
+      'No such card, while Claude waits for you? Your hooks (the small scripts that let Claude tell VS-Stagent what it’s doing) may be from an older version. On the PC, click the [Check prerequisites] button at the end of this page, then the [Update] button in the [Hooks] row, and reopen your Claude sessions.',
+      'Good to know: Claude sees an answer you type on the phone as a message from VS-Stagent, not from you. “Go on” works fine, but before something big, like deleting files, it may still want your OK on the PC. The [Allow…] button doesn’t have this limit: it counts as your own OK.',
+      'Your tasks are on the [📋 Queue] tab too: add one (“Call mum fri 9am”), start it, pause it, finish it or tick off a step. The [👽 Lazer] tab is the same chat with Lazer as on the PC. The [🧰 Misc] tab has breaks, 👻 ghosts and the 📬 brain dump. Starting a new Claude session, attaching files and changing settings stay on the PC.',
     ],
   },
   {
@@ -476,9 +492,9 @@ export const GUIDE: GuideSection[] = [
     tag: 'every win lives here, forever',
     step: 14,
     body: [
-      'The 🐠 Pond keeps every win you ever had, alive. Open it with the [🐠] button in the header. Each win becomes a creature: a session brings its own animal (97 of them, each with its own colour); a task or a 🎓 nailed blind spot earns a 🪙 coin, and a short 🎮 game decides its animal (see 🎮 Games). A busy pond grows sideways: scroll it with the wheel.',
+      'The 🐠 Pond keeps every win you ever had, alive. Open it with the [🐠] button in the header. Each win becomes a creature: a session brings its own animal (97 of them); a task or a 🎓 nailed blind spot earns a 🪙 coin, and a short 🎮 game decides its animal (see 🎮 Games). A busy pond grows sideways: scroll it with the wheel.',
       'A dot on the [🐠] button means someone new arrived since you last looked.',
-      'Back it up: the [🐠 Export] button and the [Import] button save the pond to a file, the only backup your pond has, so keep it somewhere safe. The file keeps your 🏅 badges too.',
+      'Back it up: the [🐠 Export] button saves the pond to a file, and the [Import] button brings it back. Keep the file somewhere safe, off this PC: the copies the app makes by itself would be lost with the PC. The file keeps your 🏅 badges too.',
       'Now and then a [💭] bubble shows next to a creature: click it for a 🧩 quiz or a 💬 thank-you (see 🗿 Keepsakes below; the [💭] switch above the Pond turns that off). Click near the creatures to make them scatter.',
       '🥚 One more thing: something lives in this pond that no task can buy. It only comes for people who keep showing up, day after day. Miss too many and it leaves. Nobody meets it in their first week. Will you?',
     ],
@@ -516,7 +532,7 @@ export const GUIDE: GuideSection[] = [
     step: 14,
     body: [
       '🗿 Keepsakes show how far you’ve come: every 10 wins, a new 🗿 (a small stone statue) appears in the 🐠 Pond, and they add up. Drag one anywhere in the Pond, on land or in the water, and it stays there; let go with a flick to throw it. The [🐠 Export] button saves where they stand, too.',
-      '💬 When a creature thinks 💭, click it: you get a 🧩 quiz or a thank-you, a short line from that animal about the win it came from, with the win’s name and date under it. The [💭] switch above the Pond turns both off.',
+      '💬 When a [💭] bubble shows next to a creature, click it: you get a 🧩 quiz or a thank-you, a short line from that animal about the win it came from, with the win’s name and date under it. The [💭] switch above the Pond turns both off.',
     ],
   },
   {
@@ -525,7 +541,7 @@ export const GUIDE: GuideSection[] = [
     title: 'Badges',
     tag: 'badges for using the app well',
     body: [
-      '🏅 Badges celebrate how you use the app: finishing things, taking care of yourself, trying its tools. You win badges, nothing else: no perks, nothing unlocks. The [🏅] button in the header (next to the [🐠] button) opens the [🏅 Badges] page. A dot on it means you won a new one; a short popup says which.',
+      '🏅 Badges celebrate how you use the app: finishing things, taking care of yourself, trying its tools. They’re just for fun: no perks, nothing unlocks. The [🏅] button in the header (next to the [🐠] button) opens the [🏅 Badges] page. A dot on it means you won a new one; a short popup says which.',
       'Badges come in families, like 👻 Ghostbuster. Until you win a family’s first badge, only its name shows: that name is the hint. Win it, and the family opens: every level, its exact rule, and how far you are.',
       'Secret badges show only their name and a grey ❓ until you find one: then its rule shows too.',
       'Your past counts: the first time, the app gives you every badge your history already earned. A badge is never lost, not even if you delete what earned it or clear your data.',
@@ -538,7 +554,7 @@ export const GUIDE: GuideSection[] = [
     tag: 'small questions, for fun and learning',
     body: [
       'Quizzes are small multiple-choice questions, for fun and learning: about VS-Stagent itself, ADHD, tasks and risk, your body and mind, sleep, focus, working with AI, and the real animals behind the 🐠 Pond. Nothing is scored: a right answer only counts toward a 🏅 badge.',
-      'They come to you in two places: inside the [💟 Break] card, and when a creature in the 🐠 Pond thinks 💭 (click it). After you answer you get the fact behind it, with a [📖] link back here for VS-Stagent questions, or a [👽 Learn more with Lazer] button to dig deeper on the others.',
+      'They come to you in two places: inside the [💟 Break] card, and when a [💭] bubble shows next to a creature in the 🐠 Pond (click it). After you answer you get the fact behind it, with a [📖] link back here for VS-Stagent questions, or a [👽 Learn more with Lazer] button to dig deeper on the others.',
       'Only questions the app’s maker has checked by hand show up in breaks and the Pond. The [🧩 Open the quiz bank] button below has all of them: filter by topic, search, and try any one.',
     ],
   },
@@ -564,7 +580,7 @@ export const GUIDE: GuideSection[] = [
     body: [
       '🎃 Trick of the week gives you one known ADHD trick to try for a week (eat the frog, the two-minute rule, a body double…). 🛸 Moma picks it from your numbers on the [📊 Stats] tab, where a trick could help most.',
       'It’s the [▸ 🎃 Trick of the week] row at the top of the [📋 Queue] tab, with the trick’s name. Click it to read how the trick works. Not for you? Its [Skip] button picks another one.',
-      'When the week ends (on Monday), the same row compares one of your numbers with the week before and says ✅ helped or ➖ no change. Its [Keep] button tries the trick one more week; its [Drop] button gets a new one. Moma won’t suggest the same trick again within 8 weeks, unless you keep it.',
+      'When the week ends (on Monday), the same row compares one of your numbers with the week before and shows the [✅ helped] label or the [➖ no change] label. Its [Keep] button tries the trick one more week; its [Drop] button gets a new one. Moma won’t suggest the same trick again within 8 weeks, unless you keep it.',
     ],
   },
   {
@@ -590,7 +606,7 @@ export const GUIDE: GuideSection[] = [
     body: [
       'The [🧨 Danger zone] section, at the bottom of ⚙ Settings, lets you reset your settings, clear your data, or remove VS-Stagent’s hooks. Each button there asks you to type its phrase by hand first. Pasting is blocked; capitals and extra spaces don’t matter. 👽 Lazer can’t do any of this: buttons only.',
       'The [⟲ Reset default] button (type "Reset default") puts every setting back to its default, theme included. Your 🏷️ tags and 🕶️ lenses stay: they are data, not settings. An [Undo] button shows for 8 seconds after. To reset one section only, click the small [⟲] button on its heading: a plain yes/no (hotkey Shift+Y / N), no typing, same [Undo] button.',
-      'Clear data: tick the kinds you want gone in the list, then click the [🧨 Clear selected] button (it becomes the [🧨 Clear everything] button when all 12 are ticked) and type that button’s words (“Clear selected” or “Clear everything”). The popup lists exactly what goes, and offers the [🐠 Export] button first when 🏆 wins are ticked, and the [🩺 Export] button (your work-pattern report) when 📊 stats are. Anything running stops first. Cleared files go to the Windows Recycle Bin, and so do VS-Stagent’s own copies of your data. Claude’s own chats are never touched, and your connected phones stay connected.',
+      'Clear data: tick the kinds you want gone in the list, then click the [🧨 Clear selected] button (it becomes the [🧨 Clear everything] button when all 12 are ticked) and type that button’s words (“Clear selected” or “Clear everything”). The popup lists exactly what goes, and offers the [🐠 Export] button first when 🏆 wins are ticked, and the [🩺 Export] button (your work-pattern report) when 📊 stats are. Any 🛸 Moma, 👽 Lazer or 🪬 Retrox run stops first; your Claude sessions in VSCode keep going. Cleared files go to the Windows Recycle Bin, and so do VS-Stagent’s own copies of your data. Claude’s own chats are never touched, and your connected phones stay connected.',
       'Cleared means fresh, as if that part was just installed: clear the app’s notes on your sessions (the [🦊 Session marks] checkbox: animals, tags, archive marks, recaps) and every Claude session shows up again, unarchived. Clearing ♾️ Redox also sends its skill files (in your Claude skills folder) to the Recycle Bin. Clear all 12 and the welcome screen (👋 intro) opens, like on day one. Your 🏅 badges always stay.',
       'The [🔌 Remove hooks] button (type "Remove hook", exactly as the popup shows it) takes VS-Stagent’s hooks out of Claude’s settings; they are what tell it when a session needs you. To put them back, click the [Check prerequisites] button in 🔧 Prerequisites at the end of this page, then its [Install] button.',
     ],
@@ -603,7 +619,7 @@ export const GUIDE: GuideSection[] = [
     body: [
       'Hotkeys let you do almost everything without the mouse. Everywhere: 1 Queue · 2 Quorum · 3 Calendar · 4 Lazer · 5 Retrox · 6 Stats (Alt+1–6 while typing) · / search your sessions and tasks · F lens · T new task · N talk to the crew · I a ghost showed up / it’s gone · B 📬 brain dump. Move: J / K or ↑ ↓ (they wrap around).',
       'A task: Enter open the highlighted link · L next link · E edit · Space start / pause · Alt+D done · Alt+A archive · P priority · +/− priority ±10 · Alt+Del delete.',
-      'A session: Enter jump · R 💬 message · Alt+S seen (a 🟢 Done one you’ve looked at) · P priority · +/− priority ±10.',
+      'A session: Enter jump · R 💬 message · Alt+S seen (for a session with the [🟢 Done] label) · P priority · +/− priority ±10.',
       'Done, Archive and Delete ask "Are you sure?" first: Shift+Y yes, N or Esc no. The footer shows only the keys that work right now.',
     ],
   },
