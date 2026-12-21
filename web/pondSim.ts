@@ -19,7 +19,7 @@ interface Sp {
   beh: Beh;
   cruise: number; // m/s
   burst: number; // m/s
-  face: 'L' | 'R' | 'F' | 'U'; // which way the emoji looks: left · right · at you · up
+  face: 'L' | 'R' | 'F' | 'U' | 'D'; // which way the emoji looks: left · right · at you · up · down
   group?: string; // they keep together (school, herd, flock, pack, colony)
   tags?: string[]; // what hunters look for
   hunts?: string[]; // tags this one sometimes goes after
@@ -46,7 +46,7 @@ const SPECIES: Record<string, Sp> = {
   '🐧': S(70, 'penguin', 1.2, 4, 'F', { group: 'penguin', tags: ['seal'], hunts: ['fish'] }),
   '🦦': S(110, 'otter', 0.8, 3, 'L', { hunts: ['crab', 'fish'] }),
   '🦫': S(100, 'seal', 0.7, 2.5, 'L'), // rests on the bank, slips in, swims, climbs back out
-  '🐊': S(400, 'croc', 0.4, 7, 'U', { hunts: ['fish', 'duck'] }),
+  '🐊': S(400, 'croc', 0.4, 7, 'D', { hunts: ['fish', 'duck'] }),
   '🦛': S(400, 'hippo', 0.5, 6, 'L'),
   '🐸': S(8, 'frog', 0.2, 2, 'F', { tags: ['frog'] }),
   '🦆': S(55, 'duck', 0.45, 2, 'L', { tags: ['duck'] }),
@@ -3392,10 +3392,10 @@ export function drawAgent(ctx: CanvasRenderingContext2D, w: World, a: Agent, dpr
     ctx.save();
     ctx.translate(a.x, a.y);
     if (a.sp.beh === 'jet' && native === 'U') ctx.rotate(a.ang); // 🦑 already points along its jet
-    else if (native === 'U') {
-      // head-up sprites (🐊 🦎): laid down head-first, legs under them (mirror for the other way)
+    else if (native === 'U' || native === 'D') {
+      // sprites drawn standing: 🦎 head up, 🐊 head down. Laid down head-first (mirror for the other way)
       if (a.face === 1) ctx.scale(-1, 1);
-      ctx.rotate(-Math.PI / 2 - a.ang);
+      ctx.rotate((native === 'U' ? -1 : 1) * Math.PI / 2 - a.ang);
     }
     else if (a.sp.beh === 'penguin' && (a.med === 'water' || (a.med === 'jump' && a.jumpTo === 'water'))) {
       // 🐧 swims lying down, head first (the sprite stands face-on): turning round swings it up through upright, then over
