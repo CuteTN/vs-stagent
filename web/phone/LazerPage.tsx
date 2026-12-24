@@ -2,6 +2,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { LazerItem } from '../../shared/types.ts';
 import type { PhoneLazerItem, PhoneLazerStep } from '../../server/phoneLazer.ts';
 import { chatMd } from '../chatMd.ts';
+import { onFileLink } from './files/Files.tsx';
 import { api, post, useKept, useMessageId } from './api.ts';
 import { PermissionCard, QuestionCard } from './AskCard.tsx';
 import { NotAllowed } from './NotAllowed.tsx';
@@ -18,6 +19,8 @@ interface Props {
   refresh: unknown; // something changed on the PC: if he wasn't allowed here, look again
   say: (text: string, bad?: boolean) => void;
   onStatus: (status: number) => boolean;
+  onFile: (name: string) => void; // a file name in his words
+  onFiles: () => void; // his own folder
 }
 
 function useLazerChat(up: boolean, refresh: unknown, onStatus: Props['onStatus']): { chat: Chat | null; allowed: boolean } {
@@ -55,7 +58,7 @@ function useLazerChat(up: boolean, refresh: unknown, onStatus: Props['onStatus']
   return { chat, allowed };
 }
 
-export function LazerPage({ up, refresh, say, onStatus }: Props) {
+export function LazerPage({ up, refresh, say, onStatus, onFile, onFiles }: Props) {
   const { chat, allowed } = useLazerChat(up, refresh, onStatus);
   const [text, setText] = useKept('lazer');
   const [busy, setBusy] = useState(false);
@@ -99,13 +102,16 @@ export function LazerPage({ up, refresh, say, onStatus }: Props) {
     <div className="lazer">
       <div className="session-head">
         <b>👽 Lazer</b>
+        <button className="link lazer-files" onClick={onFiles}>
+          📂 His files
+        </button>
         <span className="state-chip">{chat.status === 'thinking' ? '💭 Thinking' : chat.status === 'waiting' ? '🔴 Needs you' : 'Ready'}</span>
       </div>
       {chat.workingOn && <p className="muted small clip">🪵 Working on {chat.workingOn}</p>}
       <div className="chat">
         {chat.items.length === 0 && <p className="muted">The same chat as on your PC. Ask him something, or name a task or session.</p>}
         {keyed(chat.items).map(([key, item]) => (
-          <Line key={key} item={item} say={sayProblem} onStatus={onStatus} />
+          <Line key={key} item={item} say={sayProblem} onStatus={onStatus} onFile={onFile} />
         ))}
         {chat.error && <p className="error">{chat.error}</p>}
         {chat.logs.map((log) => (
@@ -156,7 +162,7 @@ const when = (at: number) => new Date(at).toLocaleString('en-GB', { weekday: 'sh
 
 /** only the messages that changed are drawn again: he writes word by word */
 const Line = memo(
-  function Line({ item, say, onStatus }: { item: PhoneLazerItem } & Pick<Props, 'say' | 'onStatus'>) {
+  function Line({ item, say, onStatus, onFile }: { item: PhoneLazerItem } & Pick<Props, 'say' | 'onStatus' | 'onFile'>) {
     switch (item.kind) {
       case 'user':
         return (
@@ -171,7 +177,7 @@ const Line = memo(
           </div>
         );
       case 'assistant':
-        return <div className="bubble md" onClick={(e) => (e.target as Element).closest('a[data-local]') && e.preventDefault()} dangerouslySetInnerHTML={chatMd(item.text)} />;
+        return <div className="bubble md" onClick={onFileLink(onFile)} dangerouslySetInnerHTML={chatMd(item.text)} />;
       case 'tool':
         return <ToolLine item={item} />;
       case 'note':

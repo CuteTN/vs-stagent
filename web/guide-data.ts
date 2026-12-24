@@ -486,6 +486,19 @@ export const GUIDE: GuideSection[] = [
     ],
   },
   {
+    id: 'phone-files',
+    emoji: '📄',
+    title: 'Files on the phone',
+    tag: 'check the work before you say “go on”',
+    body: [
+      'You can open the files of a session’s project on your phone, so you can check Claude’s work before you say “go on”. It’s only for looking: Claude does the editing.',
+      'On the session’s page in the phone app, tap the [🟩 Changed files] button. You get the files Claude changed in this session, and the ones not committed yet. Tap one to see what changed: new lines are green, removed ones red. The [📂 Browse] button shows the whole project and finds a file by its name. A file name in Claude’s reply is a link too: tap it.',
+      'Code, markdown, tables (CSV), web pages, pictures, video, music and PDF all open right there. Want to ask about a line of code? Tap its number (and a second number for more lines), then the [💬 Ask about it] button. The file and the lines are now in your answer box; write your question after them.',
+      'Nothing is saved on the phone: your PC only sends the part you’re looking at. A file that may hold passwords or keys, like .env, shows its name and a 🔒 but doesn’t open.',
+      'Does it say that the files stay on the PC? Then that session is open in your whole user folder or a whole drive. Open Claude in a project folder instead.',
+    ],
+  },
+  {
     id: 'pond',
     emoji: '🐠',
     title: 'The Pond',

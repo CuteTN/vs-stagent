@@ -11,7 +11,7 @@ import { phoneAct, phoneView } from './phoneView.ts';
 import { finishLock, lockState, startLock, usedNow } from './phoneLock.ts';
 import { phoneAnswer, phonePermit, phoneRecap, phoneReply, phoneSent, phoneSession } from './phoneSession.ts';
 import { lazerPermit, lazerSayOnce, lazerStop, lazerUndoLog, readLazer } from './phoneLazer.ts';
-import { listFolder, readLines, sendMedia } from './phoneFiles.ts';
+import { findNamed, listChanged, listFolder, readChanges, readLines, searchFiles, sendMedia } from './phoneFiles.ts';
 import { fileOf } from './store.ts';
 
 // 📱 The phone's door (Phase 29b…29d, D-1080). Requests whose Host is this PC's Tailscale name came through `tailscale
@@ -34,12 +34,15 @@ import { fileOf } from './store.ts';
 //   POST /phone/api/answer {id, text, messageId} · /phone/api/recap {id}
 //   POST /phone/api/permit {id, ask, decision, answers}   🔐 Allow / Deny, ❓ a choice (30c, server/permits.ts)
 //   GET  /phone/api/files/list · /text · /media ?root=<session id, or lazer>&path=   📄 its project's files (33c, server/phoneFiles.ts)
+//   GET  /phone/api/files/named ?root=&path=<a file name in a reply>   where it is · /changed ?root=   what changed (33d)
+//        … /find ?root=&path=<words>   by name (33e) · /diff ?root=&path=   red and green (33f)
 //   /phone/api/lazer/*   👽 his chat, live, your words, his cards, ⏹, 🪵 undo (30d, server/phoneLazer.ts)
 // Everything else is a 404, whoever asks. Every POST must come from the phone page itself (Origin = https://<host>), as JSON.
 
 export const COOKIE = 'stagent_device';
 const CLAUDE_ROUTES = ['/phone/api/session', '/phone/api/reply', '/phone/api/sent', '/phone/api/answer', '/phone/api/recap', '/phone/api/permit'];
-const FILE_ROUTES = ['/phone/api/files/list', '/phone/api/files/text', '/phone/api/files/media'];
+const FILES = '/phone/api/files/';
+const FILE_ROUTES = ['list', 'text', 'media', 'named', 'changed', 'find', 'diff'].map((what) => FILES + what);
 const LAZER = '/phone/api/lazer/';
 const LAZER_ROUTES = ['allowed', 'events', 'send', 'permit', 'stop', 'undo-log'].map((what) => LAZER + what);
 const YEAR_S = 400 * 86_400; // browsers cap cookies at 400 days; every visit renews it
@@ -69,7 +72,7 @@ function send(res: http.ServerResponse, code: number, body: unknown, headers: Re
   res.end(JSON.stringify(body));
 }
 
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 
 function file(res: http.ServerResponse, rel: string, cache: string): void {
   const f = path.join(DIST_DIR, rel);
@@ -148,6 +151,7 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
 
   if (req.method === 'GET' && (p === '/' || p === '/phone.html')) return file(res, 'phone.html', 'no-cache');
   if (req.method === 'GET' && /^\/assets\/[\w.-]+$/.test(p)) return file(res, p.slice(1), 'public, max-age=31536000, immutable');
+  if (req.method === 'GET' && /^\/pdfjs\/(cmaps|standard_fonts|wasm)\/[\w.-]+$/.test(p)) return file(res, p.slice(1), 'public, max-age=86400'); // what the PDF reader loads by itself (33e)
   if (req.method === 'GET' && APP_FILES.has(p)) return file(res, p.slice(1), 'no-cache');
 
   if (req.method === 'GET' && p === '/phone/api/me') {
@@ -206,8 +210,17 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
     if (req.method !== 'GET') return send(res, 405, { error: 'method' });
     usedNow(d); // you scroll, you skip on, the video plays: that's use
     const root = url.searchParams.get('root') ?? '', wanted = url.searchParams.get('path') ?? '';
-    if (p.endsWith('/media')) return sendMedia(req, res, hooks.snap(), root, wanted);
-    const r = p.endsWith('/list') ? await listFolder(hooks.snap(), root, wanted) : await readLines(hooks.snap(), root, wanted, Number(url.searchParams.get('from') ?? 1));
+    const what = p.slice(FILES.length), snap = hooks.snap();
+    if (what === 'media') return sendMedia(req, res, snap, root, wanted);
+    const read: Record<string, () => Promise<{ ok: boolean }>> = {
+      list: () => listFolder(snap, root, wanted),
+      text: () => readLines(snap, root, wanted, Number(url.searchParams.get('from') ?? 1)),
+      named: () => findNamed(snap, root, wanted),
+      changed: () => listChanged(snap, root, fileOf(root)),
+      find: () => searchFiles(snap, root, wanted),
+      diff: () => readChanges(snap, root, wanted, fileOf(root)),
+    };
+    const r = await read[what]();
     return send(res, r.ok ? 200 : 400, r);
   }
   if (CLAUDE_ROUTES.includes(p)) {

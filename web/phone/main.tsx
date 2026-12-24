@@ -5,6 +5,8 @@ import { api, post, useKept, type Me } from './api.ts';
 import { Lock } from './Lock.tsx';
 import { LazerPage } from './LazerPage.tsx';
 import { SessionPage } from './SessionPage.tsx';
+import { Files, openNamed } from './files/Files.tsx';
+import { useFilePlace } from './files/where.ts';
 import { CAP_WORD, capLine, resetWords } from '../../shared/capped.ts';
 import type { CappedView } from '../../shared/types.ts';
 
@@ -489,12 +491,17 @@ function useLockClock(onLocked: () => void, onGone: () => void): void {
 function useSessionPage(): [string | null, (id: string) => void] {
   const [session, setSession] = useState<string | null>(() => history.state?.session ?? null);
   useEffect(() => {
-    const moved = () => (setSession(history.state?.session ?? null), window.scrollTo(0, 0));
+    const moved = () =>
+      setSession((shown) => {
+        const next = history.state?.session ?? null;
+        if (next !== shown) window.scrollTo(0, 0); // back from a file: the page is where you left it
+        return next;
+      });
     window.addEventListener('popstate', moved);
     return () => window.removeEventListener('popstate', moved);
   }, []);
   const open = (id: string) => {
-    if (history.state?.session) history.replaceState({ session: id }, '');
+    if (history.state?.session) history.replaceState({ session: id }, ''); // also when a file is open over it: Back leads on to what was before
     else history.pushState({ session: id }, '');
     setSession(id);
     window.scrollTo(0, 0);
@@ -509,6 +516,7 @@ function Home({ name, wanted, onHandled, onGone, onLocked }: { name: string; wan
   const { view, link } = useLive(onGone, onLocked);
   useLockClock(onLocked, onGone);
   const [session, openSession] = useSessionPage();
+  const files = useFilePlace();
   const [tab, setTab] = useState<Tab>('queue');
   const [toast, setToast] = useState<{ text: string; bad?: boolean; undo?: Record<string, unknown> } | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
@@ -529,8 +537,9 @@ function Home({ name, wanted, onHandled, onGone, onLocked }: { name: string; wan
     onHandled();
     setTab('queue');
     setFocus(wanted.item);
+    files.forget();
     if (view.waiting.some((w) => w.id === wanted.item)) openSession(wanted.item!);
-    else if (history.state?.session) history.back();
+    else if (history.state?.session || history.state?.place) history.go(-((history.state.depth ?? 0) + (history.state.session ? 1 : 0)));
   }, [wanted, !!view]);
   useEffect(() => {
     if (focus && view && !session) document.getElementById(`item-${focus}`)?.scrollIntoView({ block: 'center' });
@@ -555,6 +564,9 @@ function Home({ name, wanted, onHandled, onGone, onLocked }: { name: string; wan
     }
   };
 
+  const openFile = (name: string, root: string) => void openNamed(name, { root, askIn: root }, { go: files.go, say, onStatus });
+  const openFiles = (view: 'folder' | 'changed', root: string) => files.go({ view, root, askIn: root, path: '' });
+
   const v = view;
   const tasks = v?.tasks ?? [];
   const restTasks = tasks.filter((t) => !t.doing && !v?.next.some((i) => i.id === t.id));
@@ -578,9 +590,11 @@ function Home({ name, wanted, onHandled, onGone, onLocked }: { name: string; wan
           onBack={() => history.back()}
           onSeen={() => act({ action: 'seen', id: session })}
           onStatus={onStatus}
+          onFile={(name) => openFile(name, session)}
+          onFiles={(which) => openFiles(which, session)}
         />
       ) : tab === 'lazer' ? (
-        <LazerPage up={link.down === null} refresh={v} say={say} onStatus={onStatus} />
+        <LazerPage up={link.down === null} refresh={v} say={say} onStatus={onStatus} onFile={(name) => openFile(name, 'lazer')} onFiles={() => openFiles('folder', 'lazer')} />
       ) : tab === 'queue' ? (
         <>
           <section className="card">
@@ -798,6 +812,7 @@ function Home({ name, wanted, onHandled, onGone, onLocked }: { name: string; wan
           </p>
         </>
       )}
+      {v && files.place && <Files place={files.place} go={files.go} back={files.back} close={files.close} say={say} onStatus={onStatus} />}
       {toast && (
         <div className={`toast ${toast.bad ? 'bad' : ''}`} role="status">
           <span>{toast.text}</span>

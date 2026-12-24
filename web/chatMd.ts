@@ -9,9 +9,10 @@ const LOCAL_CODE = /^(?:[a-zA-Z]:[\\/]|\\\\[^\\]|file:\/\/)[^\n]*$/;
 /**
  * Markdown → safe HTML. A link to your own disk (`c:\x\a.ts`, `file:///…`, `src/a.ts:42`) can't be followed by the
  * browser (and the sanitizer drops it): it becomes a `data-local` link the page opens through the server.
+ * `change` may still change the content; it's made safe after that. `breaks`: one line break counts, as in a chat.
  */
-export function chatMd(text: string): { __html: string } {
-  const html = marked.parse(text, { async: false, breaks: true }) as string;
+export function chatMd(text: string, { breaks = true, change }: { breaks?: boolean; change?: (content: DocumentFragment) => void } = {}): { __html: string } {
+  const html = marked.parse(text, { async: false, breaks }) as string;
   const box = document.createElement('template');
   box.innerHTML = html;
   for (const a of box.content.querySelectorAll('a[href]')) {
@@ -29,5 +30,6 @@ export function chatMd(text: string): { __html: string } {
     c.replaceWith(a);
     a.append(c);
   }
+  change?.(box.content);
   return { __html: DOMPurify.sanitize(box.innerHTML, { ADD_ATTR: ['target'] }) };
 }

@@ -1,4 +1,4 @@
-import fs from 'node:fs';
+import { followTranscripts } from './followTranscript.ts';
 
 // 📱 💬 What you sent a session from the phone, and whether Claude has read it (D-1165…D-1168). Nothing of our own is kept:
 // Claude's transcript already has every message, first when it gets in line, then when Claude reads it. Ours end with a line
@@ -18,16 +18,7 @@ export interface SentMessage {
 }
 
 const KEEP = 20;
-const FIRST_LOOK_BYTES = 32_000_000; // a long session's transcript gets big; after this, only what's new is read
-const PIECE_BYTES = 4_000_000;
 const PEER_INTRO = /^Another Claude session sent a message[^\n]*\n/;
-
-interface Followed {
-  readTo: number;
-  messages: SentMessage[];
-  busy?: Promise<void>;
-}
-const followed = new Map<string, Followed>();
 
 /** your own words in it, or undefined when it isn't one of yours */
 function wordsOf(content: unknown): string | undefined {
@@ -59,38 +50,10 @@ function take(messages: SentMessage[], line: string): void {
   else messages.push({ text, at, read: true });
 }
 
-async function readOn(file: string, follow: Followed): Promise<void> {
-  const handle = await fs.promises.open(file);
-  try {
-    const { size } = await handle.stat();
-    if (size < follow.readTo) Object.assign(follow, { readTo: 0, messages: [] }); // another file now
-    let from = follow.readTo || Math.max(0, size - FIRST_LOOK_BYTES);
-    let rest = Buffer.alloc(0);
-    while (from < size) {
-      const piece = Buffer.alloc(Math.min(PIECE_BYTES, size - from));
-      const { bytesRead } = await handle.read(piece, 0, piece.length, from);
-      if (!bytesRead) break;
-      from += bytesRead;
-      const bytes = Buffer.concat([rest, piece.subarray(0, bytesRead)]);
-      const end = bytes.lastIndexOf(10) + 1; // whole lines only: Claude may be writing the last one
-      for (const line of bytes.toString('utf8', 0, end).split('\n')) take(follow.messages, line);
-      rest = bytes.subarray(end);
-      follow.readTo = from - rest.length;
-    }
-    follow.messages.splice(0, follow.messages.length - KEEP);
-  } finally {
-    await handle.close();
-  }
-}
+const sentIn = followTranscripts<SentMessage[]>(() => [], (messages, line) => {
+  take(messages, line);
+  if (messages.length > KEEP) messages.shift();
+});
 
 /** the last 20, oldest first */
-export async function sentFromPhone(file: string | undefined): Promise<SentMessage[]> {
-  if (!file) return [];
-  const follow = followed.get(file) ?? { readTo: 0, messages: [] };
-  followed.set(file, follow);
-  follow.busy ??= readOn(file, follow)
-    .catch(() => undefined) // gone, or locked for a moment: what we knew
-    .finally(() => (follow.busy = undefined));
-  await follow.busy;
-  return follow.messages;
-}
+export const sentFromPhone = async (file: string | undefined): Promise<SentMessage[]> => (file ? sentIn(file) : []);

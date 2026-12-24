@@ -18,7 +18,7 @@ const HOST = 'pc.example.ts.net';
 const KEY = 'test-device-key-0123456789';
 const COOKIE = `stagent_device=${KEY}`;
 const FOX = 'aaaaaaaa-0000-4000-8000-000000000001', OWL = 'aaaaaaaa-0000-4000-8000-000000000002';
-const FILE_ROUTES = ['list', 'text', 'media'].map((what) => `/phone/api/files/${what}?root=${FOX}&path=notes.md`);
+const FILE_ROUTES = ['list', 'text', 'media', 'named', 'changed', 'find', 'diff'].map((what) => `/phone/api/files/${what}?root=${FOX}&path=notes.md`);
 const FAR = Date.now() + 86_400_000;
 const server = new TestServer(
   // OWL already has a current recap; FOX has none. Moma is off: no test starts a Claude run
@@ -654,5 +654,160 @@ test('the app: finger, tabs, a task, answer a session, reset the lock', { skip: 
   await page.send('Page.navigate', { url: `${url}?item=${FOX}` });
   await page.shows('YOUR ANSWER');
   assert.equal(await page.run('location.search'), '');
+  assert.deepEqual(page.errors, []);
+});
+
+/** a one-page PDF that says `text`, written by hand */
+function smallPdf(text: string): Buffer {
+  const drawing = `BT /F1 40 Tf 40 700 Td (${text}) Tj ET`;
+  const objects = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R 3 0 R]/Count 2>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>', `<</Length ${drawing.length}>>\nstream\n${drawing}\nendstream`, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
+  let file = '%PDF-1.4\n';
+  const places = objects.map((object, index) => {
+    const place = file.length;
+    file += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return place;
+  });
+  const table = file.length;
+  file += `xref\n0 6\n0000000000 65535 f \n${places.map((place) => `${String(place).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${table}\n%%EOF`;
+  return Buffer.from(file, 'latin1');
+}
+/** seconds of silence */
+function silentWav(seconds: number): Buffer {
+  const rate = 44_100, bytes = rate * 2 * seconds;
+  const head = Buffer.alloc(44);
+  head.write('RIFF', 0), head.writeUInt32LE(36 + bytes, 4), head.write('WAVEfmt ', 8), head.writeUInt32LE(16, 16), head.writeUInt16LE(1, 20), head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(rate, 24), head.writeUInt32LE(rate * 2, 28), head.writeUInt16LE(2, 32), head.writeUInt16LE(16, 34), head.write('data', 36), head.writeUInt32LE(bytes, 40);
+  return Buffer.concat([head, Buffer.alloc(bytes)]);
+}
+const PICTURE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+test('the app: 📄 files, from a name in Claude’s reply to a question about its lines', { skip: skipPages }, async () => {
+  const shot = async (name: string) => process.env.SHOTS && (await page.screenshot(path.join(process.env.SHOTS, `phone-${name}.png`)));
+  const write = (file: string, content: string | Buffer) => {
+    fs.mkdirSync(path.dirname(path.join(fox.cwd, file)), { recursive: true });
+    fs.writeFileSync(path.join(fox.cwd, file), content);
+  };
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'core.autocrlf=false', ...args], { cwd: fox.cwd, stdio: 'ignore' });
+  const code = Array.from({ length: 1_400 }, (_, index) => `const line${index + 1} = '${index + 1}'; // <b>`);
+  write('src/login.ts', code.join('\n'));
+  write('docs/guide.md', '---\nname: guide\n---\n# The guide\n\nSee [the code](../src/login.ts#L7) and ![a dot](../img/dot.png) ![far](https://example.com/x.png)\n<script>window.hacked = 1</script><img src=x onerror="window.hacked = 1">\n');
+  write('img/dot.png', PICTURE);
+  git('init', '-q');
+  git('add', 'src', 'docs', 'img');
+  git('commit', '-qm', 'start');
+  code[699] = 'const wait = 30; // changed';
+  write('src/login.ts', code.join('\n'));
+  write('prices.csv', 'name;price\n"Tea; green";3\nCoffee;4\n');
+  write('page.html', '<h1 style="color: green">A page</h1><script>top.hacked = 1; document.body.innerText = "script ran"</script><img src="https://example.com/x.png">');
+  write('sound.wav', silentWav(60));
+  write('letter.pdf', smallPdf('Dear reader'));
+  write('gone.ts', 'x');
+
+  fox.record({ type: 'assistant', message: { id: 'files', content: [{ type: 'text', text: 'I changed [login.ts](src/login.ts#L700-L702), see `' + path.join(fox.cwd, 'docs', 'guide.md') + '`. Not [this](../../secret.txt) or [that](.env).' }] } });
+  await page.send('Page.navigate', { url: `https://${HOST}/?item=${FOX}` });
+  await page.shows('YOUR ANSWER');
+  await page.click('Full reply');
+  await page.shows('I changed login.ts');
+  const inFiles = (what: string) => page.run(`document.querySelector('.files')?.textContent.includes(${JSON.stringify(what)}) ?? false`) /* textContent: also the lines the browser hasn't drawn yet */;
+  const showsFile = (what: string) => until(`the file shows "${what}"`, () => inFiles(what));
+  const back = async () => {
+    await page.run('history.back()');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  };
+
+  // refused kindly: outside, and a secret
+  await page.click('this', '.md');
+  await page.shows('outside this project');
+  await page.click('that', '.md');
+  await page.shows('passwords or keys');
+
+  // a line in the middle of a long file: in view, marked, coloured; both ends load when you get there
+  await page.click('login.ts', '.md');
+  await showsFile('const wait = 30; // changed');
+  assert.equal(await page.run(`document.querySelectorAll('.code-line.picked').length`), 3);
+  await until('it is in view', () => page.run(`(() => { const { top } = document.querySelector('.picked').getBoundingClientRect(); return top > 60 && top < innerHeight - 60; })()`));
+  await until('colours', () => page.run(`!!document.querySelector('.code-line .hljs-keyword')`));
+  assert.ok(await inFiles(`const line701 = '701'; // <b>`)); // the text itself is never HTML
+  await shot('code');
+  await page.run(`document.querySelector('.files').scrollTo(0, 1e9)`);
+  await showsFile('line1400');
+  await showsFile('1,400 lines');
+  await page.run(`document.querySelector('.files').scrollTo(0, 0)`);
+  await page.click('Earlier lines', '.files');
+  await until('the first ones', () => page.run(`!!document.querySelector('[data-line="170"]')`));
+  assert.ok(await page.run(`document.querySelector('.files').scrollTop > 1000`)); // what you read stays where it was
+
+  // ask about it: the lines land in the answer box
+  await page.click('Ask about it', '.files');
+  await until('back on the page', () => page.run(`!document.querySelector('.files')`));
+  assert.equal(await page.run(`document.querySelector('textarea').value`), 'src/login.ts:700-702 ');
+  assert.equal(await page.run('history.state.session'), FOX);
+
+  // what changed
+  await page.click('Changed files');
+  await showsFile('login.ts');
+  await showsFile('not committed yet');
+  await shot('changed');
+  await page.click('login.ts', '.files');
+  await showsFile('Since the last commit');
+  assert.deepEqual(await page.run(`['in', 'out'].map((side) => document.querySelector('.diff-line.' + side + ' code').innerText)`), ['const wait = 30; // changed', `const line700 = '700'; // <b>`]);
+  await shot('diff');
+  await back();
+  await back();
+
+  // browse, find, and each kind of file
+  await page.click('Browse');
+  await showsFile('prices.csv');
+  assert.match(await page.run(`[...document.querySelectorAll('.files li')].find((row) => row.innerText.includes('.env')).innerText`), /🔒 .env[\s\S]*stays on the PC/);
+  await shot('folder');
+  const open = async (name: string) => {
+    await until(`${name} in the list`, () => inFiles(name));
+    await page.click(name, '.files');
+  };
+  await open('prices.csv');
+  await showsFile('Tea; green');
+  assert.deepEqual(await page.run(`[...document.querySelectorAll('.files tr')].map((row) => [...row.children].map((cell) => cell.innerText).join('|'))`), ['#|name|price', '1|Tea; green|3', '2|Coffee|4']);
+  await back();
+  await open('page.html');
+  await until('the page', () => page.run(`!!document.querySelector('.html-page')`));
+  assert.equal(await page.run(`document.querySelector('.html-page').getAttribute('sandbox')`), '');
+  await shot('html');
+  await back();
+  await open('letter.pdf');
+  await showsFile('2 pages');
+  await until('ink on the paper', () => page.run(`(() => { const canvas = document.querySelector('.pdf-paper canvas'); if (!canvas) return false; const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height); return data.some((value, index) => index % 4 === 0 && value < 80 && data[index + 3] > 200); })()`));
+  await shot('pdf');
+  await back();
+  await open('sound.wav');
+  await until('its length is known', () => page.run(`document.querySelector('audio')?.duration === 60`));
+  // more than one 2 MB piece: it goes on by itself, and skips
+  await page.send('Runtime.evaluate', { expression: `(() => { const player = document.querySelector('audio'); player.muted = true; player.playbackRate = 16; void player.play(); })()`, userGesture: true });
+  await until('it played through three pieces', () => page.run(`document.querySelector('audio').currentTime > 55`));
+  await page.run(`document.querySelector('audio').currentTime = 5`);
+  await until('it skipped back', () => page.run(`document.querySelector('audio').currentTime < 30 && document.querySelector('audio').readyState > 1`));
+  await back();
+
+  await page.run(`(() => {
+    const box = document.querySelector('.files input');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, 'guide');
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await until('only that one', async () => (await inFiles('guide.md')) && !(await inFiles('prices.csv')));
+  await page.click('guide.md', '.files');
+  await showsFile('The guide');
+  await showsFile('far (on the internet, not loaded)');
+  await until('its picture, from its own folder', () => page.run(`document.querySelector('.files .md img')?.naturalWidth === 1`));
+  await shot('markdown');
+  await page.click('the code', '.files');
+  await showsFile('const line7 =');
+  await back();
+  await page.click('Source', '.files');
+  await showsFile('<script>window.hacked');
+  assert.equal(await page.run('window.hacked ?? 0'), 0);
+
+  assert.equal(await page.run(`document.querySelector('.files').scrollWidth <= innerWidth`), true); // nothing sticks out
+  await page.run(`document.querySelector('[aria-label="Close the files"]').click()`);
+  await until('back on the page', () => page.run(`!document.querySelector('.files')`));
+  assert.equal(await page.run('history.state.session'), FOX);
   assert.deepEqual(page.errors, []);
 });

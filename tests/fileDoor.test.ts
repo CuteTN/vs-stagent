@@ -124,3 +124,107 @@ test('pieces of a video', () => {
   for (const range of ['bytes=10-', 'bytes=6-4', 'bytes=-', 'bytes=-0', 'bytes=0-1,4-5', 'lines=0-1', 'bytes=a-b']) assert.equal(pieceOf(range, 10), undefined, range);
   assert.equal(pieceOf('bytes=0-', 0), undefined);
 });
+
+// ---- 33d…33f: names in a reply, what changed, search, diff -------------------------------------------------------------
+
+const { findNamed, listChanged, readChanges, searchFiles } = await import('../server/phoneFiles.ts');
+const { parseDiff } = await import('../server/changedFiles.ts');
+const { parseLocal } = await import('../server/open.ts');
+const { fromFolder, parseTable, separatorOf } = await import('../web/phone/files/PageViews.tsx');
+const { splitLines } = await import('../web/phone/files/highlight.ts');
+
+const repo = path.join(dir, 'repo');
+const both = { sessions: [{ id: 'fox', cwd: project }, { id: 'owl', cwd: repo }, { id: 'old', cwd: path.join(dir, 'project-two'), archived: { at: 1 } }] } as unknown as Snapshot;
+const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'core.autocrlf=false', ...args], { cwd: repo, stdio: 'ignore', windowsHide: true });
+write('repo/a.ts', 'one\ntwo\nthree\n');
+write('repo/deep/b.ts', 'b\n');
+write('repo/deep/xin chào.md', 'hi\n');
+write('repo/other/b.ts', 'b\n');
+write('repo/dropped.ts', 'x\n');
+write('repo/.gitignore', 'ignored/\n');
+git('init', '-q');
+git('add', '.');
+git('commit', '-qm', 'start');
+
+test('a file name in a reply: its lines, another session’s folder, a bare name', async () => {
+  assert.deepEqual(parseLocal('src/a.ts#L42-L51'), { file: 'src/a.ts', line: 42, lastLine: 51 });
+  assert.deepEqual(parseLocal('c:\\x\\a.ts:7'), { file: 'c:\\x\\a.ts', line: 7 });
+  assert.deepEqual(parseLocal('a.ts:12-20'), { file: 'a.ts', line: 12, lastLine: 20 });
+  assert.deepEqual(parseLocal('file:///c:/x/a%20b.ts'), { file: 'c:/x/a b.ts' });
+  const named = async (name: string, root = 'fox') => {
+    const found = await findNamed(both, root, name);
+    return found.ok ? `${found.root}:${found.path}:${found.line ?? ''}` : found.why;
+  };
+  assert.equal(await named('src/app.ts:2'), 'fox:src/app.ts:2');
+  assert.equal(await named(path.join(repo, 'a.ts')), 'owl:a.ts:'); // 👽 Lazer names files of any project
+  assert.equal(await named(path.join(dir, 'project-two', 'other.ts')), 'outside'); // … but not of an archived session
+  assert.equal(await named(path.join(dir, 'data', 'devices.json')), 'outside');
+  assert.equal(await named('.env'), 'secret');
+  assert.equal(await named('xin%20chào.md', 'owl'), 'owl:deep/xin chào.md:');
+  assert.equal(await named('b.ts', 'owl'), 'many');
+  assert.equal(await named('deep/b.ts', 'owl'), 'owl:deep/b.ts:');
+  assert.equal(await named('nope.ts', 'owl'), 'gone');
+});
+
+test('what changed: Claude’s own edits, and what git says isn’t committed', async () => {
+  write('repo/a.ts', 'one\nTWO\nthree\n');
+  write('repo/new.ts', 'fresh\n');
+  write('repo/ignored/big.ts', 'x');
+  fs.rmSync(path.join(repo, 'dropped.ts'));
+  const transcript = path.join(dir, 'session.jsonl');
+  const call = (id: string, file: string, name = 'Edit') => ({ type: 'assistant', timestamp: '2026-01-02T03:04:05Z', message: { content: [{ type: 'tool_use', id, name, input: { file_path: file } }] } });
+  const answer = (id: string, more: object = {}, failed = false) => ({ type: 'user', timestamp: '2026-01-02T03:04:06Z', message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: failed }] }, ...more });
+  const lines = [
+    call('1', path.join(repo, 'deep', 'b.ts')),
+    answer('1', { toolUseResult: { structuredPatch: [{ oldStart: 1, newStart: 1, lines: ['-a', '+b'] }] } }),
+    call('2', path.join(repo, 'other', 'b.ts')),
+    answer('2', {}, true), // it failed: nothing changed
+    call('3', path.join(dir, 'outside.txt'), 'Write'),
+    answer('3', { toolUseResult: { type: 'create', content: 'x' } }),
+    call('4', path.join(repo, 'a.ts'), 'Read'),
+  ];
+  fs.writeFileSync(transcript, lines.map((line) => JSON.stringify(line)).join('\n') + '\n');
+  const list = await listChanged(both, 'owl', transcript);
+  assert.ok(list.ok);
+  assert.deepEqual(list.files.map((file) => `${file.path}${file.uncommitted ? ' waiting' : ''}${file.deleted ? ' deleted' : ''}`).sort(), ['a.ts waiting', 'deep/b.ts', 'dropped.ts waiting deleted', 'new.ts waiting']);
+
+  const changes = async (file: string) => {
+    const read = await readChanges(both, 'owl', file, transcript);
+    return read.ok ? [read.since, read.edits.flatMap((edit) => edit.hunks.flatMap((hunk) => hunk.lines.filter((line) => line[0] !== ' ')))] : read.why;
+  };
+  assert.deepEqual(await changes('a.ts'), ['commit', ['-two', '+TWO']]);
+  assert.deepEqual(await changes('new.ts'), ['commit', ['+fresh']]);
+  assert.deepEqual(await changes('deep/b.ts'), ['session', ['-a', '+b']]);
+  assert.deepEqual(await changes('other/b.ts'), ['session', []]);
+  assert.equal(await changes('../project/.env'), 'outside');
+  write('repo/login.txt', `-----BEGIN RSA ${'PRIVATE'} KEY-----\nabc\n`);
+  assert.equal(await changes('login.txt'), 'secret');
+  git('add', '.');
+  git('commit', '-qm', 'oops');
+  write('repo/login.txt', 'moved away\n');
+  assert.equal(await changes('login.txt'), 'secret'); // the key is still in the red half
+  assert.deepEqual(parseDiff('diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -3 +3,2 @@ head\n-a\n+b\n+c\n\\ No newline at end of file\n'), [{ oldStart: 3, newStart: 3, lines: ['-a', '+b', '+c'] }]);
+});
+
+test('🔎 by name: the name itself first, nothing git ignores, secrets shut', async () => {
+  const names = async (typed: string, root = 'owl') => {
+    const found = await searchFiles(both, root, typed);
+    return found.ok ? found.files.map((file) => `${file.path}${file.shut ? ' shut' : ''}`) : found.why;
+  };
+  assert.deepEqual(await names('b.ts'), ['deep/b.ts', 'other/b.ts']);
+  assert.deepEqual(await names('deep CHÀO'), ['deep/xin chào.md']);
+  assert.deepEqual(await names('big'), []);
+  assert.deepEqual(await names('  '), []);
+  assert.deepEqual(await names('env', 'fox'), ['.env shut']); // not a git project: walked
+  assert.deepEqual(await names('other', 'fox'), []); // the link that leads out isn't followed
+});
+
+test('pages: links from the file’s own folder, tables, colours over several lines', () => {
+  assert.equal(fromFolder('docs/deep', '../img/a%20b.png?x=1'), 'docs/img/a b.png');
+  assert.equal(fromFolder('docs', '/top.png'), 'top.png');
+  assert.equal(fromFolder('docs', '../../out.png'), undefined);
+  assert.deepEqual(parseTable('a,"b ""c"""\n"two\nlines",3\n', ','), [['a', 'b "c"'], ['two\nlines', '3']]);
+  assert.equal(separatorOf('a;"b,c,d,e";f\n1;2;3', 'x.csv'), ';');
+  assert.equal(separatorOf('one\ntwo', 'x.csv'), ',');
+  assert.deepEqual(splitLines('<span class="x">a\n<span class="y">b</span>\nc</span>d'), ['<span class="x">a</span>', '<span class="x"><span class="y">b</span></span>', '<span class="x">c</span>d']);
+});

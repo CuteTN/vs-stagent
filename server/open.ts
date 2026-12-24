@@ -72,21 +72,24 @@ export async function openTarget(t: JumpTarget): Promise<{ ok: boolean; message?
  * A file is never started with its own program: a chat could name an .exe or a .bat.
  */
 export async function openLocal(href: string, base: string): Promise<{ ok: boolean; message?: string }> {
+  const { file, line } = parseLocal(href);
+  if (!file) return { ok: false, message: 'No path in that link.' };
+  const full = path.resolve(base, file);
+  if (!fs.existsSync(full)) return { ok: false, message: `Not found: ${full}` };
+  if (fs.statSync(full).isDirectory()) return startProcess(full);
+  return startProcess(cliFor(editionFor(full, readIdeWindows())), ['-g', line ? `${full}:${line}` : full]);
+}
+
+/** `c:\x\a.ts:42`, `a.ts#L42-L51`, `file:///c:/x/a.ts` → the path and the lines */
+export function parseLocal(href: string): { file: string; line?: number; lastLine?: number } {
   let p = href.trim().replace(/^file:\/+/i, '');
   try {
     p = decodeURIComponent(p);
   } catch {
     /* already plain */
   }
-  let line: string | undefined;
-  const hash = p.match(/#L(\d+)(?:-L?\d+)?$/i);
-  if (hash) (line = hash[1]), (p = p.slice(0, hash.index));
-  const colon = !hash && p.match(/(?<!^[a-zA-Z]):(\d+)(?::\d+)?$/);
-  if (colon) (line = colon[1]), (p = p.slice(0, colon.index));
+  const lines = p.match(/#L(\d+)(?:-L?(\d+))?$/i) ?? p.match(/(?<!^[a-zA-Z]):(\d+)(?:-(\d+)|:\d+)?$/);
+  if (lines) p = p.slice(0, lines.index);
   p = p.replace(/[?#].*$/, '');
-  if (!p) return { ok: false, message: 'No path in that link.' };
-  const full = path.resolve(base, p);
-  if (!fs.existsSync(full)) return { ok: false, message: `Not found: ${full}` };
-  if (fs.statSync(full).isDirectory()) return startProcess(full);
-  return startProcess(cliFor(editionFor(full, readIdeWindows())), ['-g', line ? `${full}:${line}` : full]);
+  return { file: p, ...(lines ? { line: Number(lines[1]) } : {}), ...(lines?.[2] ? { lastLine: Number(lines[2]) } : {}) };
 }

@@ -502,11 +502,12 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 - [x] A bot played it to a win in a headless Edge (clicks, then keys): the coin went, the right animal arrived
 - [ ] 🧪 You: play it: too long, too short, too dark?
 
-## Phase 33 — 📱 the phone app, round 2: see files + be trusted — 33a, 33b done (D-1152…D-1161)
+## Phase 33 — 📱 the phone app, round 2: see files + be trusted — built 2026-12-25 (D-1152…D-1172)
 - [x] 33a 🤝 checked with a real Claude: a yes on its question card counts as yours ([phone.md](phone.md#being-trusted-33a-33b))
 - [x] 33b 🤝 the line in your phone messages that sends Claude to its question card. Tried from the real phone, 2026-12-25: the card came, the tap counted
 - [x] 33c 📄 the door for files on the server: only the sessions' project folders + 👽 Lazer's, secrets shut, links that lead out of the folder refused, the switch's new words ([phone.md](phone.md#the-door-for-files-33c)). Nothing to see in the app yet
 - [x] 💬 see what you sent from the phone, and whether Claude read it (D-1165…D-1168). Your test: send one while Claude is working, watch ⏳ turn into ✓
-- [ ] 33d 📄 the viewer: code, markdown, images · tap a file name in a reply, files this session changed
-- [ ] 33e 📄 video, music, PDF (sent piece by piece) · CSV as a table, HTML with its scripts off · folders + find by name
-- [ ] 33f 📄 the diff, asking about lines · 📖 Guide + quizzes
+- [x] 33d 📄 the viewer: code, markdown, images · tap a file name in a reply, changed files
+- [x] 33e 📄 video, music, PDF (sent piece by piece) · CSV as a table, HTML with its scripts off · folders + find by name
+- [x] 33f 📄 the diff, asking about lines · 📖 Guide (its own part, 📄 Files on the phone) + 3 quizzes (110–112, unverified)
+- [ ] 🧪 You: on the real phone, open a file from a reply, zoom a picture, play a video, ask about a line

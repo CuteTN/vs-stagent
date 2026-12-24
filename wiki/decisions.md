@@ -1181,3 +1181,7 @@
 | D-1166 | 📱 💬 **Only the messages from the phone**, not what you typed in VSCode, not Claude's replies | ✅ | Q-MF2 → a, 2026-12-25 |
 | D-1167 | 📱 💬 **Built before the file viewer** | ✅ | Q-MF3 → a, 2026-12-25 |
 | D-1168 | 📱 💬 **It also says whether Claude has read it** (⏳ waiting in line → ✓ Claude read it), from Claude's own transcript; nothing new is stored. So every phone message now ends with our line; only the part about the card is left out when cards can't reach the phone (changes D-1161) | 🟡 | how D-1165 is done, 2026-12-25 |
+| D-1169 | 📱 📄 **"Changed files" = Claude's own edits in this session + everything git says isn't committed**, the newest first; a tap opens the file on its red and green | 🟡 | Claude also changes files with commands, and only git sees those, 2026-12-25 |
+| D-1170 | 📱 📄 **The red and green compares with the last commit**; when all is committed, it's Claude's own edits in this session, one by one | 🟡 | how D-1156 is done, 2026-12-25 |
+| D-1171 | 📱 📄 **Two new packages**: highlight.js (colours) and pdfjs-dist (PDF pages). They load only when you open such a file | 🟡 | a phone's browser can't show a PDF inside a page by itself, 2026-12-25 |
+| D-1172 | 📱 📄 **Files opened on the phone load nothing from the internet**: pictures in markdown and HTML that live elsewhere show as a name or stay empty | 🟡 | opening a file shouldn't tell anyone you did, 2026-12-25 |

@@ -1,8 +1,8 @@
 # 📱 The phone app does more (Phase 30, planned 2026-12-20)
 
-> **TL;DR** From the phone you can read where a session stands and answer it, manage tasks, press Allow / Deny, and chat with 👽 Lazer.
+> **TL;DR** From the phone you can read where a session stands and answer it, manage tasks, press Allow / Deny, chat with 👽 Lazer, and look at the project's files (Phase 33).
 > Three tabs: **Queue · Lazer · Misc**. Opening the app needs your fingerprint / face; anything that talks to Claude also needs a switch on the PC.
-> Decided: D-1118…D-1139, nothing open. 30a…30e are built; 30d is not tried with the real Lazer yet.
+> Decided: D-1118…D-1139, Phase 33: D-1152…D-1172, nothing open. 30a…30e are built; 30d is not tried with the real Lazer yet.
 > How the phone connects, pairs and buzzes: [devices.md](devices.md) (Phase 29, unchanged).
 
 ## What it does
@@ -79,7 +79,7 @@ On the session's page, above the answer box: your last message from the phone, i
 - Code: [phoneMessages.ts](../server/phoneMessages.ts), [SentCard.tsx](../web/phone/SentCard.tsx).
 
 ## The door for files (33c)
-Every file the phone sees goes through one check, `locate` in [fileDoor.ts](../server/fileDoor.ts). The app shows nothing yet: the viewer is 33d.
+Every file the phone sees goes through one check, `locate` in [fileDoor.ts](../server/fileDoor.ts).
 
 | Rule | How |
 |---|---|
@@ -95,6 +95,27 @@ Every file the phone sees goes through one check, `locate` in [fileDoor.ts](../s
 - Can go wrong the other way: `passwords.md` with only notes in it stays shut.
 - Reading files counts as using the app, so a long video doesn't lock it.
 - Code: [phoneFiles.ts](../server/phoneFiles.ts), tests: [fileDoor.test.ts](../tests/fileDoor.test.ts).
+
+## Looking at files (33d…33f)
+Three ways in, all on a session's page: **[🟩 Changed files]**, **[📂 Browse]** (with 🔎 by name), and a tap on a **file name in Claude's reply** (`a.ts#L42-L51` opens at those lines). On 👽 Lazer's tab: names in his words, and [📂 His files]. The files open over the page; the phone's Back button goes back through them.
+
+| Kind | How it shows |
+|---|---|
+| code, any text | colours, line numbers, 500 lines at a time as you scroll; wrap or long lines |
+| markdown | as a page, [Source] beside it; links and pictures count from the file's own folder; pictures on the internet aren't loaded |
+| CSV / TSV | a table; finds out by itself if it's `,` `;` tab or `|` |
+| HTML | a page, scripts off, nothing from the internet, shut in a frame that can't reach the app |
+| pictures | two fingers or a double tap to zoom |
+| video, music | the phone's own player, skipping works; tried with a real 1.1 GB, 49 min video in Edge |
+| PDF | page by page, only the pages near the screen are kept; tried with a real 40-page Chinese one |
+| 🟩 Changes | against the last commit; when all is committed: Claude's edits in this session, the newest first |
+
+- **Changed files** = what Claude wrote with its file tools (from the transcript) + everything git says isn't committed. Changes Claude made with a command and then committed don't show: neither of the two knows them as this session's.
+- **💬 Ask about it**: tap a line number, a second one for more lines → `src/a.ts:12-20` lands in the answer box of the chat you came from.
+- A full path may be in another session's project: 👽 Lazer names files of any of them. The PC finds which one; only sessions in your list count.
+- Can't be shown: Word, Excel, Jupyter (D-1156), videos the phone's browser can't play (some `.mkv`, `.mov`).
+- New packages: highlight.js (colours), pdfjs-dist (PDF). Both load only when you open such a file.
+- Code: [web/phone/files/](../web/phone/files/), [phoneFiles.ts](../server/phoneFiles.ts), [changedFiles.ts](../server/changedFiles.ts), [findFiles.ts](../server/findFiles.ts), [gitFiles.ts](../server/gitFiles.ts).
 
 ## 👽 Lazer on the phone (30d)
 - The same chat as on the PC: a message from either side shows on both. Needs the lock open **and** [May use Claude and see its files] (D-1137).

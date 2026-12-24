@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 // 📱 The phone app's line to the PC's phone door (server/phone.ts): /phone/api/* only
 
@@ -28,10 +28,24 @@ export function useMessageId() {
   };
 }
 
+const KEPT = 'kept-text';
+/** add words to a box you're typing in, from another page */
+export function addToKept(name: string, words: string): void {
+  const key = `typed:${name}`;
+  const before = (sessionStorage.getItem(key) ?? '').trimEnd();
+  sessionStorage.setItem(key, `${before}${before ? '\n' : ''}${words} `);
+  window.dispatchEvent(new CustomEvent(KEPT, { detail: key }));
+}
+
 /** what you're typing survives the lock closing and a reload, until it's sent */
 export function useKept(name: string): [string, (text: string) => void] {
   const key = `typed:${name}`;
   const [text, setText] = useState(() => sessionStorage.getItem(key) ?? '');
+  useEffect(() => {
+    const added = (e: Event) => (e as CustomEvent).detail === key && setText(sessionStorage.getItem(key) ?? '');
+    window.addEventListener(KEPT, added);
+    return () => window.removeEventListener(KEPT, added);
+  }, [key]);
   return [
     text,
     (next) => {

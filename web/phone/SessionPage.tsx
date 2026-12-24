@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { chatMd } from '../chatMd.ts';
+import { onFileLink } from './files/Files.tsx';
 import { api, post, useKept, useMessageId } from './api.ts';
 import { NotAllowed } from './NotAllowed.tsx';
 import { SentCard, type Sent } from './SentCard.tsx';
@@ -38,12 +39,14 @@ interface Props {
   say: (text: string, bad?: boolean) => void;
   onBack: () => void;
   onSeen: () => void;
+  onFile: (name: string) => void; // a file name in Claude's words
+  onFiles: (which: 'changed' | 'folder') => void;
   onStatus: (status: number) => boolean; // locked / not paired any more: true = handled
 }
 
 const LOOK_AGAIN_MS = 5_000;
 
-export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onStatus }: Props) {
+export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onFile, onFiles, onStatus }: Props) {
   const [detail, setDetail] = useState<Detail | 'not-allowed' | 'gone' | null>(null);
   const [reply, setReply] = useState<string | null>(null);
   const [replyOpen, setReplyOpen] = useState(false);
@@ -176,10 +179,22 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onSt
               (reply === null ? (
                 <p className="muted">Loading…</p>
               ) : reply ? (
-                <div className="md" onClick={(e) => (e.target as Element).closest('a[data-local]') && e.preventDefault()} dangerouslySetInnerHTML={chatMd(reply)} />
+                <div className="md" onClick={onFileLink(onFile)} dangerouslySetInnerHTML={chatMd(reply)} />
               ) : (
                 <p className="muted">Nothing from Claude yet.</p>
               ))}
+          </section>
+
+          <section className="card">
+            <h2>📄 Files</h2>
+            <div className="chips">
+              <button className="pill" onClick={() => onFiles('changed')}>
+                🟩 Changed files
+              </button>
+              <button className="pill" onClick={() => onFiles('folder')}>
+                📂 Browse
+              </button>
+            </div>
           </section>
 
           {detail.sent && <SentCard id={id} last={detail.sent.last} earlier={detail.sent.earlier} closed={detail.closed} say={say} onStatus={onStatus} />}
