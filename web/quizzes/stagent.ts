@@ -109,7 +109,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Within 10 minutes of the last line you join that fight and your line waits its turn. Later than that, a new fight starts.',
     tags: ['stagent'],
     guide: 'quorum',
-    guideHash: '428fd4de',
+    guideHash: 'd458f915',
     status: 'verified',
   },
   {
@@ -120,7 +120,7 @@ export const STAGENT: Quiz[] = [
     explain: 'It gets no prompt at all until you unmute it, and its remaining lines in a fight just vanish. The others may roast it.',
     tags: ['stagent'],
     guide: 'quorum',
-    guideHash: '428fd4de',
+    guideHash: 'd458f915',
     status: 'verified',
   },
   {
@@ -285,7 +285,7 @@ export const STAGENT: Quiz[] = [
     explain: 'So no single voice takes over. The footer shows which one you follow most.',
     tags: ['stagent'],
     guide: 'quorum',
-    guideHash: '428fd4de',
+    guideHash: 'd458f915',
     status: 'verified',
   },
   {

@@ -124,7 +124,7 @@ export const GUIDE: GuideSection[] = [
     tag: 'the crew’s fight + your agents at work',
     step: 10,
     body: [
-      'The [⚖️ Quorum] tab shows why your Queue is in its order: the crew’s votes and their argument about each item, like a group chat. Moma has the last word.',
+      'The [⚖️ Quorum] tab shows why your Queue is in its order: the crew’s votes and their argument about each item, like a group chat. Moma has the last word. Too big for your screen? Hold the middle mouse button and drag to move around.',
       'Missed a fight? The [▶ replay] button plays it again.',
       'The [🎤] button (or hotkey N) lets you join in: type what you think and they rescore; start with @ to talk to just one mind. If the last fight ended under 10 minutes ago, you join that one; otherwise a new one starts.',
       '🤐 **Mute** a mind: click its [🗣️] button (here, or in the [🤐 Shut up] row of the [🛸 Moma + her crew] section in ⚙ Settings) and it turns into the [🤐] button. That mind is left out completely, so no vote and no lines, until you unmute it. You can’t mute all four; one always keeps talking, and the others may roast the muted one.',

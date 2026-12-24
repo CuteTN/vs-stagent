@@ -506,6 +506,7 @@ main { animation: fade 220ms var(--ease); }
 
 /* ======================= ⚖️ Quorum tab ======================= */
 .quorum-scroll { overflow: auto; border-radius: var(--r); box-shadow: var(--pressed); padding: 10px; max-height: calc(100vh - var(--top-h, 88px) - var(--foot-h, 68px) - 44px); }
+.quorum-scroll.dragging, .quorum-scroll.dragging * { cursor: grabbing !important; }
 .quorum-canvas { position: relative; margin: 0 auto; }
 .edges { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 .edges path { fill: none; stroke-width: 2.5; opacity: 0.75; transition: d 320ms var(--ease); }

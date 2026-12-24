@@ -43,6 +43,27 @@ test('a new task shows up by itself', { skip: skipPages }, async () => {
   await page.shows('Buy a birthday card');
 });
 
+test('⚖️ Quorum: hold the middle button and drag, it moves in all four directions', { skip: skipPages }, async () => {
+  await open('/quorum');
+  await until('the drawing', () => page.run(`!!document.querySelector('.quorum-canvas')`));
+  await page.run(`(() => { const canvas = document.querySelector('.quorum-canvas'), box = canvas.parentElement; canvas.style.minWidth = canvas.style.minHeight = '4000px'; box.scrollTo(500, 500); })()`);
+  const at = () => page.run(`(() => { const box = document.querySelector('.quorum-scroll'); return [box.scrollLeft, box.scrollTop]; })()`);
+  const box = await page.run(`(() => { const { left, top } = document.querySelector('.quorum-scroll').getBoundingClientRect(); return [left, top]; })()`);
+  const mouse = (type: string, x: number, y: number, button = 'middle') => page.send('Input.dispatchMouseEvent', { type, x: box[0] + x, y: box[1] + y, button, buttons: type === 'mouseReleased' ? 0 : button === 'middle' ? 4 : 1, clickCount: 1 });
+  await mouse('mousePressed', 300, 200);
+  await mouse('mouseMoved', 200, 150);
+  assert.deepEqual(await at(), [600, 550]); // your hand goes left and up, the drawing with it
+  await mouse('mouseMoved', 340, 260);
+  assert.deepEqual(await at(), [460, 440]);
+  await mouse('mouseReleased', 340, 260);
+  await mouse('mouseMoved', 100, 100, 'none');
+  assert.deepEqual(await at(), [460, 440]); // let go: it stays
+  await mouse('mousePressed', 300, 200, 'left');
+  await mouse('mouseMoved', 200, 150, 'left');
+  await mouse('mouseReleased', 200, 150, 'left');
+  assert.deepEqual(await at(), [460, 440]);
+});
+
 // D-1115: more pages than the 6 connections a browser allows per address
 for (const route of ['/queue', '/quorum', '/calendar', '/lazer', '/retrox', '/stats', '/settings', '/guide', '/quizzes', '/redox'])
   test(`${route} opens without an error`, { skip: skipPages }, async () => {

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { FIGHT_CONTINUE, isBusy, MINDS, SPEAKER_EMOJI, type AgentNode, type DebateLine, type MindName, type MomaScore, type SessionView, type Snapshot, type Subtask, type TaskView } from '../shared/types.ts';
 import { JumpIn, nextRunText, post, RunLabelLink, useNow } from './bits.tsx';
+import { useMiddleDrag } from './useMiddleDrag.ts';
 
 // ⚖️ Quorum tab: 🛸 Moma → her 4 minds → (dashed) each mind's top pick;
 // every live session → its agents → their agents; open tasks → their steps (D-57: same graph UI).
@@ -183,6 +184,8 @@ export function QuorumView({
   /** double click on a task or one of its steps → that task, selected in the Queue */
   onOpenTask: (id: string) => void;
 }) {
+  const scrollBox = useRef<HTMLDivElement>(null);
+  useMiddleDrag(scrollBox);
   const now = useNow(); // "⏰ in 4 min" counts down
   const live = snap.sessions.filter((s) => s.state !== 'ended' && !s.archived);
   // every open task joins the quorum (Moma scores it, a mind may pick it — D-134); a just-finished one stays 2 min so you see its ripple
@@ -520,7 +523,7 @@ export function QuorumView({
         </div>
       </div>
     </div>
-    <div className="quorum-scroll">
+    <div className="quorum-scroll" ref={scrollBox}>
       <div className="quorum-canvas" style={{ width, height }}>
         <svg className="edges" width={width} height={height}>
           {edges.map((e, i) => (
