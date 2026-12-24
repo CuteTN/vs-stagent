@@ -1092,7 +1092,7 @@ export const STAGENT: Quiz[] = [
     explain: 'It asks when it opens, and again after 15 minutes without use. Once locked, it shows nothing of your list, even on an unlocked phone.',
     tags: ['stagent'],
     guide: 'phone-app',
-    guideHash: '671b89e8',
+    guideHash: '5f15bac1',
     status: 'unverified',
   },
   {
@@ -1103,7 +1103,7 @@ export const STAGENT: Quiz[] = [
     explain: 'The question stays open in both places until one of them is answered. On the phone, the card shows the whole command or file change first.',
     tags: ['stagent', 'ai'],
     guide: 'phone-app',
-    guideHash: '671b89e8',
+    guideHash: '5f15bac1',
     status: 'unverified',
   },
   {
@@ -1114,7 +1114,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Each new phone starts without it: tick its [May use Claude and see its files] checkbox in the [📱 Devices] section in ⚙ Settings. 👽 Lazer’s chat on the phone needs it too.',
     tags: ['stagent'],
     guide: 'phone-app',
-    guideHash: '671b89e8',
+    guideHash: '5f15bac1',
     status: 'unverified',
   },
   {
@@ -1125,7 +1125,7 @@ export const STAGENT: Quiz[] = [
     explain: 'It sees them as a message from VS-Stagent, not from you, so it’s careful with big steps. The question comes as a card on the session’s page, and your tap there counts as your own OK.',
     tags: ['stagent', 'ai'],
     guide: 'phone-app',
-    guideHash: '671b89e8',
+    guideHash: '5f15bac1',
     status: 'unverified',
   },
   {

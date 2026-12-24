@@ -9,7 +9,7 @@ import { cleanSub, vapidPublicKey } from './webpush.ts';
 import { testPush } from './push.ts';
 import { phoneAct, phoneView } from './phoneView.ts';
 import { finishLock, lockState, startLock, usedNow } from './phoneLock.ts';
-import { phoneAnswer, phonePermit, phoneRecap, phoneReply, phoneSession } from './phoneSession.ts';
+import { phoneAnswer, phonePermit, phoneRecap, phoneReply, phoneSent, phoneSession } from './phoneSession.ts';
 import { lazerPermit, lazerSayOnce, lazerStop, lazerUndoLog, readLazer } from './phoneLazer.ts';
 import { listFolder, readLines, sendMedia } from './phoneFiles.ts';
 import { fileOf } from './store.ts';
@@ -30,6 +30,7 @@ import { fileOf } from './store.ts';
 //   POST /phone/api/act        ⏸ pause · 💟 break · 👁️ seen · 📬 dump · 👻 ghost (29d) · 📝 tasks (30a)
 // … and allowed by [May use Claude and see its files] on the PC, else 403 (D-1127, D-1155):
 //   GET  /phone/api/session?id= · /phone/api/reply?id=  one session, Claude's whole last reply (30b)
+//   GET  /phone/api/sent?id=    💬 your last 20 messages from the phone, read or not (33, server/phoneMessages.ts)
 //   POST /phone/api/answer {id, text, messageId} · /phone/api/recap {id}
 //   POST /phone/api/permit {id, ask, decision, answers}   🔐 Allow / Deny, ❓ a choice (30c, server/permits.ts)
 //   GET  /phone/api/files/list · /text · /media ?root=<session id, or lazer>&path=   📄 its project's files (33c, server/phoneFiles.ts)
@@ -37,7 +38,7 @@ import { fileOf } from './store.ts';
 // Everything else is a 404, whoever asks. Every POST must come from the phone page itself (Origin = https://<host>), as JSON.
 
 export const COOKIE = 'stagent_device';
-const CLAUDE_ROUTES = ['/phone/api/session', '/phone/api/reply', '/phone/api/answer', '/phone/api/recap', '/phone/api/permit'];
+const CLAUDE_ROUTES = ['/phone/api/session', '/phone/api/reply', '/phone/api/sent', '/phone/api/answer', '/phone/api/recap', '/phone/api/permit'];
 const FILE_ROUTES = ['/phone/api/files/list', '/phone/api/files/text', '/phone/api/files/media'];
 const LAZER = '/phone/api/lazer/';
 const LAZER_ROUTES = ['allowed', 'events', 'send', 'permit', 'stop', 'undo-log'].map((what) => LAZER + what);
@@ -212,12 +213,16 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
   if (CLAUDE_ROUTES.includes(p)) {
     const id = url.searchParams.get('id') ?? '';
     if (req.method === 'GET' && p === '/phone/api/session') {
-      const session = phoneSession(hooks.snap(), id);
+      const session = await phoneSession(hooks.snap(), id, fileOf(id));
       return session ? send(res, 200, session) : send(res, 404, { error: 'gone' });
     }
     if (req.method === 'GET' && p === '/phone/api/reply') {
       const reply = await phoneReply(hooks.snap(), id, fileOf(id));
       return reply === undefined ? send(res, 404, { error: 'gone' }) : send(res, 200, { reply });
+    }
+    if (req.method === 'GET' && p === '/phone/api/sent') {
+      const sent = await phoneSent(hooks.snap(), id, fileOf(id));
+      return sent ? send(res, 200, { sent }) : send(res, 404, { error: 'gone' });
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'method' });
     usedNow(d);

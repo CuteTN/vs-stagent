@@ -66,10 +66,17 @@ Tried with a real Claude (Opus 5.6, extension 2.1.358) in a throwaway repo, 2026
 | "delete notes.md" | not tried | a card, then it deleted |
 | "add a third line", "what does git diff show?" | not tried | did it at once, no card |
 
-- The line is left out when the card can't reach the phone (hook missing or old): it would be a false promise.
+- The part about the card is left out when the card can't reach the phone (hook missing or old): it would be a false promise.
 - One run each, and Claude decides by itself when to ask: it can still turn out differently.
 - 📨 on the PC doesn't carry the line: you're there, and VSCode is one click away.
-- Code: `PHONE_NOTE` in [phoneSession.ts](../server/phoneSession.ts).
+- Code: `phoneNote` in [phoneMessages.ts](../server/phoneMessages.ts).
+
+## What you sent (D-1165…D-1168)
+On the session's page, above the answer box: your last message from the phone, its time, and **⏳ waiting in line** → **✓ Claude read it**. A tap shows up to 20.
+- Nothing is stored: Claude's transcript has each message twice, when it gets in line and when Claude reads it (as a new turn, or in the middle of its work). The line at the end of ours tells which ones came from the phone; it isn't shown.
+- Messages sent before 33b don't have that line, so they don't show.
+- Only what was added to the transcript since the last look is read (the first look: its last 32 MB). While one waits in line, the page looks again every 5 seconds.
+- Code: [phoneMessages.ts](../server/phoneMessages.ts), [SentCard.tsx](../web/phone/SentCard.tsx).
 
 ## The door for files (33c)
 Every file the phone sees goes through one check, `locate` in [fileDoor.ts](../server/fileDoor.ts). The app shows nothing yet: the viewer is 33d.

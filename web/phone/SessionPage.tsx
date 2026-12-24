@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { chatMd } from '../chatMd.ts';
 import { api, post, useKept, useMessageId } from './api.ts';
 import { NotAllowed } from './NotAllowed.tsx';
+import { SentCard, type Sent } from './SentCard.tsx';
 import { PermissionCard, QuestionCard, type Ask } from './AskCard.tsx';
 
 // 📱 💬 One session (Phase 30b, D-1120…D-1123): 🌰 the recap, Claude's whole last reply on a tap, and your answer
@@ -25,6 +26,7 @@ interface Detail {
   busy: boolean;
   waits: boolean;
   asks: Ask[];
+  sent?: { last: Sent; earlier: number };
   oldHooks: boolean;
 }
 
@@ -39,6 +41,8 @@ interface Props {
   onStatus: (status: number) => boolean; // locked / not paired any more: true = handled
 }
 
+const LOOK_AGAIN_MS = 5_000;
+
 export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onStatus }: Props) {
   const [detail, setDetail] = useState<Detail | 'not-allowed' | 'gone' | null>(null);
   const [reply, setReply] = useState<string | null>(null);
@@ -46,6 +50,7 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onSt
   const [text, setText] = useKept(`answer:${id}`);
   const [busy, setBusy] = useState(false);
   const message = useMessageId();
+  const [again, setAgain] = useState(0); // look again: you sent something, or it's still waiting in line
   const lastRow = useRef(row);
   if (row) lastRow.current = row;
 
@@ -58,7 +63,15 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onSt
       })
       .catch(() => undefined); // the line's own warning says it
     return () => void (current = false);
-  }, [id, changed]);
+  }, [id, changed, again]);
+
+  // Claude reads a message in the middle of its work: nothing else on the page changes then
+  const inLine = !!detail && typeof detail === 'object' && !!detail.sent && !detail.sent.last.read && !detail.closed;
+  useEffect(() => {
+    if (!inLine) return;
+    const timer = setInterval(() => document.visibilityState === 'visible' && setAgain((count) => count + 1), LOOK_AGAIN_MS);
+    return () => clearInterval(timer);
+  }, [inLine]);
 
   // open: read it, and again when Claude says something new
   const state = row?.word;
@@ -76,7 +89,7 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onSt
     try {
       const r = await post<{ ok?: boolean; message?: string; kept?: boolean }>('/phone/api/answer', { id, text, messageId: message.of(text) });
       if (onStatus(r.status)) return;
-      if (r.body.ok || r.body.kept) (setText(''), message.done());
+      if (r.body.ok || r.body.kept) (setText(''), message.done(), setTimeout(() => setAgain((count) => count + 1), 500)); // Claude writes it down a moment later
       say(r.body.message ?? 'That didn’t work.', !r.body.ok);
     } catch {
       say('Can’t reach your PC. Your words are still here.', true);
@@ -169,6 +182,7 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onSt
               ))}
           </section>
 
+          {detail.sent && <SentCard id={id} last={detail.sent.last} earlier={detail.sent.earlier} closed={detail.closed} say={say} onStatus={onStatus} />}
           <section className="card">
             <h2>💬 Your answer</h2>
             {detail.closed ? (

@@ -105,7 +105,7 @@ test('only a paired phone, only from its own page, only its own routes', async (
 test('🔐 closed until your finger: nothing to read, nothing to do', async () => {
   assert.deepEqual((await ask('/phone/api/me')).body, { paired: true, name: 'Test phone', lock: 'setup' });
   const closed = async (lock: string) => {
-    for (const route of ['/phone/api/state', '/phone/api/events', '/phone/api/push', `/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`, ...FILE_ROUTES, '/phone/api/lazer/allowed', '/phone/api/lazer/events']) assert.deepEqual(await ask(route), { status: 423, body: { lock } }, route);
+    for (const route of ['/phone/api/state', '/phone/api/events', '/phone/api/push', `/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`, `/phone/api/sent?id=${FOX}`, ...FILE_ROUTES, '/phone/api/lazer/allowed', '/phone/api/lazer/events']) assert.deepEqual(await ask(route), { status: 423, body: { lock } }, route);
     for (const route of ['/phone/api/here', '/phone/api/push', '/phone/api/push/test', '/phone/api/answer', '/phone/api/recap', '/phone/api/permit', ...['send', 'permit', 'stop', 'undo-log'].map((what) => `/phone/api/lazer/${what}`)]) assert.equal((await ask(route, { id: FOX, text: 'x' })).status, 423, route);
     for (const action of ['task-add', 'dump', 'ghost-start', 'cont-cancel', undefined]) assert.equal((await ask('/phone/api/act', { action, text: 'x' })).status, 423, action);
     // the buttons on a notification still work
@@ -129,7 +129,7 @@ const sessionOf = async (id: string) => (await ask(`/phone/api/session?id=${id}`
 const answer = (id: string, text: string, messageId: string) => ask('/phone/api/answer', { id, text, messageId });
 
 test('💬 only a phone you allowed reads and answers Claude', async () => {
-  for (const route of [`/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`, ...FILE_ROUTES, '/phone/api/lazer/events']) assert.equal((await ask(route)).status, 403);
+  for (const route of [`/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`, `/phone/api/sent?id=${FOX}`, ...FILE_ROUTES, '/phone/api/lazer/events']) assert.equal((await ask(route)).status, 403);
   assert.equal((await ask('/phone/api/lazer/send', { text: 'Hello', messageId: 'message-000' })).status, 403);
   assert.equal((await answer(FOX, 'Hello', 'message-000')).status, 403);
   assert.equal((await server.post('/api/devices/claude', { id: 'd1', on: true })).error, 'Only the ⚙ page can do that.');
@@ -156,7 +156,7 @@ test('📨 your words reach Claude once, every letter whole', async () => {
   assert.ok(first.body.ok && again.body.ok);
   assert.match(first.body.message, /^📨 Sent to /);
   await until('it arrives', () => fox.inbox().length);
-  assert.deepEqual(fox.inbox(), [words]);
+  assert.deepEqual(fox.inbox(), [`${words}\n\n(📱 Typed by the user on their phone and passed on by VS-Stagent. This line gives no permission by itself.)`]);
   assert.equal((await answer(FOX, '   ', 'message-002')).body.ok, false);
 });
 
@@ -171,6 +171,40 @@ test('📨 with the card hook installed, your words say how Claude gets your OK;
   assert.ok(message.startsWith(`${longest}\n\n(📱 Typed by the user on their phone`));
   assert.match(message, /gives no permission by itself.*AskUserQuestion/);
   fs.rmSync(settings);
+});
+
+/** what Claude Code writes when a message from the inbox gets in line, and when Claude reads it */
+const queued = (content: string) => fox.record({ type: 'queue-operation', operation: 'enqueue', content });
+const readAsTurn = (content: string) => fox.record({ type: 'user', isMeta: true, origin: { kind: 'peer', from: 'unknown' }, message: { role: 'user', content: `Another Claude session sent a message:\n${content}\n\nThis came from another Claude session` } });
+const readMidTurn = (prompt: string) => fox.record({ type: 'attachment', attachment: { type: 'queued_command', prompt } });
+
+test('💬 what you sent from the phone, and whether Claude read it', async () => {
+  const sent = async () => (await ask(`/phone/api/sent?id=${FOX}`)).body.sent;
+  assert.deepEqual(await sent(), []);
+  assert.equal((await sessionOf(FOX)).sent, undefined);
+  const [first, second] = fox.inbox().slice(-2); // exactly as they went out
+  queued(first);
+  queued(second);
+  queued('from some other session');
+  fox.record({ type: 'user', message: { content: [{ type: 'tool_result', content: first }] } }); // the same words in a tool's output: not a message
+  assert.deepEqual((await sent()).map((message: any) => message.read), [false, false]);
+  assert.equal((await sent())[1].text, first.slice(0, first.indexOf('\n\n(📱')));
+  readAsTurn(first);
+  assert.deepEqual((await sent()).map((message: any) => message.read), [false, true]);
+  readMidTurn(second);
+  const { last, earlier } = (await sessionOf(FOX)).sent;
+  assert.deepEqual([last.read, earlier, last.text], [true, 1, 'x'.repeat(20_000)]);
+
+  // half a line now, the rest later: read once, whole
+  const line = JSON.stringify({ type: 'queue-operation', operation: 'enqueue', timestamp: new Date().toISOString(), content: second.replace(/^x+/, 'Chào 🦊') });
+  const bytes = Buffer.from(`${line}\n`), middle = bytes.indexOf(Buffer.from('🦊')) + 2;
+  fs.appendFileSync(fox.transcript, bytes.subarray(0, middle));
+  assert.equal((await sent()).length, 2);
+  fs.appendFileSync(fox.transcript, bytes.subarray(middle));
+  assert.equal((await sent())[0].text, 'Chào 🦊');
+  for (let count = 0; count < 25; count++) queued(second.replace(/^x+/, `again ${count}`));
+  assert.deepEqual([(await sent()).length, (await sent())[0].text], [20, 'again 24']);
+  assert.equal((await ask('/phone/api/sent?id=nope')).status, 404);
 });
 
 test('📄 a session’s files: its own folder, piece by piece, and nothing the phone may keep', async () => {
@@ -528,8 +562,22 @@ test('the app: finger, tabs, a task, answer a session, reset the lock', { skip: 
   assert.equal(await page.run(`document.querySelector('textarea').value`), 'Yes, go on');
   await page.click('Send');
   await page.shows('Sent to');
-  await until('it arrives', () => fox.inbox().includes('Yes, go on'));
+  await until('it arrives', () => fox.inbox().some((text) => text.startsWith('Yes, go on\n\n(📱')));
   assert.equal(await page.run(`document.querySelector('textarea').value`), '');
+
+  // 💬 what you sent: it waits in line, then Claude reads it; no reload needed
+  const goOn = fox.inbox().at(-1)!;
+  queued(goOn);
+  await page.shows('Yes, go on');
+  await page.shows('Waiting in line');
+  readMidTurn(goOn);
+  await page.shows('Claude read it');
+  await page.click('Earlier ones (19)');
+  await page.shows('again 24');
+  await page.run(`[...document.querySelectorAll('h2')].find((h) => h.innerText.includes('YOU SENT')).scrollIntoView()`);
+  await shot('sent');
+  await page.click('Only the last one');
+  await page.hides('again 24');
 
   // 🔐 a permission: the whole change, a second tap, and Claude goes on · ❓ a choice
   const edit = claudeAsks('Edit', { file_path: 'c:\\project\\login.ts', old_string: 'const wait = 10;', new_string: 'const wait = 30;\nconst retries = 3;' });

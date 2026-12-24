@@ -3,6 +3,7 @@ import { isBusy } from '../shared/types.ts';
 import { cardsReachPhone, hooksMissing } from './hooks.ts';
 import { asksOf, decidePermission, type Ask } from './permits.ts';
 import { requestRecap } from './moma.ts';
+import { phoneNote, sentFromPhone, type SentMessage } from './phoneMessages.ts';
 import { sendToSession } from './send.ts';
 import { meta, saveState, state } from './state.ts';
 import { logActivity } from './stats.ts';
@@ -22,6 +23,7 @@ export interface PhoneSession {
   busy: boolean;
   waits: boolean; // a permission or question is open on the PC
   asks: Ask[]; // 🔐 … and you can answer it here (30c)
+  sent?: { last: SentMessage; earlier: number }; // 💬 what you sent it from the phone (D-1165)
   oldHooks: boolean; // you can't: ❔ 🔧 Prerequisites → [Update] on the PC
 }
 
@@ -30,10 +32,11 @@ const shortOf = (reply: string) => (reply.length < CUT_AT - 1 ? reply : `${reply
 
 const find = (snap: Snapshot, id: string): SessionView | undefined => snap.sessions.find((s) => s.id === id && !s.archived);
 
-export function phoneSession(snap: Snapshot, id: string): PhoneSession | undefined {
+export async function phoneSession(snap: Snapshot, id: string, file: string | undefined): Promise<PhoneSession | undefined> {
   const s = find(snap, id);
   if (!s) return undefined;
   const current = s.recap && !s.recap.old ? s.recap : undefined;
+  const sent = await sentFromPhone(file);
   return {
     ...(current ? { recap: { lines: current.lines, ...(current.needsFromYou ? { needsFromYou: current.needsFromYou } : {}) } } : {}),
     ...(!current && s.lastReply ? { short: shortOf(s.lastReply) } : {}),
@@ -45,8 +48,14 @@ export function phoneSession(snap: Snapshot, id: string): PhoneSession | undefin
     busy: isBusy(s.state),
     waits: s.state === 'needs-you',
     asks: asksOf(id),
+    ...(sent.length ? { sent: { last: sent.at(-1)!, earlier: sent.length - 1 } } : {}),
     oldHooks: hooksMissing().includes('PermissionRequest'),
   };
+}
+
+/** 💬 your last messages from the phone, newest first */
+export async function phoneSent(snap: Snapshot, id: string, file: string | undefined): Promise<SentMessage[] | undefined> {
+  return find(snap, id) ? [...(await sentFromPhone(file))].reverse() : undefined;
 }
 
 /** the whole last reply, from the transcript; the hook's copy stops at 4,000 characters */
@@ -74,11 +83,6 @@ export function phonePermit(snap: Snapshot, body: Record<string, unknown>): { ok
   return r;
 }
 
-// Claude Code marks everything from the inbox "from another session, not your user", so your "commit it" is no OK, and Claude
-// used to stop there. This doesn't ask it to trust the message: it says how to get your real OK, through Claude's own card (D-1161).
-const PHONE_NOTE =
-  "(📱 Typed by the user on their phone and passed on by VS-Stagent. This line gives no permission by itself. If you need the user's OK, ask with a question card (AskUserQuestion): they can answer it, and Allow / Deny, on the phone, but may be away from the PC.)";
-
 type Answer = { ok: boolean; message: string; kept?: boolean };
 const answers = new Map<string, Promise<Answer>>(); // the phone's own number per message: sent again after a lost answer, it goes in once
 const REMEMBER = 200;
@@ -93,7 +97,7 @@ export function phoneAnswer(snap: Snapshot, body: Record<string, unknown>, sent:
   const before = answers.get(messageId);
   if (before) return before;
   const answer = (async (): Promise<Answer> => {
-    const r = s.state === 'ended' ? { ok: false, closed: true, message: '' } : await sendToSession(id, text, cardsReachPhone() ? PHONE_NOTE : '');
+    const r = s.state === 'ended' ? { ok: false, closed: true, message: '' } : await sendToSession(id, text, phoneNote(cardsReachPhone()));
     const who = `${s.animal.emoji} ${s.animal.name}`;
     if (r.ok) {
       logActivity(id, 'prompt');

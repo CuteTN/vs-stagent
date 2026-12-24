@@ -42,6 +42,9 @@ export async function standInSession(server: TestServer, sessionId: string, titl
   setStatus('idle');
   return {
     cwd,
+    transcript,
+    /** a line in Claude's own record of the session */
+    record: line,
     setStatus,
     /** the messages that came in, checked for the right key */
     inbox: (): string[] => {

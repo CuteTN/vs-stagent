@@ -115,6 +115,11 @@ button.back { text-decoration: none; }
 .needs { padding: 8px 12px; border-left: 3px solid #ffe08a; border-radius: 8px; background: rgba(255, 224, 138, 0.08); }
 .recap { margin: 6px 0; padding-left: 18px; line-height: 1.5; }
 button.big.send { margin-top: 6px; }
+.sent + .sent { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.sent + .pill { margin-top: 10px; }
+.sent .link { margin-left: 10px; min-height: 32px; }
+.sent-text { margin: 0 0 4px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sent-text.short { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .md { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); line-height: 1.5; overflow-wrap: anywhere; }
 .md pre, .md table { display: block; max-width: 100%; overflow-x: auto; }
 .md pre { padding: 10px 12px; border-radius: 10px; background: #12141a; overflow-wrap: normal; }
