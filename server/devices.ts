@@ -21,7 +21,7 @@ export interface Device {
   addedAt: number;
   lastSeenAt?: number;
   push?: PushSub & { at: number }; // 🔔 its Web Push subscription (Phase 29c): where its notifications go
-  claude?: boolean; // 💬 [May read and answer Claude], off at first (D-1127)
+  claude?: boolean; // 💬 [May use Claude and see its files], off at first (D-1127)
   lock?: { credentialId: string; publicKey: string; at: number }; // 🔐 its passkey: the public half only (D-1132)
 }
 
@@ -176,7 +176,7 @@ export function setPush(id: string, sub: PushSub | undefined, now = Date.now()):
   return true;
 }
 
-/** 💬 [May read and answer Claude] on the PC */
+/** 💬 [May use Claude and see its files] on the PC */
 export function setClaude(id: string, on: boolean): boolean {
   return update(id, (d) => void (d.claude = on || undefined));
 }

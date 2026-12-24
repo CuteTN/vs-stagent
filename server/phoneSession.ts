@@ -9,7 +9,7 @@ import { logActivity } from './stats.ts';
 import { lastReplyOf } from './transcripts.ts';
 
 // 📱 💬 One session on the phone (Phase 30b, D-1120…D-1123): where it stands, Claude's last reply, and your answer.
-// Only for a phone you allowed ([May read and answer Claude], D-1127), unlocked (D-1132), and only what your lens shows.
+// Only for a phone you allowed ([May use Claude and see its files], D-1127), unlocked (D-1132), and only what your lens shows.
 
 export interface PhoneSession {
   recap?: { lines: string[]; needsFromYou?: string };

@@ -18,6 +18,7 @@ const HOST = 'pc.example.ts.net';
 const KEY = 'test-device-key-0123456789';
 const COOKIE = `stagent_device=${KEY}`;
 const FOX = 'aaaaaaaa-0000-4000-8000-000000000001', OWL = 'aaaaaaaa-0000-4000-8000-000000000002';
+const FILE_ROUTES = ['list', 'text', 'media'].map((what) => `/phone/api/files/${what}?root=${FOX}&path=notes.md`);
 const FAR = Date.now() + 86_400_000;
 const server = new TestServer(
   // OWL already has a current recap; FOX has none. Moma is off: no test starts a Claude run
@@ -36,6 +37,15 @@ const ask = (route: string, body?: object, headers: Record<string, string> = {})
       },
     );
     req.on('error', reject).end(body && JSON.stringify(body));
+  });
+const fetchRaw = (route: string, range?: string) =>
+  new Promise<{ status: number; headers: http.IncomingHttpHeaders; bytes: number }>((resolve, reject) => {
+    http
+      .get({ host: '127.0.0.1', port: server.port, path: route, headers: { host: HOST, cookie: COOKIE, ...(range ? { range } : {}) } }, (res) => {
+        let bytes = 0;
+        res.on('data', (chunk) => (bytes += chunk.length)).on('end', () => resolve({ status: res.statusCode!, headers: res.headers, bytes }));
+      })
+      .on('error', reject);
   });
 const act = async (body: object) => (await ask('/phone/api/act', body)).body;
 const taskOf = async (title: string) => (await ask('/phone/api/state')).body.tasks.find((t: any) => t.title === title);
@@ -95,7 +105,7 @@ test('only a paired phone, only from its own page, only its own routes', async (
 test('🔐 closed until your finger: nothing to read, nothing to do', async () => {
   assert.deepEqual((await ask('/phone/api/me')).body, { paired: true, name: 'Test phone', lock: 'setup' });
   const closed = async (lock: string) => {
-    for (const route of ['/phone/api/state', '/phone/api/events', '/phone/api/push', `/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`, '/phone/api/lazer/allowed', '/phone/api/lazer/events']) assert.deepEqual(await ask(route), { status: 423, body: { lock } }, route);
+    for (const route of ['/phone/api/state', '/phone/api/events', '/phone/api/push', `/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`, ...FILE_ROUTES, '/phone/api/lazer/allowed', '/phone/api/lazer/events']) assert.deepEqual(await ask(route), { status: 423, body: { lock } }, route);
     for (const route of ['/phone/api/here', '/phone/api/push', '/phone/api/push/test', '/phone/api/answer', '/phone/api/recap', '/phone/api/permit', ...['send', 'permit', 'stop', 'undo-log'].map((what) => `/phone/api/lazer/${what}`)]) assert.equal((await ask(route, { id: FOX, text: 'x' })).status, 423, route);
     for (const action of ['task-add', 'dump', 'ghost-start', 'cont-cancel', undefined]) assert.equal((await ask('/phone/api/act', { action, text: 'x' })).status, 423, action);
     // the buttons on a notification still work
@@ -119,7 +129,7 @@ const sessionOf = async (id: string) => (await ask(`/phone/api/session?id=${id}`
 const answer = (id: string, text: string, messageId: string) => ask('/phone/api/answer', { id, text, messageId });
 
 test('💬 only a phone you allowed reads and answers Claude', async () => {
-  for (const route of [`/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`, '/phone/api/lazer/events']) assert.equal((await ask(route)).status, 403);
+  for (const route of [`/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`, ...FILE_ROUTES, '/phone/api/lazer/events']) assert.equal((await ask(route)).status, 403);
   assert.equal((await ask('/phone/api/lazer/send', { text: 'Hello', messageId: 'message-000' })).status, 403);
   assert.equal((await answer(FOX, 'Hello', 'message-000')).status, 403);
   assert.equal((await server.post('/api/devices/claude', { id: 'd1', on: true })).error, 'Only the ⚙ page can do that.');
@@ -161,6 +171,38 @@ test('📨 with the card hook installed, your words say how Claude gets your OK;
   assert.ok(message.startsWith(`${longest}\n\n(📱 Typed by the user on their phone`));
   assert.match(message, /gives no permission by itself.*AskUserQuestion/);
   fs.rmSync(settings);
+});
+
+test('📄 a session’s files: its own folder, piece by piece, and nothing the phone may keep', async () => {
+  fs.mkdirSync(fox.cwd, { recursive: true });
+  fs.writeFileSync(path.join(fox.cwd, 'notes.md'), '# Xin chào\nsecond\n');
+  fs.writeFileSync(path.join(fox.cwd, '.env'), 'PASSWORD=hunter2');
+  fs.writeFileSync(path.join(fox.cwd, 'clip.mp4'), Buffer.alloc(3_000_000, 7));
+  fs.writeFileSync(path.join(fox.cwd, 'drawing.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+  const files = (what: string, file: string, root = FOX) => ask(`/phone/api/files/${what}?root=${encodeURIComponent(root)}&path=${encodeURIComponent(file)}`);
+  const list = (await files('list', '')).body;
+  assert.deepEqual(list.entries.map((entry: any) => [entry.name, entry.shut]), [['.env', 'secret'], ['clip.mp4', undefined], ['drawing.svg', undefined], ['notes.md', undefined]]);
+  assert.deepEqual((await files('text', 'notes.md')).body.lines, ['# Xin chào', 'second']);
+  for (const [file, root] of [['.env'], ['..\\data\\devices.json'], ['../data/devices.json'], [path.join(server.dataDir, 'devices.json')], ['notes.md', 'nope'], ['notes.md', '__proto__'], ['devices.json', server.dataDir]]) {
+    const refused = await files('text', file, root);
+    assert.equal(refused.status, 400, file);
+    assert.ok(!('lines' in refused.body), file);
+  }
+
+  const media = (file: string, range?: string) => fetchRaw(`/phone/api/files/media?root=${FOX}&path=${file}`, range);
+  const piece = await media('clip.mp4', 'bytes=0-');
+  assert.equal(piece.status, 206);
+  assert.equal(piece.bytes, 2_000_000);
+  assert.equal(piece.headers['content-range'], 'bytes 0-1999999/3000000');
+  assert.equal(piece.headers['cache-control'], 'no-store');
+  assert.equal((await media('clip.mp4', 'bytes=2000000-')).bytes, 1_000_000);
+  assert.equal((await media('clip.mp4', 'bytes=3000000-')).status, 416);
+  assert.equal((await media('clip.mp4')).status, 400); // never the whole video at once
+  const drawing = await media('drawing.svg');
+  assert.equal(drawing.status, 200);
+  assert.match(String(drawing.headers['content-security-policy']), /^sandbox; default-src 'none'/); // its script never runs as the app
+  for (const file of ['notes.md', '.env', 'gone.png']) assert.equal((await media(file)).status, 400, file);
+  assert.equal((await ask('/phone/api/files/text', { root: FOX, path: 'notes.md' })).status, 405);
 });
 
 /** Claude asks our hook, and waits: `answer` is what it gets back */

@@ -11,6 +11,7 @@ import { phoneAct, phoneView } from './phoneView.ts';
 import { finishLock, lockState, startLock, usedNow } from './phoneLock.ts';
 import { phoneAnswer, phonePermit, phoneRecap, phoneReply, phoneSession } from './phoneSession.ts';
 import { lazerPermit, lazerSayOnce, lazerStop, lazerUndoLog, readLazer } from './phoneLazer.ts';
+import { listFolder, readLines, sendMedia } from './phoneFiles.ts';
 import { fileOf } from './store.ts';
 
 // 📱 The phone's door (Phase 29b…29d, D-1080). Requests whose Host is this PC's Tailscale name came through `tailscale
@@ -27,15 +28,17 @@ import { fileOf } from './store.ts';
 //   GET  /phone/api/state      what waits, the top of the queue, your 💟 bank (29d) · GET /phone/api/events  the same, live
 //   GET  /phone/api/push       the PC's push key + is it on · POST /phone/api/push {sub} or {off} · POST /phone/api/push/test
 //   POST /phone/api/act        ⏸ pause · 💟 break · 👁️ seen · 📬 dump · 👻 ghost (29d) · 📝 tasks (30a)
-// … and allowed by [May read and answer Claude] on the PC, else 403 (D-1127):
+// … and allowed by [May use Claude and see its files] on the PC, else 403 (D-1127, D-1155):
 //   GET  /phone/api/session?id= · /phone/api/reply?id=  one session, Claude's whole last reply (30b)
 //   POST /phone/api/answer {id, text, messageId} · /phone/api/recap {id}
 //   POST /phone/api/permit {id, ask, decision, answers}   🔐 Allow / Deny, ❓ a choice (30c, server/permits.ts)
+//   GET  /phone/api/files/list · /text · /media ?root=<session id, or lazer>&path=   📄 its project's files (33c, server/phoneFiles.ts)
 //   /phone/api/lazer/*   👽 his chat, live, your words, his cards, ⏹, 🪵 undo (30d, server/phoneLazer.ts)
 // Everything else is a 404, whoever asks. Every POST must come from the phone page itself (Origin = https://<host>), as JSON.
 
 export const COOKIE = 'stagent_device';
 const CLAUDE_ROUTES = ['/phone/api/session', '/phone/api/reply', '/phone/api/answer', '/phone/api/recap', '/phone/api/permit'];
+const FILE_ROUTES = ['/phone/api/files/list', '/phone/api/files/text', '/phone/api/files/media'];
 const LAZER = '/phone/api/lazer/';
 const LAZER_ROUTES = ['allowed', 'events', 'send', 'permit', 'stop', 'undo-log'].map((what) => LAZER + what);
 const YEAR_S = 400 * 86_400; // browsers cap cookies at 400 days; every visit renews it
@@ -125,7 +128,7 @@ function closeLocked(): void {
     streams.delete(res);
     res.end('event: locked\ndata: 1\n\n');
   }
-  // 👽 also when [May read and answer Claude] goes off
+  // 👽 also when [May use Claude and see its files] goes off
   for (const [res, device] of lazerStreams) if (lockState(device) !== 'open' || !device.claude) (lazerStreams.delete(res), res.end());
 }
 setInterval(closeLocked, 10_000).unref();
@@ -169,7 +172,7 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
   // ---- paired devices only ----
   if (!p.startsWith('/phone/api/')) return send(res, 404, { error: 'not found' });
   const d: Device | undefined = deviceByKey(cookieKey(req));
-  const known = ['/phone/api/state', '/phone/api/events', '/phone/api/push', '/phone/api/push/test', '/phone/api/act', '/phone/api/lock/start', '/phone/api/lock/finish', '/phone/api/here', ...CLAUDE_ROUTES, ...LAZER_ROUTES];
+  const known = ['/phone/api/state', '/phone/api/events', '/phone/api/push', '/phone/api/push/test', '/phone/api/act', '/phone/api/lock/start', '/phone/api/lock/finish', '/phone/api/here', ...CLAUDE_ROUTES, ...FILE_ROUTES, ...LAZER_ROUTES];
   if (!known.includes(p)) return send(res, 404, { error: 'not found' });
   if (!d) return send(res, 401, { paired: false });
   if (!hooks) return send(res, 503, { error: 'starting' });
@@ -186,7 +189,7 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
 
   // ---- unlocked ----
   if (req.method === 'POST' && p === '/phone/api/here') return usedNow(d), send(res, 200, { ok: true });
-  if (!d.claude && (CLAUDE_ROUTES.includes(p) || LAZER_ROUTES.includes(p))) return send(res, 403, { allowed: false });
+  if (!d.claude && (CLAUDE_ROUTES.includes(p) || FILE_ROUTES.includes(p) || LAZER_ROUTES.includes(p))) return send(res, 403, { allowed: false });
   if (req.method === 'GET' && p === `${LAZER}allowed`) return send(res, 200, { allowed: true });
   if (req.method === 'GET' && p === `${LAZER}events`) {
     openStream(req, res, d, lazerStreams);
@@ -197,6 +200,14 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
     const what = p.slice(LAZER.length);
     const r = what === 'send' ? lazerSayOnce(body, hooks.sayToLazer) : what === 'permit' ? lazerPermit(body) : what === 'stop' ? lazerStop() : what === 'undo-log' ? lazerUndoLog(body) : undefined;
     return r ? send(res, r.ok ? 200 : 400, r) : send(res, 405, { error: 'method' });
+  }
+  if (FILE_ROUTES.includes(p)) {
+    if (req.method !== 'GET') return send(res, 405, { error: 'method' });
+    usedNow(d); // you scroll, you skip on, the video plays: that's use
+    const root = url.searchParams.get('root') ?? '', wanted = url.searchParams.get('path') ?? '';
+    if (p.endsWith('/media')) return sendMedia(req, res, hooks.snap(), root, wanted);
+    const r = p.endsWith('/list') ? await listFolder(hooks.snap(), root, wanted) : await readLines(hooks.snap(), root, wanted, Number(url.searchParams.get('from') ?? 1));
+    return send(res, r.ok ? 200 : 400, r);
   }
   if (CLAUDE_ROUTES.includes(p)) {
     const id = url.searchParams.get('id') ?? '';

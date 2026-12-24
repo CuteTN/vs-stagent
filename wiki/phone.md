@@ -23,7 +23,7 @@
 | Lock | What it stops |
 |---|---|
 | An approved phone (D-1070) | strangers |
-| ⚙ 📱 Devices: **[May read and answer Claude]** per phone, **off** at first; the phone shows how to turn it on | an old tablet you once paired |
+| ⚙ 📱 Devices: **[May use Claude and see its files]** per phone (was [May read and answer Claude] until 33c, D-1155), **off** at first; the phone shows how to turn it on | an old tablet you once paired |
 | **Fingerprint / face** (or the phone's PIN) when the app opens, again after 15 min without use (D-1132) | someone holding your unlocked phone |
 
 - The fingerprint check is a passkey (WebAuthn): the phone signs a one-time number, the PC checks it. Your fingerprint never leaves the phone. Set up once per phone, the first time the app opens after the update.
@@ -71,8 +71,26 @@ Tried with a real Claude (Opus 5.6, extension 2.1.358) in a throwaway repo, 2026
 - 📨 on the PC doesn't carry the line: you're there, and VSCode is one click away.
 - Code: `PHONE_NOTE` in [phoneSession.ts](../server/phoneSession.ts).
 
+## The door for files (33c)
+Every file the phone sees goes through one check, `locate` in [fileDoor.ts](../server/fileDoor.ts). The app shows nothing yet: the viewer is 33d.
+
+| Rule | How |
+|---|---|
+| only the project folders of the sessions in your list, and 👽 Lazer's (D-1153) | the phone names a session, never a folder; archived or gone → nothing |
+| a session open in your whole user folder or a whole drive shows no files (D-1162) | that isn't a project any more |
+| no way out | `..`, full paths, device names, hidden streams (`a.ts::$DATA`) are refused; links are followed first, then checked: one that leads out of the folder stays shut |
+| secrets: the name, never the content (D-1154, D-1163) | by name (`.env`, `*.key`, `credentials.json`, `.git`, `.ssh` …, their backups too), checked on the real file, so a short name (`ENV~1`) or a link doesn't help; a private key inside any text file shuts it as well |
+| VS-Stagent's own data and Claude's logins | shut, wherever the session runs |
+| piece by piece (D-1158) | 500 lines, 2 MB of a video at a time, images whole up to 40 MB, text files up to 10 MB; always `no-store` |
+| a picture can't act as the app | an SVG or PDF opened by itself runs no script |
+
+- Can't be caught: a password inside a file with an innocent name (`config.ts`). You'd see it on your own locked phone.
+- Can go wrong the other way: `passwords.md` with only notes in it stays shut.
+- Reading files counts as using the app, so a long video doesn't lock it.
+- Code: [phoneFiles.ts](../server/phoneFiles.ts), tests: [fileDoor.test.ts](../tests/fileDoor.test.ts).
+
 ## 👽 Lazer on the phone (30d)
-- The same chat as on the PC: a message from either side shows on both. Needs the lock open **and** [May read and answer Claude] (D-1137).
+- The same chat as on the PC: a message from either side shows on both. Needs the lock open **and** [May use Claude and see its files] (D-1137).
 - He writes word by word, so the phone gets only the messages that changed, about 3 times a second, and only while his tab is open. The switch off, the lock or [Remove] closes that line at once.
 - Messages from the phone carry `📱 from their phone` in the line he gets anyway ("working on …"): short answers, and he brings up nothing by himself (D-1138). It never shows in your bubble.
 - His cards work like a session's: the whole command, [Allow] asks once more, never "always allow". ⏹ Stop, and [Undo] of a 🪵 log.
