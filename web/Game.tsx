@@ -11,6 +11,7 @@ import { BilliardPool } from './games/Pool.tsx';
 import { CupTrackers } from './games/Cups.tsx';
 import { PawSwap } from './games/Paw.tsx';
 import { AwakenKraken } from './games/Kraken.tsx';
+import { CornMaze } from './games/Maze.tsx';
 import { ClawDash } from './games/Claw.tsx';
 import { nameOf, type GameProps } from './games/kit.ts';
 
@@ -25,8 +26,8 @@ interface GameInfo {
 }
 
 /** every game: its card says one hook line, never the rules (D-949); `tip` is the one-line reminder while playing.
- *  ✴️ Claw Dash, the special one, stays last whatever gets added. */
-const GAMES: { id: string; emoji: string; name: string; hook: string; tip: string; Play: ComponentType<GameProps> }[] = [
+ *  `hard` = in the Challenger's Zone, under the others. */
+const GAMES: { id: string; emoji: string; name: string; hook: string; tip: string; hard?: true; Play: ComponentType<GameProps> }[] = [
   { id: 'brick', emoji: '🧱', name: 'Brick Breaker', hook: 'Smash your way to the animal you want.', tip: 'The first animal the ball touches is yours.', Play: BrickBreaker },
   { id: 'memory', emoji: '🧠', name: 'Memory Pairs', hook: 'Save the best for last.', tip: 'Match pairs. The last animal left is yours.', Play: MemoryPairs },
   { id: 'rain', emoji: '🌧️', name: 'Rain Catcher', hook: 'It’s raining eggs. Catch the right ones.', tip: 'The first animal to 50 caught eggs is yours.', Play: RainCatcher },
@@ -37,7 +38,8 @@ const GAMES: { id: string; emoji: string; name: string; hook: string; tip: strin
   { id: 'cups', emoji: '🥤', name: 'Cups Tracker', hook: 'Keep your eye on the cup.', tip: 'Follow the cups, then pick one. The first animal found 3 times is yours.', Play: CupTrackers },
   { id: 'paw', emoji: '🐾', name: 'Paw Swap', hook: 'Line them up. Your favourite fills up first.', tip: 'Swap 2 neighbours to line up 3 or more. The first animal to 30 popped tiles is yours.', Play: PawSwap },
   { id: 'kraken', emoji: '🐙', name: 'Awaken Kraken', hook: 'Don’t wake the Kraken. Just get them out.', tip: 'Mouse or ← → / A D to move, click or Space to shoot. Don’t shoot the Kraken! The first bubble to burst is yours.', Play: AwakenKraken },
-  { id: 'claw', emoji: '✴️', name: 'Claw Dash', hook: 'The hard one. Five floors, one hall each. Fight for yours.', tip: 'Click, Space or ↑ to jump (hold to keep jumping). The floor you’re on at the halls is yours.', Play: ClawDash },
+  { id: 'maze', emoji: '🌽', name: 'Corn Maze', hook: 'Lost in the corn. Your favourite waits outside.', tip: 'Arrow keys / WASD, or click where to go. The animal you step out to is yours.', Play: CornMaze },
+  { id: 'claw', emoji: '✴️', name: 'Claw Dash', hard: true, hook: 'Five floors, one hall each. Fight for yours.', tip: 'Click, Space or ↑ to jump (hold to keep jumping). The floor you’re on at the halls is yours.', Play: ClawDash },
 ];
 
 /** 🎲 the first card: one of the games above, picked for you (no Play of its own) */
@@ -136,6 +138,19 @@ export function GamePage({ coins }: { coins: number }) {
 
   const n = info?.coins ?? coins;
   const broke = NO_COIN[new Date().getMinutes() % NO_COIN.length]; // a different one now and then, never flickering while you hover
+  const card = (g: Omit<(typeof GAMES)[number], 'tip' | 'Play'>) => (
+    <div key={g.id} className="badge-card game-card">
+      <span className="game-card-icon dark-emoji">{g.emoji}</span>
+      <b>{g.name}</b>
+      <span className="small muted">{g.hook}</span>
+      {/* the tip sits on a wrapper: a disabled button may not get the hover */}
+      <span className="game-play" title={n ? undefined : broke}>
+        <button className="btn" disabled={!n} onClick={() => start(g === RANDOM ? GAMES[Math.floor(Math.random() * GAMES.length)].id : g.id)}>
+          Play
+        </button>
+      </span>
+    </div>
+  );
   return (
     <main className="game-page">
       <div className="badges-head">
@@ -149,20 +164,15 @@ export function GamePage({ coins }: { coins: number }) {
       {info?.aura && <p className="game-aura">✨ This game’s animal comes with an aura.</p>}
       {err && <p className="muted">{err}</p>}
       <div className="badge-grid" data-tour="games">
-        {[RANDOM, ...GAMES].map((g) => (
-          <div key={g.id} className="badge-card game-card">
-            <span className="game-card-icon dark-emoji">{g.emoji}</span>
-            <b>{g.name}</b>
-            <span className="small muted">{g.hook}</span>
-            {/* the tip sits on a wrapper: a disabled button may not get the hover */}
-            <span className="game-play" title={n ? undefined : broke}>
-              <button className="btn" disabled={!n} onClick={() => start(g === RANDOM ? GAMES[Math.floor(Math.random() * GAMES.length)].id : g.id)}>
-                Play
-              </button>
-            </span>
-          </div>
-        ))}
+        {[RANDOM, ...GAMES.filter((g) => !g.hard)].map(card)}
       </div>
+      <section className="game-zone">
+        <h2>
+          <span className="dark-emoji">🔥</span> Challenger’s Zone
+        </h2>
+        <span className="muted small">Hard on purpose. Same coin, same kind of animal, more sweat.</span>
+        <div className="badge-grid">{GAMES.filter((g) => g.hard).map(card)}</div>
+      </section>
     </main>
   );
 }

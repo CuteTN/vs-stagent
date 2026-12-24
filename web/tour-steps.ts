@@ -144,7 +144,7 @@ export const TOUR: TourStep[] = [
     title: '🎮 Games',
     say: 'The [🎮 Games] page is where you win an animal for a finished task. Each finished task earns one 🪙 coin, and one coin buys one short game: play your way to the animal you like. You can’t lose. The [🎮 Game] button is in the header only while you have a coin.',
     who: '🌊',
-    line: 'Eleven games, one coin each. Pick your favourite animal and go get it. Honestly, that is how I pick my colleagues too.',
+    line: 'Twelve games, one coin each. Pick your favourite animal and go get it. Honestly, that is how I pick my colleagues too.',
   },
   {
     tab: 'retrox',

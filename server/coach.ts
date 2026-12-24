@@ -299,7 +299,7 @@ export function coachView(now = Date.now()): CoachView {
 }
 
 // ---- 🎮 games (wiki/games.md): a coin buys one game; the animal you reach becomes its item's animal ------------
-const GAMES = ['brick', 'memory', 'rain', 'bubble', 'ice', 'wolves', 'pool', 'cups', 'paw', 'kraken', 'claw'] as const;
+const GAMES = ['brick', 'memory', 'rain', 'bubble', 'ice', 'wolves', 'pool', 'cups', 'paw', 'kraken', 'maze', 'claw'] as const;
 export type GameId = (typeof GAMES)[number];
 const PRIZES: Record<string, number> = { rain: 6, cups: 6 }; // 🌧️ eggs of 6 animals (D-937), 🥤 6 cups (D-971); the rest show 5
 /** started, not yet won: kept in memory only, so quitting or F5 just forgets it and the coin was never spent (D-883) */

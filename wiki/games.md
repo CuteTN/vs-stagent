@@ -1,6 +1,6 @@
 # 🎮 Games (Phase 26) — planning
 
-> **TL;DR** A finished 📝 task or 🎓 nailed topic no longer brings a random animal: it gives a **🪙 coin**. Spend it on a short game (1–3 min, nothing hard about it) that shows 5 or 6 random animals; you clear your way to **the one you like** and win it. A miss never ends the game, it only shuffles things. Quit mid-game (F5 too) and the coin comes back. Phase 26 brought **8 games** (no cap, D-936; 3 more, D-964), Phase 27 ✴️ Claw Dash, Phase 28 🐾 Paw Swap + 🐙 Awaken Kraken: **11 games**.
+> **TL;DR** A finished 📝 task or 🎓 nailed topic no longer brings a random animal: it gives a **🪙 coin**. Spend it on a short game (1–3 min, nothing hard about it) that shows 5 or 6 random animals; you clear your way to **the one you like** and win it. A miss never ends the game, it only shuffles things. Quit mid-game (F5 too) and the coin comes back. Phase 26 brought **8 games** (no cap, D-936; 3 more, D-964), Phase 27 ✴️ Claw Dash, Phase 28 🐾 Paw Swap + 🐙 Awaken Kraken, Phase 32 🌽 Corn Maze: **12 games**.
 
 ## Decided
 
@@ -21,7 +21,7 @@
 | Badges | one 🏅 family per game, counting its wins, plus 🕹️ Pro Gamer for all games together; specials and secrets from each game's mechanics (D-876, D-891, D-1031) |
 | Coins belong to items | a coin belongs to the task / 🎓 topic that earned it: the animal won becomes that item's animal; retro'd before the coin was spent → it arrives with its ✨ aura (D-940, D-941) · a game spends the oldest coin; the 🎮 page says when the next game's animal comes with an aura, never what it does (D-943, D-944) |
 | 🚩 Testing | a features.ts switch: unlimited coins; a test game saves nothing at all (no win, no animal, no badge), the page just says which animal you'd have got (D-1054, replaces D-942) |
-| Order | the 🎲 Random Game card first, ✴️ Claw Dash, the special one, always last (D-1055) |
+| Order | the 🎲 Random Game card first, then the games; the hard ones have their own section under them, 🔥 **Challenger's Zone** (D-1149, replaces D-1055). ✴️ Claw Dash is alone there for now; mark a game `hard: true` in `web/Game.tsx` to put it there |
 | 💟 Breaks | the break reward per win is halved (D-886) |
 | Ending | a game ends only when you reach a prize animal; that one is yours (D-926) |
 | Misses | no losing, no dying on purpose: a miss shakes things up at random, so your pick gets harder to reach (D-927) |
@@ -98,4 +98,19 @@ A Kraken rises in the sea, 5 bubbles circling it, one animal in each. You're not
 | Score row | the 5 animals with a meter each, `14 / 30` |
 | 🤫 Secrets (D-1053) | 🦑 Ink Bath (inked 5 times in one game) · 🕊️ Kraken Calmer (win without hitting the Kraken once) |
 Dropped: 🐍 Garden Snake (D-1044).
+
+## Phase 32 — 🌽 Corn Maze — built (D-1148, D-1150) · `web/games/Maze.tsx`, `web/games/maze-grid.ts`
+
+A dark corn field, you in the middle, 5 ways out with an animal outside each. The one you step out to is yours.
+
+| | |
+|---|---|
+| Clear | find the way: 25 × 17 cells, a new maze each game, 80–140 cells from the middle to an exit (the best of up to 150 tries, so now and then a bit outside that) |
+| Aim | all 5 animals show from the start; pick a side |
+| Dark | your lantern lights open paths up to 3 cells away, never through the corn. What you saw stays drawn, darker; dots mark where you walked |
+| Miss | a dead end: you walk back, nothing gets shuffled (like D-1039). About 1 in 8 dead ends has a second way out |
+| An exit by accident? | no: an exit is one step outside the field, never on the way to anything; a click walks you out only when you click the animal itself |
+| Controls | ↑ ↓ ← → / WASD (hold; hold two and you take the corner by itself), or click / drag over paths you've seen |
+| 🏅 | family 🌽 Path Finder; 🤫 secret 🗺️ Mapmaker: no dark cell left (D-1151) |
+| Length | an explorer bot walks about 35 s (10% under 20 s, 10% over 80 s) without a moment's thought: about a minute for you. `npx tsx scripts/check-maze.ts` measures it again |
 

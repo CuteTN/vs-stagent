@@ -495,3 +495,9 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 - [x] 31b the daily hello
 - [x] 31c ⚙ switches, tests (`tests/tray.test.ts`), 📖 Guide + 2 quizzes (unverified)
 - [ ] 🧪 You: tick ⚙ → 🖥️ Start with Windows, drag the icon out of the ^, sign out and in: icon there, one hello, a click opens the page
+
+## Phase 32 — 🌽 Corn Maze + 🔥 Challenger's Zone (D-1148…D-1150, spec: [games.md](games.md) "Phase 32") — built 2026-12-22
+- [x] 🌽 the game, its card, 🏅 Path Finder, 📖 Guide rules, 1 quiz (unverified), `tests/maze.test.ts`
+- [x] 🔥 Challenger's Zone with ✴️ Claw Dash
+- [x] A bot played it to a win in a headless Edge (clicks, then keys): the coin went, the right animal arrived
+- [ ] 🧪 You: play it: too long, too short, too dark?

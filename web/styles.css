@@ -2028,6 +2028,9 @@ input[type='checkbox']:not(.moma-switch input):focus-visible { outline: 2px soli
 /* 🎮 Games (Phase 26) */
 .game-page { padding-bottom: 40px; }
 .game-card { max-width: 360px; }
+.game-zone { margin-top: 34px; }
+.game-zone h2 { margin: 0 0 4px; }
+.game-zone > .muted { display: block; margin-bottom: 14px; }
 .game-card-icon { font-size: 54px; line-height: 1.1; }
 .game-aura { margin: 0 0 14px; padding: 8px 14px; border-radius: 12px; box-shadow: var(--raised-sm); width: fit-content; }
 .game-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 6px 0 12px; }

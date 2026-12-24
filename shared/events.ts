@@ -82,6 +82,7 @@ export type PageEvent =
   | { type: 'game:wipeout' } // 🐾 a 5-in-a-line special went off (only this one, never the 4-line badge too)
   | { type: 'game:kaboom' } // 🐾 a cross / L 💣 went off
   | { type: 'game:inkbath' } // 🐙 inked 5 times in one game (D-1053)
+  | { type: 'game:mapped' } // 🌽 no dark corner left in one Corn Maze (D-1151)
   | { type: 'keep:bounce' } // a thrown 🗿 hit the Pond's edge
   | { type: 'keep:quake' } // a thrown 🗿 shook the ground
   | { type: 'keep:afloat'; n: number; ms: number }; // n stones off the seabed together for ms
@@ -94,5 +95,5 @@ export const PAGE_EVENTS: ReadonlySet<string> = new Set<PageEvent['type']>([
   'quiz:answered', 'quiz:learn', 'lazer:template', 'quizbank:filter', 'history:open', 'key:action', 'stats:open', 'calendar:month', 'interesting:asked',
   'untangle:asked', 'tour:finished', 'prereq:all', 'danger:confirm-shown', 'pond:click', 'pond:scare', 'pond:dragon-seen', 'pond:export',
   'keep:bounce', 'keep:quake', 'keep:afloat', 'game:slingback', 'game:bigpop', 'game:hungry', 'game:doubledip', 'game:inspector',
-  'game:linecut', 'game:wipeout', 'game:kaboom', 'game:inkbath',
+  'game:linecut', 'game:wipeout', 'game:kaboom', 'game:inkbath', 'game:mapped',
 ]);

@@ -149,3 +149,5 @@ Dropped (D-849): 🐢 Honest snoozer · 📖 Bookworm · 💟 break ticket spend
 | new | 💣 **Crossed Paws** (D-1042, renamed D-1063) | make a cross or an L in 🐾 Paw Swap |
 | new | 🦑 **Ink Bath** (D-1053) | get inked 5 times in one game of 🐙 Awaken Kraken |
 | new | 🕊️ **Kraken Calmer** (D-1053) | win an animal in 🐙 Awaken Kraken without hitting the Kraken once (test coins don't count) |
+| new | 🌽 **Path Finder** (D-1150) | family: win 1 / 10 / 30 / 100 animals in 🌽 Corn Maze |
+| new | 🗺️ **Mapmaker** (D-1151) | light up every corner of one 🌽 Corn Maze: no dark cell left (test coins count, like Ink Bath) |
