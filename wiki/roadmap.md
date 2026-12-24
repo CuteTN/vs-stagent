@@ -501,3 +501,11 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 - [x] 🔥 Challenger's Zone with ✴️ Claw Dash
 - [x] A bot played it to a win in a headless Edge (clicks, then keys): the coin went, the right animal arrived
 - [ ] 🧪 You: play it: too long, too short, too dark?
+
+## Phase 33 — 📱 the phone app, round 2: see files + be trusted — 33a, 33b done (D-1152…D-1161)
+- [x] 33a 🤝 checked with a real Claude: a yes on its question card counts as yours ([phone.md](phone.md#being-trusted-33a-33b))
+- [x] 33b 🤝 the line in your phone messages that sends Claude to its question card. Tried from the real phone, 2026-12-25: the card came, the tap counted
+- [ ] 33c 📄 the door for files on the server: only the sessions' project folders + 👽 Lazer's, secrets shut, links that lead out of the folder refused, the switch's new words; tests first, it's the risky part
+- [ ] 33d 📄 the viewer: code, markdown, images · tap a file name in a reply, files this session changed
+- [ ] 33e 📄 video, music, PDF (sent piece by piece) · CSV as a table, HTML with its scripts off · folders + find by name
+- [ ] 33f 📄 the diff, asking about lines · 📖 Guide + quizzes

@@ -32,7 +32,7 @@
 - Lost the fingerprint setup → [Reset lock] on the PC in ⚙ 📱 Devices. A phone without any screen lock can't open the app until it has one.
 - Restarting VS-Stagent locks every phone. What you were typing is still there after unlocking.
 - Code: [phoneLock.ts](../server/phoneLock.ts) (the check), [phoneSession.ts](../server/phoneSession.ts) (read, recap, answer), [Lock.tsx](../web/phone/Lock.tsx), [SessionPage.tsx](../web/phone/SessionPage.tsx).
-- Claude reads your answer as a message from another session, not as you typing (seen 2026-12-20). "Go on" works; for a commit or a delete it may still wait for your OK on the PC. The answer box says so. Allow / Deny doesn't have this limit.
+- Claude reads your answer as a message from another session, not as you typing (seen 2026-12-20). "Go on" works; for a commit or a delete it wants your OK first. Since 33b it asks for that with a card on the phone, see [Being trusted](#being-trusted-33a-33b).
 - One message goes in once, also when the phone has to send it again: each carries its own number.
 - Notifications still never carry Claude's words (D-1086).
 
@@ -53,6 +53,23 @@ Claude Code's `PermissionRequest` hook runs **next to** the host's dialog (VSCod
 - Letters that don't show, or that turn text around, are shown by their number (`⟦U+202E⟧`): they could hide what a command does. Over 100,000 characters → [Deny] only.
 - Code: [permits.ts](../server/permits.ts), [AskCard.tsx](../web/phone/AskCard.tsx).
 - Needs the new hook: ❔ 🔧 Prerequisites → [Update], then restart open sessions.
+
+## Being trusted (33a, 33b)
+**The rule of Claude Code:** a message from the inbox is never your OK. We leave that rule alone. Your message carries one more line: typed on the phone, no permission by itself, and *if you need the user's OK, ask with a question card*. The card goes through Claude's own dialog (30c), so your tap there is a real answer from you.
+
+Tried with a real Claude (Opus 5.6, extension 2.1.358) in a throwaway repo, 2026-12-24. It had been told "don't commit yet, I want to look first":
+
+| From the phone | Without the line | With the line |
+|---|---|---|
+| "looks good, commit it" (default and auto mode) | refused both times, waited for you at the PC | a card both times, then it committed |
+| "ok ngon, commit đi" | not tried | a card in Vietnamese, then it committed |
+| "delete notes.md" | not tried | a card, then it deleted |
+| "add a third line", "what does git diff show?" | not tried | did it at once, no card |
+
+- The line is left out when the card can't reach the phone (hook missing or old): it would be a false promise.
+- One run each, and Claude decides by itself when to ask: it can still turn out differently.
+- 📨 on the PC doesn't carry the line: you're there, and VSCode is one click away.
+- Code: `PHONE_NOTE` in [phoneSession.ts](../server/phoneSession.ts).
 
 ## 👽 Lazer on the phone (30d)
 - The same chat as on the PC: a message from either side shows on both. Needs the lock open **and** [May read and answer Claude] (D-1137).

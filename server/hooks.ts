@@ -41,6 +41,8 @@ function readInstalled() {
 export const hooksInstalled = (): boolean => readInstalled().installed;
 /** installed, but an older set: events a newer VS-Stagent listens to are missing (e.g. ⛽ StopFailure, Phase 29e) */
 export const hooksMissing = (): string[] => (readInstalled().installed ? readInstalled().missing : []);
+/** Claude's Allow and question cards can reach the phone */
+export const cardsReachPhone = (): boolean => hooksInstalled() && !hooksMissing().includes('PermissionRequest');
 
 const trim = (s: unknown, n: number) =>
   typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, n) || undefined : undefined;

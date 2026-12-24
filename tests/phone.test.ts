@@ -150,6 +150,19 @@ test('📨 your words reach Claude once, every letter whole', async () => {
   assert.equal((await answer(FOX, '   ', 'message-002')).body.ok, false);
 });
 
+test('📨 with the card hook installed, your words say how Claude gets your OK; they never claim to be it', async () => {
+  const settings = path.join(server.claudeDir, 'settings.json');
+  const before = fox.inbox().length;
+  fs.writeFileSync(settings, JSON.stringify({ hooks: { PermissionRequest: [{ hooks: [{ type: 'http', url: `http://127.0.0.1:${server.port}/hook` }] }] } }));
+  const longest = 'x'.repeat(20_000); // the note doesn't eat into your 20,000 characters
+  assert.ok((await answer(FOX, longest, 'message-note')).body.ok);
+  await until('it arrives', () => fox.inbox().length > before);
+  const message = fox.inbox().at(-1)!;
+  assert.ok(message.startsWith(`${longest}\n\n(📱 Typed by the user on their phone`));
+  assert.match(message, /gives no permission by itself.*AskUserQuestion/);
+  fs.rmSync(settings);
+});
+
 /** Claude asks our hook, and waits: `answer` is what it gets back */
 const claudeAsks = (tool_name: string, tool_input: object, session_id = FOX) => {
   fox.setStatus('waiting');

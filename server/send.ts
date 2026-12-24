@@ -45,7 +45,8 @@ function inboxOf(sessionId: string): Inbox | { error: string; closed?: boolean }
   return { error: "That session isn't running right now. Use 💬 Prefill: it reopens the session with your text.", closed: true };
 }
 
-export function sendToSession(sessionId: string, text: string): Promise<{ ok: boolean; message: string; closed?: boolean }> {
+/** `note`: a line of ours after your words; it doesn't count for the length limit */
+export function sendToSession(sessionId: string, text: string, note = ''): Promise<{ ok: boolean; message: string; closed?: boolean }> {
   const body = text.trim();
   if (!body) return Promise.resolve({ ok: false, message: 'Nothing to send.' });
   if (body.length > 20_000) return Promise.resolve({ ok: false, message: 'Too long (max 20,000 characters).' });
@@ -55,7 +56,7 @@ export function sendToSession(sessionId: string, text: string): Promise<{ ok: bo
     let done = false;
     const finish = (ok: boolean, message: string) => (done ? undefined : ((done = true), resolve({ ok, message })));
     const c = net.connect(inbox.pipe, () => {
-      const lines = [{ type: 'auth', token: inbox.token }, { type: 'user', message: { role: 'user', content: body }, from_name: 'VS-Stagent' }];
+      const lines = [{ type: 'auth', token: inbox.token }, { type: 'user', message: { role: 'user', content: note ? `${body}\n\n${note}` : body }, from_name: 'VS-Stagent' }];
       c.end(lines.map((l) => JSON.stringify(l)).join('\n') + '\n', () => finish(true, 'sent'));
     });
     c.setTimeout(5_000, () => (c.destroy(), finish(false, "The session didn't answer in time.")));

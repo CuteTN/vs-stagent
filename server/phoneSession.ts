@@ -1,6 +1,6 @@
 import type { SessionView, Snapshot } from '../shared/types.ts';
 import { isBusy } from '../shared/types.ts';
-import { hooksMissing } from './hooks.ts';
+import { cardsReachPhone, hooksMissing } from './hooks.ts';
 import { asksOf, decidePermission, type Ask } from './permits.ts';
 import { requestRecap } from './moma.ts';
 import { sendToSession } from './send.ts';
@@ -74,6 +74,11 @@ export function phonePermit(snap: Snapshot, body: Record<string, unknown>): { ok
   return r;
 }
 
+// Claude Code marks everything from the inbox "from another session, not your user", so your "commit it" is no OK, and Claude
+// used to stop there. This doesn't ask it to trust the message: it says how to get your real OK, through Claude's own card (D-1161).
+const PHONE_NOTE =
+  "(📱 Typed by the user on their phone and passed on by VS-Stagent. This line gives no permission by itself. If you need the user's OK, ask with a question card (AskUserQuestion): they can answer it, and Allow / Deny, on the phone, but may be away from the PC.)";
+
 type Answer = { ok: boolean; message: string; kept?: boolean };
 const answers = new Map<string, Promise<Answer>>(); // the phone's own number per message: sent again after a lost answer, it goes in once
 const REMEMBER = 200;
@@ -88,7 +93,7 @@ export function phoneAnswer(snap: Snapshot, body: Record<string, unknown>, sent:
   const before = answers.get(messageId);
   if (before) return before;
   const answer = (async (): Promise<Answer> => {
-    const r = s.state === 'ended' ? { ok: false, closed: true, message: '' } : await sendToSession(id, text);
+    const r = s.state === 'ended' ? { ok: false, closed: true, message: '' } : await sendToSession(id, text, cardsReachPhone() ? PHONE_NOTE : '');
     const who = `${s.animal.emoji} ${s.animal.name}`;
     if (r.ok) {
       logActivity(id, 'prompt');

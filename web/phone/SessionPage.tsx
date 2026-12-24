@@ -193,7 +193,9 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onSt
                 )}
               </p>
             )}
-            <p className="muted small">Claude sees this as a message from VS-Stagent. For a commit or a delete it may still wait for your OK on the PC.</p>
+            <p className="muted small">
+              Claude sees this as a message from VS-Stagent. {detail.oldHooks ? 'For a commit or a delete it may still wait for your OK on the PC.' : 'Before a commit or a delete it may want your OK first: the question comes up as a card on this page.'}
+            </p>
             <textarea className="field" rows={4} aria-label="Your answer" placeholder="Write to Claude" value={text} maxLength={20_000} onChange={(e) => setText(e.target.value)} />
             <button className="big send" disabled={busy || !text.trim()} onClick={send}>
               {busy ? 'Sending…' : detail.closed ? '💬 Keep it on the PC' : '📨 Send'}
