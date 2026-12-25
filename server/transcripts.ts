@@ -17,8 +17,6 @@ export interface TranscriptInfo {
   lastUserAt?: number;
   lastActivityAt?: number;
   gitBranch?: string;
-  /** background jobs Claude started (Bash run_in_background…) with no "finished" notification yet: id → started at */
-  bgJobs?: Record<string, number>;
   /** 🌀 spinning (D-639), from the tail only: failed tool calls (key = same call or same error), last file change, tokens per reply */
   spin?: SpinTrace;
 }
@@ -114,7 +112,6 @@ function collect(info: TranscriptInfo, lines: any[]): void {
       info.lastUserAt = t ?? info.lastUserAt;
       info.lastPrompt = promptText(l) ?? info.lastPrompt;
     }
-    trackBackground(info, l, t);
     if (t) trackSpin(info, l, t);
   }
   if (info.spin) delete (info.spin as any).calls, delete (info.spin as any).seen; // only needed while reading
@@ -151,18 +148,6 @@ function trackSpin(info: TranscriptInfo, l: any, t: number): void {
     s.fails.push({ at: t, call: call?.call ?? '?', err: text.replace(/\d+/g, '#').replace(/\s+/g, ' ').trim().slice(0, 160) });
     if (s.fails.length > 60) s.fails.shift();
   }
-}
-
-/** A job starts with `toolUseResult.backgroundTaskId` and ends with a `<task-notification>` naming its `<task-id>`. */
-function trackBackground(info: TranscriptInfo, l: any, t: number | undefined): void {
-  const started = l.toolUseResult?.backgroundTaskId;
-  if (typeof started === 'string') (info.bgJobs ??= {})[started] = t ?? Date.now();
-  if (!info.bgJobs) return;
-  const stopped = l.toolUseResult?.task_id ?? l.toolUseResult?.shell_id; // TaskStop / KillShell: no notification follows
-  if (typeof stopped === 'string') delete info.bgJobs[stopped];
-  const text = typeof l.content === 'string' ? l.content : typeof l.message?.content === 'string' ? l.message.content : l.attachment?.prompt;
-  if (typeof text !== 'string' || !text.includes('<task-notification>')) return;
-  for (const m of text.matchAll(/<task-id>([\w-]+)<\/task-id>/g)) delete info.bgJobs[m[1]];
 }
 
 function assistantText(l: any): string | undefined {

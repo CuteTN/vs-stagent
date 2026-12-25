@@ -1194,3 +1194,6 @@
 | D-1179 | 🧩 **📝 Tasks aren't in the side bar**, only sessions. Two lists, [Waiting] and [Running] | 🟡 | a task has no tab to go to, 2026-12-25 |
 | D-1180 | 🧩 **You install, update and remove it in ⚙ Settings → 🧩 VS Code**, never by itself and not from the Marketplace. The .vsix is built with the page, no new package in the app | 🟡 | 2026-12-25 |
 | D-1181 | 🧩 **When VS-Stagent is off, the side bar says so, with a button that starts it** | 🟡 | 2026-12-25 |
+| D-1182 | 🩹 ⏳ **A session's background jobs are followed through its whole transcript** (`server/backgroundJobs.ts`), not the last 512 KB: read once when the session is first seen, then only what's new | ✅ | You: a session waiting on a job, you say one more thing, and after the answer it showed 🟢 done and buzzed the phone. One line can weigh megabytes, so the job's start fell out of the part that was read, 2026-12-25 |
+| D-1183 | ⏳ **Agents that run in the background count as background jobs too**, also one that got a new message | 🟡 | same false "done", 2026-12-25 |
+| D-1184 | ⏳ **A job just ended: the session stays ⏳ for up to 5 s**, until Claude wakes up on it | 🟡 | Claude needs up to ~3 s; in between it showed "done" for a moment, enough for a buzz, 2026-12-25 |

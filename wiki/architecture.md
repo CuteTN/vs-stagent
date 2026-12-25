@@ -71,7 +71,7 @@ Session {
 | 🟢 `done` | `Stop` hook / busy→idle, not seen since | soft badge |
 | ⛽ capped | `StopFailure` hook with `rate_limit`: a flag on the session (shows as **⛽ Capped · resets …** instead of 🟢 Done) until it moves again (Phase 29e, [limits.md](limits.md)) | soft badge; one phone note when away |
 | 🔵 `working` | status `busy` | quiet |
-| ⏳ `background` | status `idle`, but a background job Claude started has no "finished" notification yet (D-150) | quiet |
+| ⏳ `background` | status `idle`, but a background job or agent Claude started has no "finished" notification yet, or it just ended and Claude is waking up (D-150, D-1182…D-1184) | quiet |
 | ⚪ `idle` | idle, already seen | quiet |
 | ⚫ `ended` | pid gone, transcript remains | in "ended" list |
 | 📦 `archived` | you archived it (with reason) | hidden; auto-unarchive if it becomes active again |

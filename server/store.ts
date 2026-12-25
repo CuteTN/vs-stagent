@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { DEFAULT_PRIORITY, isBusy, type Animal, type SessionState, type SessionView, type Snapshot } from '../shared/types.ts';
 import { readAgents } from './agents.ts';
+import { readBackgroundJobs, type BackgroundJobs } from './backgroundJobs.ts';
 import { emit } from './events.ts';
 import { isOwnAgent } from './ownAgents.ts';
 import { legacyHash, pickAnimal, repickAnimal } from './animals.ts';
@@ -129,18 +130,24 @@ function trackStatus(m: SessionMeta, l: LiveSession): void {
 const BG_MAX_AGE = 6 * 3600_000; // a job "running" longer than this is probably lost — stop trusting it
 
 /** Background jobs still running in this live session (started after the session's process did — a restart kills them). */
-function runningJobs(l: LiveSession | undefined, t: TranscriptInfo | undefined): number {
-  if (!l || !t?.bgJobs) return 0;
+function runningJobs(l: LiveSession | undefined, jobs: BackgroundJobs | undefined): number {
+  if (!l || !jobs) return 0;
   const now = Date.now();
-  return Object.values(t.bgJobs).filter((at) => at >= (l.startedAt ?? 0) && now - at < BG_MAX_AGE).length;
+  return [...jobs.running.values()].filter((at) => at >= (l.startedAt ?? 0) && now - at < BG_MAX_AGE).length;
 }
 
-function stateOf(m: SessionMeta | undefined, l: LiveSession | undefined, t: TranscriptInfo | undefined): [SessionState, number | undefined] {
+const WAKE_MS = 5_000; // a job just ended: Claude needs up to ~3 s to wake up on it
+
+/** the job's end is written, Claude isn't busy yet: still the same wait, not "done" for a moment (D-1184) */
+const wakingUp = (l: LiveSession, jobs: BackgroundJobs | undefined): boolean =>
+  !!jobs?.lastEndedAt && jobs.lastEndedAt > (l.statusUpdatedAt ?? 0) && Date.now() - jobs.lastEndedAt < WAKE_MS;
+
+function stateOf(m: SessionMeta | undefined, l: LiveSession | undefined, t: TranscriptInfo | undefined, jobs: BackgroundJobs | undefined): [SessionState, number | undefined] {
   if (!l) return ['ended', t?.lastActivityAt];
   if (m?.needsYou && m.needsYou.at > (t?.lastUserAt ?? 0)) return ['needs-you', m.needsYou.at];
   if (l.status === 'busy') return ['working', l.statusUpdatedAt];
-  // Claude ended its turn but a background job (tests, a build…) will wake it when it finishes
-  if (runningJobs(l, t)) return ['background', l.statusUpdatedAt];
+  // Claude ended its turn but a background job (tests, a build, an agent…) will wake it when it finishes
+  if (runningJobs(l, jobs) || wakingUp(l, jobs)) return ['background', l.statusUpdatedAt];
   if (m?.doneAt && m.doneAt > (m.lastLookedAt ?? 0)) return ['done', m.doneAt];
   return ['idle', l.statusUpdatedAt];
 }
@@ -164,6 +171,7 @@ export async function rebuild(): Promise<Snapshot> {
   files = new Map(transcripts.map((t) => [t.sessionId, t.file]));
   firstPrompts = new Map(transcripts.flatMap((t) => (t.firstUserAt ? [[t.sessionId, t.firstUserAt] as const] : [])));
   const liveById = (liveNow = new Map(live.map((l) => [l.sessionId, l])));
+  const jobsByFile = await readBackgroundJobs(transcripts.filter((t) => liveById.has(t.sessionId)).map((t) => t.file));
 
   // oldest live session keeps its animal on a clash
   assignAnimals([...live].sort((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0)).map((l) => l.sessionId));
@@ -195,7 +203,8 @@ export async function rebuild(): Promise<Snapshot> {
     }
 
     const cwd = l?.cwd ?? t?.cwd ?? '';
-    const [st, since] = stateOf(m, l, t);
+    const jobs = t && jobsByFile.get(t.file);
+    const [st, since] = stateOf(m, l, t, jobs);
     // a live session counts from your first prompt to its last activity — to "now" while Claude works or waits on you
     if (t?.firstUserAt && !m?.archived) stretches.push([t.firstUserAt, l && (isBusy(st) || st === 'needs-you') ? 'now' : (t.lastActivityAt ?? t.firstUserAt)]);
     if (l && cwd) {
@@ -218,7 +227,7 @@ export async function rebuild(): Promise<Snapshot> {
       spinning: l && st === 'working' ? spinningOf(t?.spin, true, t?.lastUserAt ?? 0) : undefined,
       worklogs: state.worklogs?.[id], // 🪵 D-764
       redoxRun: runLabel(id), // ▶️ D-903
-      bgJobs: st === 'background' ? runningJobs(l, t) : undefined,
+      bgJobs: st === 'background' ? runningJobs(l, jobs) || 1 : undefined,
       animal: animalOf(id),
       windowOpen: !!windowFolderFor(cwd, windows),
       priority: m?.priority ?? DEFAULT_PRIORITY,
