@@ -1185,3 +1185,12 @@
 | D-1170 | 📱 📄 **The red and green compares with the last commit**; when all is committed, it's Claude's own edits in this session, one by one | 🟡 | how D-1156 is done, 2026-12-25 |
 | D-1171 | 📱 📄 **Two new packages**: highlight.js (colours) and pdfjs-dist (PDF pages). They load only when you open such a file | 🟡 | a phone's browser can't show a PDF inside a page by itself, 2026-12-25 |
 | D-1172 | 📱 📄 **Files opened on the phone load nothing from the internet**: pictures in markdown and HTML that live elsewhere show as a name or stay empty | 🟡 | opening a file shouldn't tell anyone you did, 2026-12-25 |
+| D-1173 | 🧩 **VS Code extension: your Queue lives in VS Code's side bar**; a click switches to that session, also in another window. Not a pop-up list | ✅ | Q-MG1: "mình đang tưởng tượng có queue ở sidebar" |
+| D-1174 | 🧩 **Nothing from VS-Stagent in the bar at the bottom of VS Code**, and no "next one that needs me" key | ✅ | Q-MG2 → c |
+| D-1175 | 🧩 **The side bar shows the same sessions in the same order as the Queue**; ended ones show up only when you type their name | ✅ | Q-MG3 → a |
+| D-1176 | 🧩 **The web page opens as a normal tab in VS Code's built-in browser** | ✅ | Q-MG4 → a |
+| D-1177 | 🧩 **Each VS Code window opens a session's tab by itself**, with the command Claude's own session list uses. If that fails or the window doesn't answer in 5 s: today's way (D-08) | 🟡 | nothing depends on which window is in front, so no wrong window and no second copy; the command isn't documented, so the old way stays, 2026-12-25 |
+| D-1178 | 🧩 **The page's own [Jump] takes the same road when a VS Code window is in front** (the page is open inside VS Code). With a message to fill in, or from your normal browser: today's way | 🟡 | 2026-12-25 |
+| D-1179 | 🧩 **📝 Tasks aren't in the side bar**, only sessions. Two lists, [Waiting] and [Running] | 🟡 | a task has no tab to go to, 2026-12-25 |
+| D-1180 | 🧩 **You install, update and remove it in ⚙ Settings → 🧩 VS Code**, never by itself and not from the Marketplace. The .vsix is built with the page, no new package in the app | 🟡 | 2026-12-25 |
+| D-1181 | 🧩 **When VS-Stagent is off, the side bar says so, with a button that starts it** | 🟡 | 2026-12-25 |

@@ -10,6 +10,12 @@ import { cliFor, editionFor, EDITIONS } from './vscode.ts';
 const SCRIPT = path.join(REPO_DIR, 'server', 'focus-and-open.ps1');
 const UUID = /^[0-9a-f-]{36}$/i;
 
+/** you're looking at it now → "done" becomes seen */
+export function lookedAt(sessionId: string): void {
+  meta(sessionId).lastLookedAt = Date.now();
+  saveState();
+}
+
 /** Focus the session's window, then reveal/resume its tab. `prompt` pre-fills the input box (you press Enter). */
 export function jump(sessionId: string, opts: { force?: boolean; prompt?: string } = {}): Promise<JumpResult> {
   const session = getSnapshot().sessions.find((s) => s.id === sessionId);
@@ -29,8 +35,7 @@ export function jump(sessionId: string, opts: { force?: boolean; prompt?: string
     execFile('powershell.exe', args, { timeout: 20_000, windowsHide: true }, (err, stdout, stderr) => {
       const out = stdout.trim().split(/\s+/).pop();
       if (out === 'opened') {
-        meta(sessionId).lastLookedAt = Date.now(); // you're looking at it now → "done" becomes seen
-        saveState();
+        lookedAt(sessionId);
         resolve({ ok: true, status: 'opened' });
       } else if (out === 'window-not-confirmed')
         resolve({ ok: false, status: 'window-not-confirmed', message: `Couldn't confirm the "${path.basename(folder)}" window came to the front.` });

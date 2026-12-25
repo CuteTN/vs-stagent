@@ -16,10 +16,10 @@ require('node:net').createServer((socket) => {
 }).listen(pipe, () => fs.writeFileSync(log, ''));
 `;
 
-export async function standInSession(server: TestServer, sessionId: string, title: string, replies: string[]) {
+export async function standInSession(server: TestServer, sessionId: string, title: string, replies: string[], folder = 'project') {
   const exe = path.join(server.dir, 'claude.exe');
   if (!fs.existsSync(exe)) fs.copyFileSync(process.execPath, exe);
-  const cwd = path.join(server.dir, 'project');
+  const cwd = path.join(server.dir, folder);
   const log = path.join(server.dir, `${sessionId}.inbox`);
   const token = crypto.randomBytes(16).toString('hex');
   const pipe = `\\\\.\\pipe\\cc-msg-${crypto.randomBytes(16).toString('hex')}`;

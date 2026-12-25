@@ -1,0 +1,33 @@
+{
+  "name": "vs-stagent",
+  "publisher": "cutetn",
+  "displayName": "VS-Stagent",
+  "description": "Your Queue of Claude Code sessions in the side bar. Needs VS-Stagent running on this PC.",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "engines": { "vscode": "^1.94.0" },
+  "extensionKind": ["ui"],
+  "main": "./extension.cjs",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [{ "id": "vs-stagent", "title": "VS-Stagent", "icon": "icon.svg" }]
+    },
+    "views": {
+      "vs-stagent": [{ "type": "webview", "id": "vsStagent.queue", "name": "Queue", "icon": "icon.svg" }]
+    },
+    "commands": [
+      { "command": "vsStagent.openPage", "title": "Open the page", "category": "VS-Stagent", "icon": "$(globe)" }
+    ],
+    "menus": {
+      "view/title": [{ "command": "vsStagent.openPage", "when": "view == vsStagent.queue", "group": "navigation" }]
+    },
+    "configuration": {
+      "title": "VS-Stagent",
+      "properties": {
+        "vsStagent.port": { "type": "number", "default": 4777, "scope": "machine", "description": "The port VS-Stagent runs on. Reload the window after a change." }
+      }
+    }
+  }
+}

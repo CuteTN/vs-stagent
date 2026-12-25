@@ -68,7 +68,7 @@ git pull
 
 ## Uninstall
 
-First untick ⚙ Settings → 🖥️ Start with Windows, if you had it on.
+First untick ⚙ Settings → 🖥️ Start with Windows, if you had it on, and click Remove in ⚙ Settings → 🧩 VS Code, if you installed the extension.
 
 ```bash
 node scripts/install-hooks.mjs --uninstall   # removes only VS-Stagent's hooks (backup made first)
@@ -99,6 +99,7 @@ One registry key may stay behind, harmless: the name and icon of the daily hello
 | VSCode's `state.vscdb` (Claude's archive list; **read-only** copy in memory) | `~/.claude/settings.json`, only when **you** run the hook installer |
 | | `VS-Stagent.exe` in the app folder: built from `launcher/VS-Stagent.cs` by the C# compiler that comes with Windows, at the first start |
 | | One value in your own Windows startup list (registry, `HKCU\…\Run`), only while ⚙ → 🖥️ Start with Windows is ticked |
+| | The VS-Stagent extension in VS Code, only when **you** click Install in ⚙ → 🧩 VS Code |
 | | The app's name + icon for its daily hello notification (registry, `HKCU\Software\Classes\AppUserModelId\VS-Stagent`) |
 | | `%LOCALAPPDATA%\VS-Stagent\lazer\` (👽 Lazer's folder) + its chats in `~/.claude/projects/` |
 | | A session's transcript gets one name line, only when **you** press 🦊 Face on tab |

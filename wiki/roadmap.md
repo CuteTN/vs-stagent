@@ -505,9 +505,16 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 ## Phase 33 — 📱 the phone app, round 2: see files + be trusted — built 2026-12-25 (D-1152…D-1172)
 - [x] 33a 🤝 checked with a real Claude: a yes on its question card counts as yours ([phone.md](phone.md#being-trusted-33a-33b))
 - [x] 33b 🤝 the line in your phone messages that sends Claude to its question card. Tried from the real phone, 2026-12-25: the card came, the tap counted
-- [x] 33c 📄 the door for files on the server: only the sessions' project folders + 👽 Lazer's, secrets shut, links that lead out of the folder refused, the switch's new words ([phone.md](phone.md#the-door-for-files-33c)). Nothing to see in the app yet
+- [x] 33c 📄 the door for files on the server: only the sessions' project folders + 👽 Lazer's, secrets shut, links that lead out of the folder refused, the switch's new words ([phone.md](phone.md#the-door-for-files-33c))
 - [x] 💬 see what you sent from the phone, and whether Claude read it (D-1165…D-1168). Your test: send one while Claude is working, watch ⏳ turn into ✓
 - [x] 33d 📄 the viewer: code, markdown, images · tap a file name in a reply, changed files
 - [x] 33e 📄 video, music, PDF (sent piece by piece) · CSV as a table, HTML with its scripts off · folders + find by name
 - [x] 33f 📄 the diff, asking about lines · 📖 Guide (its own part, 📄 Files on the phone) + 3 quizzes (110–112, unverified)
 - [ ] 🧪 You: on the real phone, open a file from a reply, zoom a picture, play a video, ask about a line
+
+## Phase 34 — 🧩 a VS Code extension: switch sessions without the page (D-1173…D-1181, spec: [vscode-extension.md](vscode-extension.md)) — built 2026-12-25, tried by the user in the real VS Code ✅
+- [x] 34a 🔬 the unsure parts in a real VS Code: tried by the user 2026-12-25, works ✅
+- [x] 34b the extension + the Queue in the side bar, in one window and across windows
+- [x] 34c the page as a tab inside VS Code · the page's own jump goes through the extension
+- [x] 34d ⚙ → 🧩 VS Code: install, update, remove · `tests/vscode.test.ts` (pretend windows) · 📖 Guide part + 2 quizzes (113, 114, unverified)
+- [x] 🧪 You: restart VS-Stagent, ⚙ → 🧩 VS Code → Install, then the four checks in [vscode-extension.md](vscode-extension.md#try-it-34a)

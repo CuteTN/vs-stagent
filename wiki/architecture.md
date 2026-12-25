@@ -44,7 +44,7 @@ endpoints, an SSE stream, and a hook endpoint. `start-vs-stagent.sh` starts it. 
 | **Moma runner** | Builds a JSON snapshot, runs `claude -p`, parses JSON back. See [moma.md](moma.md). |
 | **React page** | 📋 Queue · ⚖️ Quorum (Moma, her crew, sessions → agents, tasks → steps) · 👽 Lazer. Live via SSE. Keyboard first. |
 | **Global assets** | `~/.claude/agents/stagent-moma.md` (+ recap agent) and the hook entries in `~/.claude/settings.json`. Source lives in this repo; an install script copies them (with a backup of settings.json). |
-| **Companion VSCode extension (Phase 4)** | Tiny extension in every window. Connects to VS-Stagent over localhost. Does what only code *inside* VSCode can: rename a session tab ("🦊 Fox · api"). Optional — everything else works without it. |
+| **Companion VSCode extension (Phase 4)** | Tiny extension in every window. Connects to VS-Stagent over localhost. Does what only code *inside* VSCode can: rename a session tab ("🦊 Fox · api"). Optional — everything else works without it. **Built differently in Phase 34**: the Queue in the side bar, see [vscode-extension.md](vscode-extension.md). |
 | **Plugins (optional, later)** | Project-specific enrichers. Off by default. |
 
 ## Session model (draft)

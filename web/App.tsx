@@ -36,7 +36,7 @@ import { LooseCards } from './Loose.tsx';
 import { DayBar } from './DayBar.tsx';
 import { TrickSection } from './Trick.tsx';
 import { FeelChip, feelButtons } from './Feel.tsx';
-import { sandwich } from '../shared/sandwich.ts';
+import { endedSessions, needsYou, prioOf, rankQueue, recency, recentOf, runningSessions, scoreOf, sessionEntry, taskEntry, type Entry } from '../shared/queueOrder.ts';
 import type { Tag } from '../shared/tags.ts';
 import { CAP_WORD, capLine, resetWords } from '../shared/capped.ts';
 import FAVICON from '../assets/vs-stagent-small.svg?raw'; // 🦊 the browser tab's icon
@@ -51,41 +51,20 @@ const STATE = {
   ended: { icon: '⚫', word: 'Ended' },
 } as const;
 
-const recency = (s: SessionView) => s.lastUserAt ?? s.stateSince ?? 0;
 const tint = (s: SessionView) => ({ '--c': s.animal.color, viewTransitionName: `s-${s.id}` }) as CSSProperties;
 /** Moma's score when fresh, else the rule score (D-56). */
 const eff = (s: SessionView) => s.moma?.score ?? s.score;
 /** "Alt+D", "Shift+Y", "J", "Space", "ArrowDown": how a handled shortcut is named in its 📣 fact */
 const keyName = (e: KeyboardEvent) => `${e.altKey ? 'Alt+' : ''}${e.shiftKey && /^[a-z]$/i.test(e.key) ? 'Shift+' : ''}${e.key === ' ' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : e.key}`;
 
-/** One queue item: a Claude session (animal) or a personal task (📝). */
-type Entry = { kind: 'session'; id: string; s: SessionView } | { kind: 'task'; id: string; t: TaskView };
-const S = (s: SessionView): Entry => ({ kind: 'session', id: s.id, s });
-const T = (t: TaskView): Entry => ({ kind: 'task', id: t.id, t });
+const S = sessionEntry;
+const T = taskEntry;
 /** 🧱 the colour of the Queue tab's card count = its most important card: the clock (💤 🎗️) › waiting on you (🚧 📍) › the rest */
 const cardTone = (list: Suggestion[]) => (list.some((x) => x.nudge === 'bedtime' || x.nudge === 'reminder') ? 'warn' : list.some((x) => x.blockStep || x.checkpoint) ? 'info' : 'calm');
 /** 🚧 the Blocked group's order: time blockers by when they clear, the rest after (by age) */
 const blockAt = (t: TaskView) => (t.blocked?.blocker.kind === 'time' ? t.blocked.blocker.at : 9e15 + t.createdAt);
-const prioOf = (e: Entry) => (e.kind === 'session' ? e.s.priority : e.t.priority);
-const scoreOf = (e: Entry) => (e.kind === 'session' ? eff(e.s) : (e.t.moma?.score ?? e.t.score));
-const recentOf = (e: Entry) => (e.kind === 'session' ? recency(e.s) : e.t.touchedAt);
-const needsYou = (e: Entry) => e.kind === 'session' && e.s.state === 'needs-you';
 /** 🏝️ Claude finished and only offered something unrelated: nothing waits on you, ranks like idle (D-441, D-471) */
 const islandOf = (s: SessionView) => (s.state === 'done' || s.state === 'idle') && s.recap?.doneness === 'nothing-for-you' && !s.recap.old;
-
-/** 🥪 your tap, and 🎨 Muse's vote: her interest guess when there's no 😍 to use (D-785) */
-const feelOf = (e: Entry) => (e.kind === 'session' ? e.s.feel : e.t.feel);
-const museOf = (e: Entry) => (e.kind === 'session' ? e.s.moma : e.t.moma)?.votes.find((v) => v.mind === 'muse')?.score;
-
-/** wiki/moma.md → Ranking: needs-you on top → your priority → score → recency. Sessions and tasks together. */
-function rank(a: Entry, b: Entry): number {
-  const ny = Number(needsYou(b)) - Number(needsYou(a));
-  if (ny) return ny;
-  if (a.kind === 'session' && b.kind === 'session' && needsYou(a)) return (a.s.stateSince ?? 0) - (b.s.stateSince ?? 0); // longest waiting first
-  return prioOf(b) - prioOf(a) || scoreOf(b) - scoreOf(a) || recentOf(b) - recentOf(a);
-}
-
-
 
 /** Live snapshot. Changes morph into place (View Transitions) — cards slide to their new spot instead of jumping. */
 function useSnapshot(): [Snapshot | null, LazerState | null, RetroxState | null] {
@@ -380,20 +359,9 @@ export function App() {
     const openTasks = tasks.filter((t) => !t.archived && t.state !== 'done');
     // 🚧 blocked = out of NOW / the ranking, in its own group at the bottom: not greyed, not folded (D-421)
     // shownBlocked, not t.blocked: a card whose steps you're editing stays put until you fold them (🚧 hold, Tasks.tsx)
-    // 🥪 after the ranking: each 😖 item sits between two liked ones (D-774, D-785); waiting-on-you items never move
-    const sw = sandwich([...active.filter((s) => !isBusy(s.state) && s.state !== 'ended').map(S), ...openTasks.filter((t) => !shownBlocked(t)).map(T)].sort(rank), feelOf, museOf, needsYou);
-    const ranked = sw.list;
+    const [top, ...rest] = rankQueue(sessions, tasks, nowRef.current, shownBlocked);
     const blocked = openTasks.filter(shownBlocked).sort((a, b) => blockAt(a) - blockAt(b)).map(T);
 
-    // D-83 calm queue: NOW only changes if beaten by ≥ 10 points, or by something that needs you
-    // …or when it's the 😖 item the sandwich just moved down: holding it on top would undo your tap
-    let top = ranked[0];
-    const prev = ranked.find((e) => e.id === nowRef.current);
-    if (top && prev && top.id !== prev.id) {
-      const urgent = needsYou(top) && !needsYou(prev);
-      if (!urgent && !sw.moved.has(prev.id) && prioOf(top) === prioOf(prev) && scoreOf(top) < scoreOf(prev) + 10) top = prev;
-    }
-    const rest = ranked.filter((e) => e !== top);
     const hit = (...vs: (string | undefined)[]) => vs.some((v) => v?.toLowerCase().includes(q));
     const results: Entry[] = q
       ? [
@@ -407,8 +375,8 @@ export function App() {
       upNext: rest.slice(0, 5),
       quiet: rest.slice(5),
       blocked,
-      running: active.filter((s) => isBusy(s.state)).sort((a, b) => recency(b) - recency(a)),
-      ended: active.filter((s) => s.state === 'ended').sort((a, b) => (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0)).map(S),
+      running: runningSessions(sessions),
+      ended: endedSessions(sessions).map(S),
       doneToday: tasks.filter((t) => !t.archived && t.state === 'done' && (t.doneAt ?? 0) >= startOfDay).sort((a, b) => b.doneAt! - a.doneAt!).map(T),
       archived: [...sessions.filter((s) => s.archived).map(S), ...tasks.filter((t) => t.archived).map(T)].sort(
         (a, b) => (b.kind === 'session' ? b.s.archived! : b.t.archived!).at - (a.kind === 'session' ? a.s.archived! : a.t.archived!).at,

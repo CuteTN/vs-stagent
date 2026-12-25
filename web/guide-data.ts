@@ -499,6 +499,19 @@ export const GUIDE: GuideSection[] = [
     ],
   },
   {
+    id: 'vscode',
+    emoji: '🧩',
+    title: 'The Queue in VS Code',
+    tag: 'switch sessions without this page',
+    body: [
+      'A small extension puts your Queue in VS Code’s side bar, so you can switch to another Claude session without opening this page first.',
+      'To get it, click the [Install] button in the [🧩 VS Code] section in ⚙ Settings. Then click the fox icon in VS Code’s side bar. It’s optional: this page works the same without it.',
+      'The [Waiting] list has the same sessions in the same order as the Queue here; the [Running] list has the ones Claude is working on. Click a session to go to it. If it lives in another VS Code window, that window comes to the front.',
+      'Your 📝 tasks aren’t in that list, only sessions. Looking for a session that ended? Type a part of its name in the search box.',
+      'Want this page too? Click the globe icon above the list: it opens as a tab inside VS Code. An older VS Code opens your normal browser instead.',
+    ],
+  },
+  {
     id: 'pond',
     emoji: '🐠',
     title: 'The Pond',

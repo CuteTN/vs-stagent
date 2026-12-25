@@ -1,0 +1,21 @@
+/* VS Code's own colours, so it fits every theme */
+body { padding: 8px 10px 16px; font: var(--vscode-font-size) var(--vscode-font-family); color: var(--vscode-foreground); }
+[hidden] { display: none !important; }
+.search { box-sizing: border-box; width: 100%; padding: 5px 8px; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); border-radius: 4px; }
+.search::placeholder { color: var(--vscode-input-placeholderForeground); }
+h2 { margin: 14px 2px 6px; font-size: 11px; font-weight: 600; color: var(--vscode-descriptionForeground); }
+.card { display: flex; flex-direction: column; gap: 3px; width: 100%; margin: 0 0 6px; padding: 7px 9px; font: inherit; text-align: left; color: inherit; background: var(--vscode-list-inactiveSelectionBackground, transparent); border: 0; border-left: 3px solid var(--animal); border-radius: 4px; cursor: pointer; }
+.card:hover { background: var(--vscode-list-hoverBackground); }
+.search:focus, .card:focus-visible, .start:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.first .title { font-weight: 600; }
+.going { opacity: .6; }
+.line { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+.title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.small, .gist { font-size: .92em; color: var(--vscode-descriptionForeground); }
+.small { white-space: nowrap; }
+.folder { margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
+.gist { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.problem { color: var(--vscode-errorForeground); }
+.empty, .off { color: var(--vscode-descriptionForeground); }
+.start { width: 100%; padding: 6px 10px; font: inherit; color: var(--vscode-button-foreground); background: var(--vscode-button-background); border: 0; border-radius: 4px; cursor: pointer; }
+.start:hover { background: var(--vscode-button-hoverBackground); }

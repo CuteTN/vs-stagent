@@ -33,6 +33,7 @@ const ask = (route: string, body?: object, headers: Record<string, string> = {})
       { host: '127.0.0.1', port: server.port, path: route, method: body ? 'POST' : 'GET', headers: { host: HOST, origin: `https://${HOST}`, cookie: COOKIE, ...(body ? { 'content-type': 'application/json' } : {}), ...headers } },
       (res) => {
         let text = '';
+        res.setEncoding('utf8'); // a letter cut in two between chunks stays whole
         res.on('data', (chunk) => (text += chunk)).on('end', () => resolve({ status: res.statusCode!, body: text.startsWith('{') ? JSON.parse(text) : text }));
       },
     );

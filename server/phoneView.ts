@@ -17,7 +17,7 @@ import { pageSeen, userChose } from './moma.ts';
 const waitWhat = (state: string, needsYou?: string) => (state === 'done' ? 'finished' : /permission(?!.*AskUserQuestion)/i.test(needsYou ?? '') ? 'asks a permission' : 'asks you something');
 
 /** 📱 each live session's state, in the PC card's words (never Claude's own text, D-1086). Order: what wants you first */
-const STATES: Record<string, { icon: string; word: string; rank: number }> = {
+export const STATES: Record<string, { icon: string; word: string; rank: number }> = {
   'needs-you': { icon: '🔴', word: 'Needs you', rank: 0 },
   capped: { icon: '⛽', word: 'Capped', rank: 1 },
   done: { icon: '🟢', word: 'Done', rank: 2 },

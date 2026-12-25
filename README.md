@@ -29,6 +29,8 @@ No terminal? Double-click **`start-vs-stagent.cmd`** / **`stop-vs-stagent.cmd`**
 
 To have it start by itself when you sign in to Windows: ⚙ Settings → 🖥️ Start with Windows. It then shows an icon next to the clock (click = open, right-click = restart or stop) and says hello once a day.
 
+Your Queue inside VS Code: ⚙ Settings → 🧩 VS Code → Install. It puts your sessions in VS Code's side bar and can open the page as a tab there.
+
 Tests: `npm run build`, then `npm test` (its own folders and ports: never your data).
 
 Dev (hot-reload UI): run `npm run server` and `npm run dev:web` → http://127.0.0.1:4778
@@ -40,6 +42,7 @@ Dev (hot-reload UI): run `npm run server` and `npm run dev:web` → http://127.0
 | `server/` | tiny Node server: reads `~/.claude` (read-only), SSE, jump |
 | `server/focus-and-open.ps1` | focus the VSCode window, confirm it's in front, open the exact session tab |
 | `web/` | React page |
+| `vscode-extension/` | the Queue in VS Code's side bar (optional): `server/vscodeWindows.ts` is its side of the server |
 | `web/phone/` | the phone app (optional): `server/phone.ts` is its only way in |
 | `shared/types.ts` | types used by both |
 | `%LOCALAPPDATA%\VS-Stagent\` | Your data: queue, tasks, wins, settings, logs, 👽 Lazer's folder (outside the app folder, D-198) |

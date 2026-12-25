@@ -4,7 +4,8 @@ import http from 'node:http';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { handleHook } from './hooks.ts';
-import { jump } from './jump.ts';
+import { extensionView, setExtension } from './extensionInstall.ts';
+import { connectWindow, goToSession, isBrowser, vscodeBroadcast, windowSays } from './vscodeWindows.ts';
 import { editFocus } from './ledger.ts';
 import { openLocal, openTarget } from './open.ts';
 import { homeOf, uploadPath, type ChatWho } from './chatKit.ts';
@@ -91,6 +92,7 @@ function scheduleRebuild(delay = 400): void {
       sweepPermissions(liveSession); // 📱 answered on the PC → its card on the phone goes
       onSnapshot(view()); // Moma decides if that's worth a rescore (debounced); hidden items never wake her (D-239)
       broadcast();
+      vscodeBroadcast(view()); // 🧩 the side bar in VS Code (Phase 34)
       phoneBroadcast(); // 📱 the phone page's short view, if a phone has it open (29d)
       trayStep(view(), () => void quit()); // 👋 the icon next to the clock (Phase 31)
       notifyStep(view()); // 📱 what deserves a buzz, if you're away (D-1082); the lens view: hidden items never buzz (D-1087)
@@ -290,6 +292,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   if (req.method === 'GET' && url.pathname === '/api/stats') return sendJson(res, 200, statsView(url.searchParams.get('days'), getSnapshot())); // 📊
   if (req.method === 'GET' && url.pathname === '/api/setup') return sendJson(res, 200, setupView()); // 👋 first-start checklist
   if (req.method === 'GET' && url.pathname === '/api/startup') return sendJson(res, 200, await startupView()); // 🖥️ start with Windows + 💾 backups
+  if (req.method === 'GET' && url.pathname === '/api/extension') return sendJson(res, 200, extensionView()); // 🧩 ⚙ VS Code
   if (req.method === 'GET' && url.pathname === '/api/badges') return sendJson(res, 200, badgesView());
   if (req.method === 'GET' && url.pathname === '/api/claw/proofs') return sendJson(res, 200, readProofs()); // ✴️ what a real course may join (D-984)
   if (req.method === 'GET' && url.pathname === '/api/game') { const c = oldestCoin(); return sendJson(res, 200, { coins: FEATURES.freeCoins ? 1 : allWins().filter((w) => w.coin).length, free: FEATURES.freeCoins, aura: !FEATURES.freeCoins && !!c && !!withAura([c])[0].aura }); } // 🎮 aura: the next game's animal comes with ✨ (D-944)
@@ -336,6 +339,10 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   if (req.method === 'GET' && url.pathname === '/api/redox/run') return sendJson(res, 200, redoxRun(url.searchParams.get('id') ?? '')); // ▶️ D-917
   if (req.method === 'GET' && url.pathname === '/api/redox/suggest') return sendJson(res, 200, suggestProfiles(url.searchParams.get('id') ?? '')); // ♾️ D-590
   if (req.method === 'GET' && url.pathname === '/api/lazer/spots') return sendJson(res, 200, { spots: blindSpots(), hidden: state.settings.hideBlindSpots }); // 🧠 D-274 · 🙈 D-291
+
+  // 🧩 the VS Code extension: one open line per window (Phase 34). Never for a web page
+  if (url.pathname.startsWith('/api/vscode/') && isBrowser(req)) return sendJson(res, 403, { error: 'Only the VS Code extension can do that.' });
+  if (req.method === 'GET' && url.pathname === '/api/vscode/events') return connectWindow(req, res, url, view());
 
   if (url.pathname === '/api/events') {
     pageOpened(); // 👋
@@ -532,8 +539,10 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
 
     // 🔗 a local file or folder a chat names: VSCode for a file, Explorer for a folder (D-1111)
     if (url.pathname === '/api/chat/open') return sendJson(res, 200, await openLocal(String(body.href ?? '').slice(0, 2000), homeOf(body.who === 'retrox' ? 'retrox' : 'lazer')));
-    if (url.pathname === '/api/jump') {
-      const result = await jump(id, { force: body.force === true, prompt: typeof body.prompt === 'string' ? body.prompt : undefined });
+    if (url.pathname === '/api/vscode/window') return sendJson(res, 200, { ok: windowSays(body) });
+    if (url.pathname === '/api/jump' || url.pathname === '/api/vscode/switch') {
+      const fromKey = url.pathname === '/api/vscode/switch' ? String(body.windowKey ?? '') : undefined;
+      const result = await goToSession(getSnapshot(), id, { force: body.force === true, prompt: typeof body.prompt === 'string' ? body.prompt : undefined, fromKey });
       if (result.ok) (userChose(id), logActivity(id, 'jump'));
       if (result.ok && typeof body.prompt === 'string' && body.prompt.trim()) dropDrafts(id); // you wrote your own → the old draft is stale
       scheduleRebuild(50);
@@ -658,6 +667,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       scheduleRebuild(0); // 👋 the icon comes or goes with it
       return sendJson(res, 200, done);
     }
+    if (url.pathname === '/api/extension') return sendJson(res, 200, await setExtension(body.edition, body.on === true)); // 🧩 ⚙ VS Code
     if (url.pathname === '/api/health/seen') {
       healthSeen();
       scheduleRebuild(0);
