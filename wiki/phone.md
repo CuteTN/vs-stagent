@@ -16,7 +16,8 @@
 | 🔐 **Allow / Deny** | the tool, what it's for, and the **whole** command / file change; [Allow] asks once more, [Deny] doesn't. Never "always allow". The PC's own dialog stays open: whoever answers first wins |
 | ❓ **Claude's choice questions** | the same way in: the options as buttons, + your own words |
 | 👽 **Lazer tab** | his one chat with its whole history, as on the PC, also while a lens is on (D-1131); text in and out, his Allow and question cards. He brings nothing up by himself there; name an item, also a hidden one, and he works on it |
-| 🧰 **Misc tab** | 💟 break · 👻 ghost · 📬 brain dump · 🔔 notifications + 🩺 test |
+| ⏰ **Send later** | under your answer: when the limit resets, or a date and time. What waits shows as its own card with [📨 Send now] and [✕ Cancel] ([limits.md](limits.md#messages-for-later-phase-35)) |
+| 🧰 **Misc tab** | ⛽ how much of Claude's limits is used (D-1185) · 💟 break · 👻 ghost · 📬 brain dump · 🔔 notifications + 🩺 test |
 
 ## Who may do it
 
@@ -122,6 +123,7 @@ Three ways in, all on a session's page: **[🟩 Changed files]**, **[📂 Browse
 - He writes word by word, so the phone gets only the messages that changed, about 3 times a second, and only while his tab is open. The switch off, the lock or [Remove] closes that line at once.
 - Messages from the phone carry `📱 from their phone` in the line he gets anyway ("working on …"): short answers, and he brings up nothing by himself (D-1138). It never shows in your bubble.
 - His cards work like a session's: the whole command, [Allow] asks once more, never "always allow". ⏹ Stop, and [Undo] of a 🪵 log.
+- While he works, the chat ends with "👽 Lazer is thinking… 12 s". His connection is watched: silent for 50 s, or your words not in the chat after 4 s → a new one (D-1192). `/usage` is answered by VS-Stagent, not by him: Claude needs over a minute for it.
 - Only on the PC: attachments, the list after `@`, templates, model / mode, new chat (D-1139).
 - Code: [phoneLazer.ts](../server/phoneLazer.ts), [LazerPage.tsx](../web/phone/LazerPage.tsx); his rule is in [lazer-home/CLAUDE.md](../lazer-home/CLAUDE.md).
 

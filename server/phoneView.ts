@@ -1,4 +1,4 @@
-import type { CappedView, Snapshot } from '../shared/types.ts';
+import type { CappedView, Snapshot, UsageLimits } from '../shared/types.ts';
 import { cappedAct } from './capped.ts';
 import { live } from '../shared/settings.ts';
 import { blockerRef, lazerQueue } from './lazerApi.ts';
@@ -39,15 +39,21 @@ export interface PhoneView {
   waiting: { id: string; emoji: string; name: string; what: string; title: string; since: number }[];
   reminders: { id: string; title: string }[];
   capped: { id: string; emoji: string; name: string; title: string; c: CappedView }[]; // ⛽ stopped by the usage limit (Phase 29e)
-  sessions: { id: string; emoji: string; name: string; title: string; icon: string; word: string; since?: number }[]; // 📱 every live session + its state
+  sessions: { id: string; emoji: string; name: string; title: string; icon: string; word: string; since?: number; later?: number }[]; // 📱 every live session + its state; later = ⏰ when your next message goes in
   next: { id: string; kind: 'session' | 'task'; label: string; state: string; due?: string }[];
   tasks: PhoneTask[]; // 📝 every open task, in the Queue's order (Phase 30a)
   bank: number; // 💟 minutes you can take now
   brk: { until: number; min: number } | null;
   ghost: { start: number } | null;
   dump: number; // 📬 notes waiting to be sorted
+  usage?: UsageLimits; // ⛽ how much of Claude's limits is used (D-1185)
   at: number;
 }
+
+const later = (s: Snapshot['sessions'][number]) => {
+  const next = s.scheduled?.find((message) => !message.missed);
+  return next ? { later: next.at } : {};
+};
 
 export function phoneView(snap: Snapshot): PhoneView {
   const waiting = snap.sessions
@@ -62,7 +68,7 @@ export function phoneView(snap: Snapshot): PhoneView {
     .filter((s) => !s.archived && s.state !== 'ended')
     .map((s) => ({ s, st: STATES[s.capped ? 'capped' : s.state] ?? STATES.idle }))
     .sort((a, b) => a.st.rank - b.st.rank || (b.s.stateSince ?? 0) - (a.s.stateSince ?? 0))
-    .map(({ s, st }) => ({ id: s.id, emoji: s.animal.emoji, name: s.animal.name, title: s.title ?? s.folder, icon: st.icon, word: st.word, ...(s.stateSince ? { since: s.stateSince } : {}) }));
+    .map(({ s, st }) => ({ id: s.id, emoji: s.animal.emoji, name: s.animal.name, title: s.title ?? s.folder, icon: st.icon, word: st.word, ...(s.stateSince ? { since: s.stateSince } : {}), ...later(s) }));
   const waitIds = new Set([...waiting, ...capped].map((w) => w.id));
   const queue = lazerQueue(snap).items;
   const taskById = new Map(snap.tasks.map((t) => [t.id, t]));
@@ -97,6 +103,7 @@ export function phoneView(snap: Snapshot): PhoneView {
     brk: c.brk ? { until: c.brk.until, min: c.brk.min } : null,
     ghost: snap.ghost?.active ? { start: snap.ghost.active.start } : null,
     dump: snap.brainDump?.length ?? 0,
+    ...(snap.usage ? { usage: snap.usage } : {}),
     at: snap.generatedAt,
   };
 }

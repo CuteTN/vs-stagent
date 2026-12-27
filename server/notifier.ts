@@ -102,13 +102,17 @@ export function pendingNotes(snap: Snapshot, now = Date.now()): Note[] {
   const out: Note[] = [];
   for (const s of snap.sessions) {
     if (s.archived) continue;
+    for (const m of s.scheduled ?? []) {
+      // ⏰ your message for later couldn't go in (D-1190)
+      if (m.missed) out.push({ key: `late|${m.id}|${m.missedAt}`, tag: `late|${m.id}`, kind: 'summary', at: m.missedAt ?? now, title: `⏰ Not sent to ${s.animal.emoji} ${s.animal.name}`, body: `${m.missed === 'tab-closed' ? 'Its tab is closed on the PC' : m.missed}. · ${s.title ?? s.folder}`, item: s.id });
+    }
     const c = s.capped;
     if (c?.missed === 'tab-closed') {
       // ⛽ Auto continue couldn't go in: its tab is closed (D-1100). Only the PC can reopen it
       out.push({ key: `capmiss|${s.id}|${c.missedAt}`, tag: s.id, kind: 'capped', at: c.missedAt ?? now, title: `⛽ ${s.animal.emoji} ${s.animal.name} couldn’t continue`, body: `Its tab is closed. On the PC: 💬 Prefill. · ${s.title ?? s.folder}`, item: s.id });
       continue;
     }
-    if (c && s.state === 'done') {
+    if (c && s.state !== 'idle' && s.state !== 'ended') {
       // ⛽ capped: one note when you're away, no 🔔 alarm (D-1092), with its one button (D-1102)
       const b = capLine(c, now).button;
       out.push({

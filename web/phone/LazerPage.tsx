@@ -13,6 +13,9 @@ import { NotAllowed } from './NotAllowed.tsx';
 type Chat = Pick<PhoneLazerStep, 'status' | 'error' | 'workingOn' | 'logs'> & { items: PhoneLazerItem[] };
 const ROUTE = '/phone/api/lazer';
 const NEAR_END_PX = 120, RETRY_MS = 3000;
+// his line can die without a word, like the main one (D-1106): the PC pings every 20 s, so silence = open a new one.
+// And what you send shows up in the chat at once; if it doesn't, the line is dead now (D-1192)
+const DEAD_MS = 50_000, STALE_MS = 25_000, ECHO_MS = 4_000;
 
 interface Props {
   up: boolean; // the line to the PC is up: a fresh one after a break opens his again too
@@ -23,17 +26,27 @@ interface Props {
   onFiles: () => void; // his own folder
 }
 
-function useLazerChat(up: boolean, refresh: unknown, onStatus: Props['onStatus']): { chat: Chat | null; allowed: boolean } {
+function useLazerChat(up: boolean, refresh: unknown, onStatus: Props['onStatus']): { chat: Chat | null; allowed: boolean; expectWord: () => void } {
   const [chat, setChat] = useState<Chat | null>(null);
   const [allowed, setAllowed] = useState(true);
   const [attempt, setAttempt] = useState(0);
+  const lastWord = useRef(Date.now()); // from the PC, a ping too
+  const lastStep = useRef(0); // something new in the chat
+  const echo = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (!up || !allowed) return;
     const source = new EventSource(`${ROUTE}/events`);
     let fresh = true;
     let retry: number | undefined;
+    lastWord.current = Date.now();
+    const reopen = () => setAttempt((n) => n + 1);
+    source.addEventListener('ping', () => void (lastWord.current = Date.now()));
+    const watch = window.setInterval(() => Date.now() - lastWord.current > DEAD_MS && reopen(), 5_000);
+    const back = () => document.visibilityState === 'visible' && Date.now() - lastWord.current > STALE_MS && reopen();
+    document.addEventListener('visibilitychange', back);
     source.addEventListener('lazer', (e) => {
       const { drop, from, items, ...rest } = JSON.parse((e as MessageEvent).data) as PhoneLazerStep;
+      lastWord.current = lastStep.current = Date.now();
       const first = fresh;
       fresh = false;
       setChat((before) => ({ ...rest, items: [...(first ? [] : (before?.items ?? []).slice(drop, drop + from)), ...items] }));
@@ -47,19 +60,25 @@ function useLazerChat(up: boolean, refresh: unknown, onStatus: Props['onStatus']
       );
       // given up by the browser while the main line is fine: open it again ourselves
       clearTimeout(retry);
-      if (source.readyState === EventSource.CLOSED) retry = window.setTimeout(() => setAttempt((n) => n + 1), RETRY_MS);
+      if (source.readyState === EventSource.CLOSED) retry = window.setTimeout(reopen, RETRY_MS);
     };
-    return () => (clearTimeout(retry), source.close());
+    return () => (clearTimeout(retry), clearInterval(watch), document.removeEventListener('visibilitychange', back), source.close());
   }, [up, allowed, attempt]);
   useEffect(() => {
     if (allowed) return;
     void api(`${ROUTE}/allowed`).then((r) => !onStatus(r.status) && r.status === 200 && setAllowed(true), () => undefined);
   }, [refresh]);
-  return { chat, allowed };
+  useEffect(() => () => clearTimeout(echo.current), []);
+  const expectWord = () => {
+    const asked = Date.now();
+    clearTimeout(echo.current);
+    echo.current = window.setTimeout(() => lastStep.current < asked && setAttempt((n) => n + 1), ECHO_MS);
+  };
+  return { chat, allowed, expectWord };
 }
 
 export function LazerPage({ up, refresh, say, onStatus, onFile, onFiles }: Props) {
-  const { chat, allowed } = useLazerChat(up, refresh, onStatus);
+  const { chat, allowed, expectWord } = useLazerChat(up, refresh, onStatus);
   const [text, setText] = useKept('lazer');
   const [busy, setBusy] = useState(false);
   const message = useMessageId();
@@ -95,6 +114,7 @@ export function LazerPage({ up, refresh, say, onStatus, onFile, onFiles }: Props
   };
   const send = () => {
     follow.current = true;
+    expectWord();
     void call('send', { text, messageId: message.of(text) }, () => (setText(''), message.done()));
   };
 
@@ -113,6 +133,7 @@ export function LazerPage({ up, refresh, say, onStatus, onFile, onFiles }: Props
         {keyed(chat.items).map(([key, item]) => (
           <Line key={key} item={item} say={sayProblem} onStatus={onStatus} onFile={onFile} />
         ))}
+        {chat.status === 'thinking' && <Thinking writing={chat.items.at(-1)?.kind === 'assistant'} />}
         {chat.error && <p className="error">{chat.error}</p>}
         {chat.logs.map((log) => (
           <p key={log.lid} className="muted small">
@@ -144,6 +165,23 @@ export function LazerPage({ up, refresh, say, onStatus, onFile, onFiles }: Props
         )}
       </div>
     </div>
+  );
+}
+
+/** he got it and is on it: at the end of the chat, where you look. The clock says it isn't stuck (a first answer can take 10 s) */
+function Thinking({ writing }: { writing: boolean }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const timer = window.setInterval(() => setSeconds(Math.round((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <p className="muted small thinking" role="status">
+      👽 Lazer is {writing ? 'writing' : 'thinking'}
+      <span className="dots" aria-hidden />
+      {seconds >= 3 && ` ${seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`}`}
+    </p>
   );
 }
 

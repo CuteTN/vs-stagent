@@ -7,7 +7,8 @@ import { isOwnAgent } from './ownAgents.ts';
 import { legacyHash, pickAnimal, repickAnimal } from './animals.ts';
 import { repoRoot } from './git.ts';
 import { hooksInstalled, hooksMissing } from './hooks.ts';
-import { cappedMoved, cappedView } from './capped.ts';
+import { cappedMoved, cappedView, holdsBack } from './capped.ts';
+import { nextReset, scheduledView } from './scheduled.ts';
 import { readIdeWindows, readLiveSessions, refreshProcesses, windowFolderFor, type IdeWindow, type LiveSession } from './live.ts';
 import { isActive, momaScoreFor, momaStatus, nothingForYou, recapCurrent, recapping, unblocked } from './moma.ts';
 import { apps } from './open.ts';
@@ -250,7 +251,9 @@ export async function rebuild(): Promise<Snapshot> {
       learning: m?.learning || undefined, // ☑️ new to me (D-272)
       leftOff: m?.leftOff, // 📍 D-413
       feel: m?.feel, // 🥪 D-774
-      capped: m?.archived || isBusy(st) || st === 'needs-you' ? undefined : cappedView(m), // ⛽ Phase 29e
+      capped: m?.archived || (st === 'working' && !holdsBack(m, since)) || st === 'needs-you' ? undefined : cappedView(m), // ⛽ Phase 29e; also while a job still runs (D-1191)
+      scheduled: m?.archived ? undefined : scheduledView(id), // ⏰ D-1186
+      resetAt: l && !m?.archived ? nextReset(id) : undefined,
     });
   }
 

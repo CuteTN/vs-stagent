@@ -518,3 +518,11 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 - [x] 34c the page as a tab inside VS Code · the page's own jump goes through the extension
 - [x] 34d ⚙ → 🧩 VS Code: install, update, remove · `tests/vscode.test.ts` (pretend windows) · 📖 Guide part + 2 quizzes (113, 114, unverified)
 - [x] 🧪 You: restart VS-Stagent, ⚙ → 🧩 VS Code → Install, then the four checks in [vscode-extension.md](vscode-extension.md#try-it-34a)
+
+## Phase 35 — ⏰ messages for later, ⛽ capped fixed, usage on the phone (D-1185…D-1192, spec: [limits.md](limits.md#messages-for-later-phase-35)) — built 2026-12-27
+- [x] ⏰ [Send later] on the PC and the phone, at the reset or any time (`server/scheduled.ts`, `tests/scheduled.test.ts`)
+- [x] ⛽ capped stays when a background job or agent ends before the reset
+- [x] ⛽ the limits in the phone's Misc tab, fresh on a tap; the same by a click on the PC's footer
+- [x] 👽 Lazer on the phone: you see that he heard you
+- [x] 📖 Guide part "Messages for later" + 2 quizzes (115, 116) and a new 066 (all unverified)
+- [ ] 🧪 You: at your next real limit, does ⛽ stay on the card, and does a message for the reset go in by itself?

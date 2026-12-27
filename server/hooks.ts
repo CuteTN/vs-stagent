@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CLAUDE_DIR, DATA_DIR } from './paths.ts';
 import { meta, saveState, state } from './state.ts';
-import { cappedPrompted, cappedStopped, nativeResumed, onStopFailure } from './capped.ts';
+import { cappedPrompted, cappedStopped, cappedWorked, nativeResumed, onStopFailure } from './capped.ts';
 
 // Intake for Claude Code `http` hooks (wiki/data-sources.md, S4). Installed at user level by
 // scripts/install-hooks.mjs. We always answer `{}` so we never influence Claude's behaviour. One exception (D-1125):
@@ -106,12 +106,15 @@ export function handleHook(p: any, transcript?: string): HookOutcome {
       m.needsYou = { at: now, message: `Claude needs your permission to use ${trim(p.tool_name, 80) ?? 'a tool'}` };
       event = 'needs-you';
       break;
-    case 'PostToolUse': // a tool ran → any permission prompt was answered
+    case 'PostToolUse': // a tool ran → any permission prompt was answered, and it isn't ⛽ capped any more
+      if (cappedWorked(m, now) && !m.needsYou) return saveState(), { changed: true, id };
       if (!m.needsYou) return { changed: firstEver, id };
       delete m.needsYou;
       event = 'answered';
       break;
     case 'UserPromptSubmit':
+      // Claude's own prompt: a background job or agent ended. Not you, so nothing was read, picked or answered (D-1191)
+      if (typeof p.prompt === 'string' && /^\s*<task-notification>/.test(p.prompt)) return { changed: true, id };
       delete m.needsYou;
       delete m.doneAt;
       m.lastLookedAt = now;

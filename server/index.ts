@@ -32,6 +32,8 @@ import { clearData, removeHooks, resetSettings, restoreSettings } from './danger
 import { cleanKinds, clearPhrase, PHRASE_HOOKS, PHRASE_RESET, phraseOk } from '../shared/danger.ts';
 import { addTabFace } from './tabface.ts';
 import { sendToSession } from './send.ts';
+import { hasMessageBy, limitHit, schedule, scheduledTick, sendScheduledNow, unschedule } from './scheduled.ts';
+import { checkUsage } from './usageCheck.ts';
 import { cappedAct, initCapped } from './capped.ts';
 import { setQuizStatus } from './quizDev.ts';
 import { addProofs, readProofs, reportProblem } from './claw.ts';
@@ -155,7 +157,7 @@ initNotifier();
 initPush();
 onPermitsChange(() => scheduleRebuild(50)); // 📱 a permission to show, or gone
 setPhoneHooks({ snap: view, changed: () => scheduleRebuild(0), answered: dropDrafts, sayToLazer: (text) => sayToLazer(text, undefined, true) }); // 📱 the phone page reads the lens view (D-1087)
-initCapped({ snap: getSnapshot, changed: () => scheduleRebuild(0) }); // ⛽ Auto continue's timer (Phase 29e); a missed reset is caught up
+initCapped({ snap: getSnapshot, changed: () => scheduleRebuild(0), replaced: hasMessageBy }); // ⛽ Auto continue's timer (Phase 29e); a missed reset is caught up
 onNote((n) => {
   if (!FEATURES.notifyTest) return;
   const msg = `event: notify\ndata: ${JSON.stringify(n)}\n\n`;
@@ -372,6 +374,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     const o = handleHook(body, typeof body?.session_id === 'string' ? fileOf(body.session_id) : undefined);
     if (o.id && body.hook_event_name === 'PostToolUse') permissionOver(o.id, body);
     if (o.id && o.event === 'ended') permissionOver(o.id);
+    if (o.id && o.event === 'capped') limitHit(o.id); // ⏰ it stopped the message we just sent: once more after the reset
     if (o.waitedMs) logReply(o.waitedMs); // 📊 how fast you answer
     if (o.event === 'prompted' && o.id) logActivity(o.id, 'prompt');
     if (o.event === 'prompted' && o.id) {
@@ -388,7 +391,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   if (req.method === 'POST' && url.pathname.startsWith('/api/')) {
     if (!req.headers['content-type']?.includes('application/json')) return sendJson(res, 415, { error: 'json only' });
     const big = url.pathname === '/api/coach/import' || url.pathname === '/api/lazer/send' || url.pathname === '/api/retrox/send'; // 🐠 a pond file · 📎 attachments
-    const body = await readBody(req, big ? 120_000_000 : 10_000);
+    const body = await readBody(req, big ? 120_000_000 : url.pathname === '/api/schedule' ? 100_000 : 10_000);
     const id = String(body.id ?? '');
     const known = getSnapshot().sessions.some((s) => s.id === id);
     pageSeen(); // you clicked something on the page (also = active)
@@ -682,6 +685,20 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       const r = await sendToSession(id, String(body.text ?? ''));
       if (r.ok) (logActivity(id, 'prompt'), dropDrafts(id));
       return sendJson(res, r.ok ? 200 : 400, { ...r, message: r.ok ? `📨 Sent to ${s.animal.emoji} ${s.animal.name}. It shows in VSCode as a message from VS-Stagent.` : r.message });
+    }
+    if (url.pathname === '/api/usage/check') {
+      const ok = await checkUsage(); // ⛽ no Claude run, no tokens (D-1185)
+      return sendJson(res, ok ? 200 : 502, ok ? { ok } : { ok, message: 'Claude didn’t answer. Try again in a moment.' });
+    }
+    if (url.pathname === '/api/schedule') {
+      // ⏰ a message for later: add · cancel · send now (D-1186)
+      const s = getSnapshot().sessions.find((x) => x.id === id);
+      if (!s) return sendJson(res, 404, { ok: false, message: 'Unknown session' });
+      const open = s.state !== 'ended';
+      const r = body.op === 'cancel' ? unschedule(id, body.messageId) : body.op === 'now' ? await sendScheduledNow(id, body.messageId, open) : open ? await schedule(id, body.text, body.at, 'pc') : { ok: false, message: 'Its tab is closed, so it can’t get messages.' };
+      if (r.ok && body.op !== 'cancel' && body.op !== 'now') dropDrafts(id);
+      scheduleRebuild(0);
+      return sendJson(res, r.ok ? 200 : 400, r);
     }
     if (url.pathname === '/api/capped') {
       // ⛽ [Auto continue] (past the reset: now) · [✕] cancels it (Phase 29e)
@@ -1046,6 +1063,7 @@ server.on('error', (e: NodeJS.ErrnoException) => {
 });
 
 await Promise.all([rebuild(), startupView()]);
+setInterval(() => void scheduledTick(getSnapshot()).then((moved) => moved && scheduleRebuild(0)), 5_000); // ⏰ messages for later
 server.listen(PORT, '127.0.0.1', () => {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(PID_FILE, String(process.pid));

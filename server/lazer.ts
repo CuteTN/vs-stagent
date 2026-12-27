@@ -8,7 +8,9 @@ import { claudeExe } from './claudeBin.ts';
 import { emit } from './events.ts';
 import { CLAUDE_DIR, LAZER_HOME, projectSlug as slug, REPO_DIR } from './paths.ts';
 import { saveState, state } from './state.ts';
-import { noteStreamLine } from './usage.ts';
+import { noteStreamLine, usageView } from './usage.ts';
+import { checkUsage } from './usageCheck.ts';
+import { usageWords } from '../shared/usage.ts';
 import { logSpend } from './stats.ts';
 import { recycle } from './recycleBin.ts';
 import { aboutBlock } from './aboutMe.ts';
@@ -256,6 +258,7 @@ const skillNames = (): string[] => {
   }
 };
 let skillsBefore: string[] | undefined;
+let turns = 0; // messages he got
 
 /** 📱 what an open Allow card is about, in full */
 export const openInput = (requestId: string): Record<string, unknown> | undefined => {
@@ -270,6 +273,7 @@ export function sendToLazer(text: string, files?: unknown, fromPhone = false): {
   if (!t) return { ok: false, message: 'Say something 🙂' };
   skillsBefore ??= skillNames();
   if (status === 'waiting') return { ok: false, message: 'Lazer is waiting for your answer on the card above first.' };
+  if (status === 'idle' && /^\/usage$/i.test(t)) return showUsage(t);
   try {
     if (proc && status === 'idle' && personaAbout !== aboutBlock()) stop(); // 🪪 Lazer reads About me in every chat: his persona file is only read at start (never mid-turn)
     proc ??= start();
@@ -281,12 +285,29 @@ export function sendToLazer(text: string, files?: unknown, fromPhone = false): {
   lastError = undefined;
   push({ kind: 'user', text: t, ...(up.rel.length ? { files: up.rel } : {}), at: Date.now() });
   status = 'thinking';
+  turns++;
   newTurn(); // 🪵 one auto log per message of yours (D-753)
   // 🪵 he hears which item you're on and whether [Auto log] is on; your bubble doesn't show it (D-722, D-723)
   const content: ContentBlock[] = [{ type: 'text', text: t + attachLines(up.rel) + contextLine(fromPhone) }, ...up.images];
   send({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null });
   notify();
   emit({ type: 'lazer:message', at: Date.now() });
+  return { ok: true };
+}
+
+/** `/usage`: Claude's own needs over a minute (it reads every chat on this PC). Ours asks for the numbers only: ~2 s (D-1185) */
+function showUsage(typed: string): { ok: boolean } {
+  push({ kind: 'user', text: typed, at: Date.now() });
+  lastError = undefined;
+  status = 'thinking';
+  notify();
+  const before = turns;
+  void checkUsage().then((fresh) => {
+    const usage = usageView();
+    push({ kind: 'assistant', text: fresh && usage ? usageWords(usage) : 'Claude didn’t answer. Try again in a moment.', at: Date.now() });
+    if (turns === before) status = 'idle'; // else you wrote to him meanwhile
+    notify();
+  });
   return { ok: true };
 }
 
@@ -401,6 +422,17 @@ export function historyFrom(file: string | undefined, max: number): LazerItem[] 
     }
     const at = Date.parse(l.timestamp) || Date.now();
     const content = l.message?.content;
+    // a command Claude ran by itself (/usage, /context…): what you typed, and what came out
+    if (l.type === 'user' && typeof content === 'string' && content.startsWith('<command-name>/')) {
+      const args = /<command-args>([\s\S]*?)<\/command-args>/.exec(content)?.[1].replace(/\(VS-Stagent: working on [\s\S]*$/, '').trim();
+      out.push({ kind: 'user', text: `${/<command-name>(\/[^<]*)/.exec(content)![1]}${args ? ` ${args}` : ''}`, at });
+      continue;
+    }
+    if (l.type === 'system' && l.subtype === 'local_command') {
+      const shown = /<local-command-stdout>([\s\S]*?)<\/local-command-stdout>/.exec(String(l.content ?? ''))?.[1].trim();
+      if (shown) out.push({ kind: 'assistant', text: shown, at });
+      continue;
+    }
     // your messages: text-only user lines (tool results are user lines too — skip those)
     if (l.type === 'user' && !l.isMeta && (typeof content === 'string' || (Array.isArray(content) && !content.some((c: any) => c.type === 'tool_result')))) {
       const raw = (typeof content === 'string' ? content : toText(content)).replace(CONTEXT_RE, ''); // 🪵 our line, not your words

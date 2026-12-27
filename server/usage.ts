@@ -44,6 +44,26 @@ export function noteStreamLine(m: any): boolean {
   return true;
 }
 
+/** the shape in Claude's cache and in its `get_usage` answer: 0–100, the reset as a date */
+const fromPercent = (w: any): UsageWindow | undefined => {
+  if (!w || typeof w.utilization !== 'number') return undefined;
+  const t = w.resets_at ? Date.parse(w.resets_at) : NaN;
+  return { pct: Math.round(w.utilization), ...(Number.isFinite(t) ? { resetsAt: t } : {}) };
+};
+
+/** the answer to checkUsage() (D-1185); false = this login has no plan limits */
+export function noteUsageAnswer(limits: any): boolean {
+  const fiveHour = fromPercent(limits?.five_hour);
+  const week = fromPercent(limits?.seven_day);
+  if (!fiveHour && !week) return false;
+  const before = state.usage;
+  state.usage = { ...(fiveHour && { fiveHour }), ...(week && { week }), at: Date.now(), source: 'asked' };
+  noteLimits(before, state.usage);
+  saveState();
+  onChange();
+  return true;
+}
+
 /** Claude's own cache (`cachedUsageUtilization`): undocumented and often a day old (S16), so only a fallback. */
 let cacheReadAt = 0;
 function fromClaudeCache(): UsageLimits | undefined {
@@ -54,13 +74,8 @@ function fromClaudeCache(): UsageLimits | undefined {
     const c = JSON.parse(fs.readFileSync(file, 'utf8')).cachedUsageUtilization;
     const u = c?.utilization;
     if (!u || typeof c.fetchedAtMs !== 'number') return undefined;
-    const pick = (w: any): UsageWindow | undefined => {
-      if (!w || typeof w.utilization !== 'number') return undefined;
-      const t = w.resets_at ? Date.parse(w.resets_at) : NaN;
-      return { pct: Math.round(w.utilization), ...(Number.isFinite(t) ? { resetsAt: t } : {}) };
-    };
-    const fiveHour = pick(u.five_hour);
-    const week = pick(u.seven_day);
+    const fiveHour = fromPercent(u.five_hour);
+    const week = fromPercent(u.seven_day);
     return fiveHour || week ? { ...(fiveHour && { fiveHour }), ...(week && { week }), at: c.fetchedAtMs, source: 'cache' } : undefined;
   } catch {
     return undefined;

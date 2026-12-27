@@ -427,7 +427,7 @@ export const GUIDE: GuideSection[] = [
     tag: 'how much of your Claude plan is left',
     body: [
       'The [⛽] label in the page footer shows how much of your Claude plan’s limits you’ve used, so you don’t run out mid-task. If your plan has limits, you’ll see the 5-hour limit and the weekly limit, with when each resets. It warns you when one gets close.',
-      'The numbers come with every run of 🛸 Moma, 👽 Lazer or 🪬 Retrox, so they’re only as fresh as the last run: the label always says how old they are. VS-Stagent never starts a run just to check, since that would use up the very thing it’s measuring.',
+      'The label always says how old the numbers are. Want the newest ones? Click the [⛽] label: VS-Stagent asks Claude, which takes a few seconds and uses up nothing. They also come with every run of 🛸 Moma, 👽 Lazer or 🪬 Retrox.',
       'Near a limit, the crew ranks the sessions that keep Claude busy a little lower and your own hands-on work higher. At 90% of the 5-hour limit (or 95% of the weekly one), a message on the Queue also offers to turn Moma’s automatic runs off (its [Turn auto off] button); change both numbers in the [🛸 Moma + her crew] section in ⚙ Settings.',
     ],
   },
@@ -442,6 +442,19 @@ export const GUIDE: GuideSection[] = [
       'Keep the session’s tab open in VSCode, or it can’t continue. Tab closed? The card shows the [💬 Prefill] button instead: it reopens the session with "continue" already typed, and you press Enter. If your PC was asleep at the reset, the session continues after it wakes up.',
       'If the limit stops it again, it continues again at the next reset, up to 3 times in a row. Then it waits for you.',
       'Hit a limit and saw no [⛽ Capped] label? Your hooks (the small scripts that let Claude tell VS-Stagent what it’s doing) may be from an older version. Click the [Check prerequisites] button at the end of this page. If the [Hooks] row has an [Update] button, click it, then reopen your Claude sessions.',
+    ],
+  },
+  {
+    id: 'later',
+    emoji: '⏰',
+    title: 'Messages for later',
+    tag: 'write now, Claude gets it later',
+    body: [
+      'You can write a message to a Claude session now and have it sent later, for example when your usage limit resets. VS-Stagent sends it, not Claude, so it works even when you have no usage left.',
+      'Click the [💬 Reply] button on a session’s card, write your message, then click the [⏰ Send later] button. Pick the [⛽ When the limit resets] button, or pick a date and time and click the [⏰ Send at …] button. It works for any open session, not only a capped one.',
+      'The message then waits on the session’s card. The [📨 Send now] button sends it right away, the [✕] button cancels it.',
+      'Two things must be true when the time comes: your PC is awake with VS-Stagent running, and the session’s tab is open in VSCode. Was the PC asleep? The message goes in once it wakes up. Was the tab closed? The message stays on the card and says so.',
+      'If the limit is still on at the time you picked, the message waits for the reset. And if you also clicked the [▶ Auto continue] button, your own message goes in instead of "continue".',
     ],
   },
   {
@@ -478,11 +491,11 @@ export const GUIDE: GuideSection[] = [
       'The phone app keeps your work going while you’re away from the PC: you read what Claude did, answer it, and allow or deny what it asks for. It’s the app you connect in the 📱 Your phone part, just above.',
       'First, allow it on the PC, for each phone: tick the phone’s [May use Claude and see its files] checkbox in the [📱 Devices] section in ⚙ Settings. Until then, the phone can’t read or answer Claude, or talk to 👽 Lazer.',
       'The app is locked with your fingerprint, your face or the phone’s PIN. It asks when it opens, and again after 15 minutes without use. After that, someone who picks up your unlocked phone can’t see your list. The fingerprint doesn’t work any more? On the PC, click the phone’s [Reset lock] button, also in the [📱 Devices] section; the app then sets up a new lock.',
-      'On the [📋 Queue] tab, tap a session. You see a short recap, or Claude’s last words, and the [📄 Full reply] button shows everything. Type your answer below it. The [📨 You sent] card just above shows your last messages from the phone, and whether Claude has read them yet. Is the session’s tab closed in VSCode? Then Claude can’t get your answer yet. It’s kept for you: back at the PC, click the [💬 Message] button on the session’s card and your answer is in the box. Its [📋 Copy] button copies it and reopens the session; paste it there with Ctrl+V.',
+      'On the [📋 Queue] tab, tap a session. You see a short recap, or Claude’s last words, and the [📄 Full reply] button shows everything. Type your answer below it. The [📨 You sent] card just above shows your last messages from the phone, and whether Claude has read them yet. Want Claude to get it later, for example when your limit resets? Tap the [⏰ Send later] button instead of the [📨 Send] button. Is the session’s tab closed in VSCode? Then Claude can’t get your answer yet. It’s kept for you: back at the PC, click the [💬 Message] button on the session’s card and your answer is in the box. Its [📋 Copy] button copies it and reopens the session; paste it there with Ctrl+V.',
       'Does Claude ask for permission? A card on the session’s page shows the whole command or file change, with a [Deny] button and an [Allow…] button (tap once more to confirm). Does it ask a question with choices? Then the card shows those to tap. Both stay open on the PC too: the first answer counts, on either one.',
       'No such card, while Claude waits for you? Your hooks (the small scripts that let Claude tell VS-Stagent what it’s doing) may be from an older version. On the PC, click the [Check prerequisites] button at the end of this page, then the [Update] button in the [Hooks] row, and reopen your Claude sessions.',
       'Good to know: Claude sees an answer you type on the phone as a message from VS-Stagent, not from you. “Go on” works right away. Before something big, like a commit or deleting files, it may ask for your OK first, with a card on the session’s page. Your tap on that card counts as your own OK.',
-      'Your tasks are on the [📋 Queue] tab too: add one (“Call mum fri 9am”), start it, pause it, finish it or tick off a step. The [👽 Lazer] tab is the same chat with Lazer as on the PC. The [🧰 Misc] tab has breaks, 👻 ghosts and the 📬 brain dump. Starting a new Claude session, attaching files and changing settings stay on the PC.',
+      'Your tasks are on the [📋 Queue] tab too: add one (“Call mum fri 9am”), start it, pause it, finish it or tick off a step. The [👽 Lazer] tab is the same chat with Lazer as on the PC. The [🧰 Misc] tab shows how much of Claude’s limits you’ve used, and has breaks, 👻 ghosts and the 📬 brain dump. Starting a new Claude session, attaching files and changing settings stay on the PC.',
     ],
   },
   {

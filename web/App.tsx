@@ -38,7 +38,8 @@ import { TrickSection } from './Trick.tsx';
 import { FeelChip, feelButtons } from './Feel.tsx';
 import { endedSessions, needsYou, prioOf, rankQueue, recency, recentOf, runningSessions, scoreOf, sessionEntry, taskEntry, type Entry } from '../shared/queueOrder.ts';
 import type { Tag } from '../shared/tags.ts';
-import { CAP_WORD, capLine, resetWords } from '../shared/capped.ts';
+import { CAP_WORD, capLine, resetWords, when } from '../shared/capped.ts';
+import { DateTimeField } from './DateField.tsx';
 import FAVICON from '../assets/vs-stagent-small.svg?raw'; // 🦊 the browser tab's icon
 
 
@@ -1312,6 +1313,7 @@ function Item({ s, big, now, selected, busy, editing, byId, actions, onSelect, o
         </div>
       )}
       {s.capped && <CapLine s={s} now={now} toast={toast} onPrefill={() => actions.jump(s.id, { prompt: 'continue' })} />}
+      {s.scheduled && <LaterLines s={s} toast={toast} />}
       {/* 📦 its ONE task (D-136), its own line above the summary: click = change / unlink. Closed task → greyed, no deadline (D-140) */}
       {s.task && (
         <div className="task-line">
@@ -1389,6 +1391,15 @@ function Item({ s, big, now, selected, busy, editing, byId, actions, onSelect, o
       {ed === 'prefill' && (
         <MessageBox
           s={s}
+          onLater={
+            ended
+              ? undefined
+              : (text, at) =>
+                  void post('/api/schedule', { id: s.id, op: 'add', text, at }).then(
+                    (r) => (toast(r.message ?? r.error ?? 'Didn’t work', r.ok ? 'ok' : 'warn'), r.ok && actions.edit(null)),
+                    () => toast('Not saved: the VS-Stagent server is not reachable. Is it running?', 'err'),
+                  )
+          }
           onCopy={(text) => (actions.edit(null), actions.jump(s.id, { prompt: text }))}
           onSend={
             ended
@@ -1451,7 +1462,9 @@ function CapLine({ s, now, toast, onPrefill }: { s: SessionView; now: number; to
 }
 
 /** 💬 Your next message for a session. 📋 Copy = copy it + jump (Ctrl+V in VSCode); 📨 Send = straight into the running session. */
-function MessageBox({ s, onCopy, onSend }: { s: SessionView; onCopy: (text: string) => void; onSend?: (text: string) => Promise<unknown> }) {
+function MessageBox({ s, onCopy, onSend, onLater }: { s: SessionView; onCopy: (text: string) => void; onSend?: (text: string) => Promise<unknown>; onLater?: (text: string, at: number | 'reset') => void }) {
+  const [later, setLater] = useState(false); // ⏰
+  const [laterAt, setLaterAt] = useState(0);
   // a draft only while it's newer than your last message to this session — once you've talked, it's stale (and the server drops it on Copy / Send)
   const draft = s.draft ?? (s.recap?.draft && s.recap.at > (s.lastUserAt ?? 0) ? s.recap.draft : undefined);
   const [text, setText] = useState(draft ?? '');
@@ -1489,7 +1502,12 @@ function MessageBox({ s, onCopy, onSend }: { s: SessionView; onCopy: (text: stri
         <button className="btn small" disabled={sending || !text.trim()} title="Copies it and jumps to the session. In VSCode: Ctrl+V, then Enter. Your message shows there as normal." onClick={copy}>
           📋 Copy
         </button>
-        {onSend && (
+        {onLater && (
+          <button className="btn small" aria-expanded={later} disabled={sending || (!later && !text.trim())} title="VS-Stagent sends it at the time you pick, no tokens needed until then" onClick={() => (setLaterAt(Math.ceil((Date.now() + 3_600_000) / 300_000) * 300_000), setLater(!later))}>
+            {later ? '← Not later' : '⏰ Send later'}
+          </button>
+        )}
+        {onSend && !later && (
           <span className="send-wrap">
             <button className="btn small" disabled={sending || !text.trim()} title="Straight into the running session. You stay here." onClick={() => setConfirm(!confirm)}>
               {sending ? 'Sending…' : '📨 Send'}
@@ -1513,10 +1531,50 @@ function MessageBox({ s, onCopy, onSend }: { s: SessionView; onCopy: (text: stri
           </span>
         )}
       </div>
+      {later && onLater && !!text.trim() && (
+        <div className="msg-later">
+          <button className="btn small" onClick={() => onLater(text, 'reset')}>
+            ⛽ When the limit resets{s.resetAt ? ` (${when(s.resetAt)})` : ''}
+          </button>
+          <span className="muted small">or at</span>
+          <DateTimeField value={laterAt} onChange={setLaterAt} />
+          <button className="btn small" disabled={laterAt <= Date.now()} onClick={() => onLater(text, laterAt)}>
+            {laterAt > Date.now() ? `⏰ Send at ${when(laterAt)}` : 'That time is over'}
+          </button>
+          <span className="muted small">Keep the PC awake and the session’s tab open.</span>
+        </div>
+      )}
     </div>
   );
 }
 
+/** ⏰ messages that go into this session later (D-1186): when, the words, [📨 Send now] [✕] */
+function LaterLines({ s, toast }: { s: SessionView; toast: ItemProps['toast'] }) {
+  const act = (op: 'now' | 'cancel', messageId: string) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    post('/api/schedule', { id: s.id, op, messageId }).then(
+      (r) => toast(r.message ?? (r.ok ? 'OK' : 'Didn’t work'), r.ok ? 'ok' : 'warn'),
+      () => toast('The VS-Stagent server is not reachable. Is it running?', 'err'),
+    );
+  };
+  return (
+    <>
+      {s.scheduled!.map((message) => (
+        <div key={message.id} className="cap-line" onClick={(e) => e.stopPropagation()}>
+          <span className="muted small later-words" title={message.text}>
+            ⏰ {message.missed ? `Not sent at ${when(message.at)} (${message.missed === 'tab-closed' ? 'its tab was closed' : message.missed})` : `Goes in at ${when(message.at)}`}: “{message.text}”
+          </span>
+          <button className="btn mini" onClick={act('now', message.id)}>
+            📨 Send now
+          </button>
+          <button className="btn mini" title="Cancel this message" aria-label="Cancel this message" onClick={act('cancel', message.id)}>
+            ✕
+          </button>
+        </div>
+      ))}
+    </>
+  );
+}
 
 /** Header: auto Moma on/off. No "run now" button — talking to the crew (🎤, N) is the manual trigger (D-120). */
 function MomaSwitch({ status, onToggle }: { status: Snapshot['moma']; onToggle: (on: boolean) => void }) {

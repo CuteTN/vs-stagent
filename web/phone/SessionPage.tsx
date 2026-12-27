@@ -5,6 +5,8 @@ import { api, post, useKept, useMessageId } from './api.ts';
 import { NotAllowed } from './NotAllowed.tsx';
 import { SentCard, type Sent } from './SentCard.tsx';
 import { PermissionCard, QuestionCard, type Ask } from './AskCard.tsx';
+import { LaterCard, SendLater } from './LaterCard.tsx';
+import type { ScheduledView } from '../../shared/types.ts';
 
 // 📱 💬 One session (Phase 30b, D-1120…D-1123): 🌰 the recap, Claude's whole last reply on a tap, and your answer
 
@@ -28,6 +30,8 @@ interface Detail {
   waits: boolean;
   asks: Ask[];
   sent?: { last: Sent; earlier: number };
+  scheduled: ScheduledView[];
+  resetAt?: number;
   oldHooks: boolean;
 }
 
@@ -52,6 +56,7 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onFi
   const [replyOpen, setReplyOpen] = useState(false);
   const [text, setText] = useKept(`answer:${id}`);
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false); // ⏰ a time for it
   const message = useMessageId();
   const [again, setAgain] = useState(0); // look again: you sent something, or it's still waiting in line
   const lastRow = useRef(row);
@@ -106,6 +111,7 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onFi
     if (!onStatus(r.status) && !r.body.ok) say(r.body.message ?? 'That didn’t work.', true);
   };
 
+  const later = { id, say, onStatus, onDone: () => setAgain((count) => count + 1) };
   const head = lastRow.current;
   return (
     <>
@@ -198,6 +204,7 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onFi
           </section>
 
           {detail.sent && <SentCard id={id} last={detail.sent.last} earlier={detail.sent.earlier} closed={detail.closed} say={say} onStatus={onStatus} />}
+          {detail.scheduled.length > 0 && <LaterCard messages={detail.scheduled} {...later} />}
           <section className="card">
             <h2>💬 Your answer</h2>
             {detail.closed ? (
@@ -226,9 +233,12 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onFi
               Claude sees this as a message from VS-Stagent. {detail.oldHooks ? 'For a commit or a delete it may still wait for your OK on the PC.' : 'Before a commit or a delete it may want your OK first: the question comes up as a card on this page.'}
             </p>
             <textarea className="field" rows={4} aria-label="Your answer" placeholder="Write to Claude" value={text} maxLength={20_000} onChange={(e) => setText(e.target.value)} />
+            {(!picking || detail.closed) && (
             <button className="big send" disabled={busy || !text.trim()} onClick={send}>
               {busy ? 'Sending…' : detail.closed ? '💬 Keep it on the PC' : '📨 Send'}
             </button>
+            )}
+            {!detail.closed && <SendLater text={text} resetAt={detail.resetAt} messageId={() => message.of(text)} {...later} open={picking} setOpen={setPicking} onSet={() => (setText(''), message.done())} />}
           </section>
         </>
       )}

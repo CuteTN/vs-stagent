@@ -7,8 +7,9 @@ import { LazerPage } from './LazerPage.tsx';
 import { SessionPage } from './SessionPage.tsx';
 import { Files, openNamed } from './files/Files.tsx';
 import { useFilePlace } from './files/where.ts';
-import { CAP_WORD, capLine, resetWords } from '../../shared/capped.ts';
-import type { CappedView } from '../../shared/types.ts';
+import { CAP_WORD, capLine, resetWords, when } from '../../shared/capped.ts';
+import type { CappedView, UsageLimits } from '../../shared/types.ts';
+import { UsageCard } from './UsageCard.tsx';
 
 // 📱 What your phone opens: https://<pc>.<tailnet>.ts.net (Phase 29b…29d, wiki/devices.md): pairing (D-1070, D-1083),
 // notifications (29c: a service worker + Web Push), then your queue and 5 actions (29d, D-1076). Talks only to
@@ -357,13 +358,14 @@ interface View {
   waiting: { id: string; emoji: string; name: string; what: string; title: string; since: number }[];
   reminders: { id: string; title: string }[];
   capped?: { id: string; emoji: string; name: string; title: string; c: CappedView }[]; // ⛽ Phase 29e
-  sessions?: { id: string; emoji: string; name: string; title: string; icon: string; word: string; since?: number }[]; // every live session + its state
+  sessions?: { id: string; emoji: string; name: string; title: string; icon: string; word: string; since?: number; later?: number }[]; // every live session + its state
   next: { id: string; kind: 'session' | 'task'; label: string; state: string; due?: string }[];
   tasks: PhoneTask[]; // 📝 every open task (Phase 30a)
   bank: number;
   brk: { until: number; min: number } | null;
   ghost: { start: number } | null;
   dump: number;
+  usage?: UsageLimits;
 }
 
 const hhmm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -509,6 +511,9 @@ function useSessionPage(): [string | null, (id: string) => void] {
   return [session, open];
 }
 
+/** ⏰ your message for later, on the session's row */
+const Later = ({ at }: { at?: number }) => (at ? <span className="small later-chip block">⏰ Your message goes in at {when(at)}</span> : null);
+
 /** what a tap on a notification asked for */
 type Wanted = { item: string | null };
 
@@ -639,6 +644,7 @@ function Home({ name, wanted, onHandled, onGone, onLocked }: { name: string; wan
                         <span className="muted">· {resetWords(x.c)}</span>
                         <span className="muted small clip">{x.title}</span>
                         {text && <span className="small cap-text block">{text}</span>}
+                        <Later at={v.sessions?.find((s) => s.id === x.id)?.later} />
                       </button>
                       {(button === 'auto' || button === 'now') && (
                         <button className="pill" disabled={busy} onClick={() => act({ action: 'cont', id: x.id })}>
@@ -730,6 +736,7 @@ function Home({ name, wanted, onHandled, onGone, onLocked }: { name: string; wan
                         {x.emoji} {x.name}
                       </b>
                       <span className="muted small clip">{x.title}</span>
+                      <Later at={x.later} />
                     </button>
                     <span className="state-chip">
                       {x.icon} {x.word}
@@ -745,6 +752,7 @@ function Home({ name, wanted, onHandled, onGone, onLocked }: { name: string; wan
       ) : (
         <>
           <Notify say={say} link={link} />
+          <UsageCard usage={v.usage} say={say} onStatus={onStatus} />
           <section className="card">
             <h2>💟 Break</h2>
             {v.brk ? (

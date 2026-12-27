@@ -1,3 +1,4 @@
+import type { ScheduledMessage } from './scheduled.ts';
 import type { AboutMeView, DumpNote, Animal, Archived, BlindSpot, CoachView, JumpTarget, Keep, LedgerEntry, MindName, LazerTemplate, MomaScore, Recap, Reminder, RetroChecks, SessionState, WorkingOn, SteeringNote, Subtask, Suggestion, LooseCard, Task, TaskState, UsageLimits, Win } from '../shared/types.ts';
 import type { Feel } from '../shared/sandwich.ts';
 import { backupIfDue, readState, STATE_FILE, writeFileSafely, type Recovered } from './safeFile.ts';
@@ -109,6 +110,7 @@ export interface State {
   brainDump?: DumpNote[]; // 📬 notes kept as typed, newest first (D-770, D-781)
   aboutMe?: AboutMeView; // 🪪 your words about you + 👽 Lazer's last change (Undo) / a change waiting for your click (D-813, D-816)
   usage?: UsageLimits; // ⛽ the last plan limits a run of ours reported (D-648)
+  scheduled?: ScheduledMessage[]; // ⏰ messages that go into a session later (D-1186)
   bedtimes: Record<string, string>; // 💤 day → the bedtime set from that day on; that night's = the latest key ≤ it (D-479, D-409)
   /** 🎃 trick of the week (D-776, D-786, D-790): `week` = the Monday ('YYYY-MM-DD') the pick belongs to; `log` = one line per pick, for the 8-week rule */
   /** 🎐 today's naps being watched: "from-to" → work seen in their watched part (D-859) · the ones already judged */

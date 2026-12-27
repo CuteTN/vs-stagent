@@ -41,6 +41,7 @@ endpoints, an SSE stream, and a hook endpoint. `start-vs-stagent.sh` starts it. 
 | **Session store** | One `Session` object per `sessionId`, in memory. Rebuilt from disk on start. |
 | **`state.json`** in your data folder (`%LOCALAPPDATA%\VS-Stagent\`, D-198) | Only data *we* own (+ ⚙ settings): animal, priority, archive + reason, last-looked time, cached recaps. Never copies transcripts. Git-ignored. |
 | **Actions** | `jump`, `prefill`, `resume`, `archive`, `setPriority`, later `send`, `rename`, `new`. |
+| **Timers** | ⛽ Auto continue (`server/capped.ts`) and ⏰ messages for later (`server/scheduled.ts`): our own clock, saved in `state.json`, sending through the session's inbox. No Claude run. |
 | **Moma runner** | Builds a JSON snapshot, runs `claude -p`, parses JSON back. See [moma.md](moma.md). |
 | **React page** | 📋 Queue · ⚖️ Quorum (Moma, her crew, sessions → agents, tasks → steps) · 👽 Lazer. Live via SSE. Keyboard first. |
 | **Global assets** | `~/.claude/agents/stagent-moma.md` (+ recap agent) and the hook entries in `~/.claude/settings.json`. Source lives in this repo; an install script copies them (with a backup of settings.json). |

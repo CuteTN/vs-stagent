@@ -1262,7 +1262,8 @@ a.target-chip { display: inline-block; text-decoration: none; } /* a real link (
 
 /* ---- header, right side: as big as the tabs on the left (same padding, corners, font size → same height) ---- */
 /* ⛽ Claude's plan limits, footer only (D-649, D-650): dims when the number is old, red near the ⚙ warning line */
-.usage-line { transition: opacity 200ms var(--ease), color 200ms var(--ease); }
+.usage-line { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; transition: opacity 200ms var(--ease), color 200ms var(--ease); }
+.usage-line:hover { text-decoration: underline; }
 .usage-line.hot { color: var(--err); }
 .usage-line.stale { opacity: 0.55; }
 .meta :is(.energy-chip, .lens-chip, .pond-chip, .bank-chip, .alarm-btn, .moma-switch, .ghost-btn) { padding: 8px 16px; border-radius: 14px; font-size: 17px; line-height: 1.5; }
@@ -2078,3 +2079,5 @@ input[type='checkbox']:not(.moma-switch input):focus-visible { outline: 2px soli
 /* ⛽ Capped: a session the usage limit stopped (Phase 29e, D-1092, D-1099, D-1102): soft, amber like the ⛽ meter */
 .badge.capped { color: var(--warn); }
 .cap-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 2px; }
+.later-words { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-later { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }

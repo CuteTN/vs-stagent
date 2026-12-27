@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
+import { standInSession } from './claudeStandIn.ts';
 import { openBrowser, skipPages, type Browser } from './browser.ts';
 import { QUIET_STATE, TestServer, until } from './helpers.ts';
 
 // The built page in a hidden Edge: every page opens without an error, and the basics work by click.
 const server = new TestServer({ ...QUIET_STATE, recovered: { at: Date.now(), backupAt: Date.now() - 3600_000, brokenFile: 'c:\\x\\state-broken.json' } });
 let page: Browser;
+let fox: Awaited<ReturnType<typeof standInSession>> | undefined;
 
 const open = async (route: string) => {
   await page.send('Page.navigate', { url: server.url + route });
@@ -20,6 +22,7 @@ before(async () => {
 });
 after(async () => {
   await page?.close();
+  await fox?.close();
   await server.cleanUp();
 });
 
@@ -62,6 +65,32 @@ test('⚖️ Quorum: hold the middle button and drag, it moves in all four direc
   await mouse('mouseMoved', 200, 150, 'left');
   await mouse('mouseReleased', 200, 150, 'left');
   assert.deepEqual(await at(), [460, 440]);
+});
+
+test('⏰ [Send later] on a card: the message waits there, then [Send now]', { skip: skipPages }, async () => {
+  const id = 'aaaaaaaa-0000-4000-8000-000000000001';
+  fox = await standInSession(server, id, 'Paint the shed', ['Which colour?']);
+  await open('/queue');
+  await page.shows('Paint the shed');
+  const card = `[...document.querySelectorAll('.card, .item, li, article')].filter((el) => el.innerText.includes('Paint the shed')).at(-1)`;
+  await page.run(`${card}.click()`);
+  await page.run(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbles: true }))`);
+  await until('the message box', () => page.run(`!!document.querySelector('textarea')`));
+  await page.run(`(() => {
+    const box = document.querySelector('textarea');
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(box), 'value').set.call(box, 'Go on with the roof');
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await until('[⏰ Send later]', () => page.click('Send later').then(() => page.run(`!!document.querySelector('.msg-later')`)));
+  await page.shows('When the limit resets');
+  await page.run(`document.querySelector('.msg-later').scrollIntoView({ block: 'center' })`);
+  if (process.env.SHOTS) await page.screenshot(path.join(process.env.SHOTS, 'pc-later-pick.png'));
+  await page.click('Send at', '.msg-later');
+  await page.shows('Go on with the roof”');
+  if (process.env.SHOTS) await page.screenshot(path.join(process.env.SHOTS, 'pc-later.png'));
+  await page.click('Send now');
+  await until('it arrives', () => fox!.inbox()[0]?.startsWith('Go on with the roof'));
+  await page.hides('Go on with the roof”');
 });
 
 // D-1115: more pages than the 6 connections a browser allows per address

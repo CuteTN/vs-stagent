@@ -12,6 +12,9 @@ import { usageView } from './usage.ts';
 // - [Auto continue] = our timer sends `continue` into the running session ~1 min after the reset (D-1093, D-1094).
 //   Claude's own auto-continue goes first: if the session moved by itself (busy again, a new prompt), ours skips
 // - it stays on for that session: capped again → again at the next reset, up to 3 in a row, then it waits (D-1095)
+// - before the reset, only real work clears it (a finished turn, a tool that ran). Claude gets prompts of its own then: a
+//   background job or agent that ended starts a turn, the limit holds that turn back, and nothing tells us (D-1191)
+// - a message of yours that waits for the same reset (⏰ server/scheduled.ts) goes in instead of `continue` (D-1189)
 // - the timer is saved in state.json: a reset missed while the PC slept / VS-Stagent was off is caught up when it's
 //   back; a closed tab can't receive it → the card says so + 💬 Prefill (D-1100)
 
@@ -132,8 +135,12 @@ export function nativeResumed(id: string): void {
   saveState();
 }
 
-/** a prompt went in: ours (just sent `continue`) keeps Auto continue on; yours ends it */
+/** the limit is still on, as Claude itself said (a guess doesn't count) */
+const beforeReset = (c: SessionMeta['capped'], now: number): boolean => !!c?.resetsAt && !c.guessed && now < c.resetsAt;
+
+/** a prompt went in: ours (just sent `continue`) keeps Auto continue on; yours ends it. Before the reset it changes nothing */
 export function cappedPrompted(m: SessionMeta, now = Date.now()): void {
+  if (beforeReset(m.capped, now)) return;
   delete m.capped;
   if (m.autoCont && !(m.autoCont.sentAt && now - m.autoCont.sentAt < OURS_MS)) delete m.autoCont;
 }
@@ -145,11 +152,22 @@ export function cappedStopped(m: SessionMeta, now = Date.now()): void {
   delete m.autoCont;
 }
 
+/** a tool ran: it works again, whatever the reset time says (the limit stopped only an agent, or you got more usage) */
+export function cappedWorked(m: SessionMeta, now = Date.now()): boolean {
+  if (!m.capped || now - m.capped.at < 5_000) return false;
+  delete m.capped;
+  return true;
+}
+
+/** "working" that began before the reset is a turn the limit holds back: it still shows as capped */
+export const holdsBack = (m: SessionMeta | undefined, busySince: number | undefined, now = Date.now()): boolean => beforeReset(m?.capped, now) || (!!m?.capped?.resetsAt && !m.capped.guessed && (busySince ?? 0) < m.capped.resetsAt);
+
 /** the session moved by itself (busy again, or a newer message) since it got capped → not capped any more */
 export function cappedMoved(m: SessionMeta, busySince: number | undefined, lastUserAt: number | undefined): boolean {
   const c = m.capped;
   if (!c) return false;
-  const after = c.at + 2_000;
+  if (beforeReset(c, Date.now())) return false;
+  const after = Math.max(c.at + 2_000, c.guessed ? 0 : (c.resetsAt ?? 0));
   if ((busySince && busySince > after) || (lastUserAt && lastUserAt > after)) {
     delete m.capped;
     saveState();
@@ -202,6 +220,7 @@ let snapOf: () => Snapshot | undefined = () => undefined;
 let changed: () => void = () => {};
 let timer: NodeJS.Timeout | undefined;
 let running = false;
+let replaced: (id: string, at: number) => boolean = () => false;
 let sender: (id: string, text: string) => Promise<{ ok: boolean; message: string }> = sendToSession;
 
 /** one pass: every due Auto continue is sent (or skipped: it moved by itself / its tab is closed) */
@@ -215,7 +234,13 @@ export async function cappedTick(now = Date.now()): Promise<number> {
       const c = m.capped;
       if (!c?.auto || c.auto > now) continue;
       const s = snap?.sessions.find((x) => x.id === id);
-      if (s && (s.state === 'working' || s.state === 'needs-you')) {
+      if (replaced(id, c.auto + AFTER_RESET_MS)) {
+        delete c.auto; // your own message goes in at this reset
+        saveState();
+        n++;
+        continue;
+      }
+      if (s && ((s.state === 'working' && !holdsBack(m, s.stateSince, now)) || s.state === 'needs-you')) {
         // it moved by itself (Claude's own auto-continue, or you): ours steps aside (D-1093)
         delete m.capped;
         saveState();
@@ -257,7 +282,8 @@ function plan(): void {
 /** something changed: look now */
 export const kick = () => setTimeout(() => void cappedTick(), 50).unref?.();
 
-export function initCapped(o: { snap: () => Snapshot | undefined; changed: () => void; send?: typeof sender }): void {
+export function initCapped(o: { snap: () => Snapshot | undefined; changed: () => void; replaced?: typeof replaced; send?: typeof sender }): void {
+  if (o.replaced) replaced = o.replaced;
   snapOf = o.snap;
   changed = o.changed;
   if (o.send) sender = o.send;

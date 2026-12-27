@@ -64,9 +64,14 @@ function throwawayCertificate(): Buffer {
   return Buffer.from(execFileSync('powershell.exe', ['-NoProfile', '-Command', script], { encoding: 'utf8', windowsHide: true }), 'base64');
 }
 let gateway: https.Server | undefined;
+let lazerLines: (() => void)[] = []; // cuts each open line of his chat: it stays open, but nothing comes through any more
 async function openGateway(): Promise<number> {
   gateway = https.createServer({ pfx: throwawayCertificate(), passphrase: 'test' }, (req, res) => {
-    const onward = http.request({ host: '127.0.0.1', port: server.port, path: req.url, method: req.method, headers: req.headers }, (answer) => (res.writeHead(answer.statusCode!, answer.headers), answer.pipe(res)));
+    const onward = http.request({ host: '127.0.0.1', port: server.port, path: req.url, method: req.method, headers: req.headers }, (answer) => {
+      res.writeHead(answer.statusCode!, answer.headers);
+      answer.pipe(res);
+      if (req.url === '/phone/api/lazer/events') lazerLines.push(() => (answer.unpipe(res), answer.resume()));
+    });
     onward.on('error', () => res.destroy());
     res.on('close', () => onward.destroy());
     req.pipe(onward);
@@ -107,7 +112,7 @@ test('🔐 closed until your finger: nothing to read, nothing to do', async () =
   assert.deepEqual((await ask('/phone/api/me')).body, { paired: true, name: 'Test phone', lock: 'setup' });
   const closed = async (lock: string) => {
     for (const route of ['/phone/api/state', '/phone/api/events', '/phone/api/push', `/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`, `/phone/api/sent?id=${FOX}`, ...FILE_ROUTES, '/phone/api/lazer/allowed', '/phone/api/lazer/events']) assert.deepEqual(await ask(route), { status: 423, body: { lock } }, route);
-    for (const route of ['/phone/api/here', '/phone/api/push', '/phone/api/push/test', '/phone/api/answer', '/phone/api/recap', '/phone/api/permit', ...['send', 'permit', 'stop', 'undo-log'].map((what) => `/phone/api/lazer/${what}`)]) assert.equal((await ask(route, { id: FOX, text: 'x' })).status, 423, route);
+    for (const route of ['/phone/api/here', '/phone/api/push', '/phone/api/push/test', '/phone/api/answer', '/phone/api/recap', '/phone/api/permit', '/phone/api/usage', '/phone/api/schedule', ...['send', 'permit', 'stop', 'undo-log'].map((what) => `/phone/api/lazer/${what}`)]) assert.equal((await ask(route, { id: FOX, text: 'x' })).status, 423, route);
     for (const action of ['task-add', 'dump', 'ghost-start', 'cont-cancel', undefined]) assert.equal((await ask('/phone/api/act', { action, text: 'x' })).status, 423, action);
     // the buttons on a notification still work
     for (const action of ['seen', 'cont']) assert.equal((await ask('/phone/api/act', { action, id: 'gone' })).status, 400);
@@ -132,6 +137,7 @@ const answer = (id: string, text: string, messageId: string) => ask('/phone/api/
 test('💬 only a phone you allowed reads and answers Claude', async () => {
   for (const route of [`/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`, `/phone/api/sent?id=${FOX}`, ...FILE_ROUTES, '/phone/api/lazer/events']) assert.equal((await ask(route)).status, 403);
   assert.equal((await ask('/phone/api/lazer/send', { text: 'Hello', messageId: 'message-000' })).status, 403);
+  assert.equal((await ask('/phone/api/schedule', { id: FOX, op: 'add', text: 'Hello', at: FAR, messageId: 'message-000' })).status, 403);
   assert.equal((await answer(FOX, 'Hello', 'message-000')).status, 403);
   assert.equal((await server.post('/api/devices/claude', { id: 'd1', on: true })).error, 'Only the ⚙ page can do that.');
   assert.deepEqual(await pcPage('/api/devices/claude', { id: 'd1', on: true }), { ok: true });
@@ -206,6 +212,26 @@ test('💬 what you sent from the phone, and whether Claude read it', async () =
   for (let count = 0; count < 25; count++) queued(second.replace(/^x+/, `again ${count}`));
   assert.deepEqual([(await sent()).length, (await sent())[0].text], [20, 'again 24']);
   assert.equal((await ask('/phone/api/sent?id=nope')).status, 404);
+});
+
+test('⏰ a message for later: once, however often the tap is sent; it says it came from the phone', async () => {
+  const later = async (body: object) => (await ask('/phone/api/schedule', { id: OWL, ...body })).body;
+  const at = Date.now() + 3_600_000;
+  assert.equal((await later({ op: 'add', text: 'No number', at })).ok, false);
+  assert.equal((await later({ op: 'add', text: 'x', at, id: 'nope', messageId: 'later-0000' })).ok, false);
+  for (let i = 0; i < 2; i++) assert.match((await later({ op: 'add', text: 'Read chapter 2', at, messageId: 'later-0001' })).message, /^⏰ Goes in at /);
+  assert.deepEqual((await sessionOf(OWL)).scheduled.map((message: any) => [message.id, message.text]), [['later-0001', 'Read chapter 2']]);
+  await until('on the list', async () => (await ask('/phone/api/state')).body.sessions.find((s: any) => s.id === OWL).later === at);
+  assert.ok((await later({ op: 'now', messageId: 'later-0001' })).ok);
+  await until('it arrives', () => owl.inbox().some((text) => text.startsWith('Read chapter 2\n\n(📱')));
+  assert.equal((await later({ op: 'cancel', messageId: 'later-0001' })).ok, false);
+});
+
+test('⛽ how much of the limits is used, asked now', async () => {
+  assert.deepEqual((await ask('/phone/api/usage', {})).body, { ok: true });
+  const { usage } = await until('the numbers', async () => ((await ask('/phone/api/state')).body.usage?.source === 'asked' ? (await ask('/phone/api/state')).body : undefined));
+  assert.deepEqual([usage.fiveHour.pct, usage.week.pct], [53, 91]);
+  assert.ok(usage.fiveHour.resetsAt > Date.now());
 });
 
 test('📄 a session’s files: its own folder, piece by piece, and nothing the phone may keep', async () => {
@@ -376,6 +402,13 @@ test('👽 Lazer: the same chat as on the PC, your words once, only what changed
   assert.ok(steps >= 4 && steps <= 15, `${steps} steps`);
   assert.ok(phone.chat.bytes - before < steps * 600, `${phone.chat.bytes - before} bytes in ${steps} steps`);
   assert.deepEqual(phone.chat.items, (await server.get('/api/lazer')).items);
+
+  // /usage: we answer it, he isn't asked
+  const told = lazer.messages().length;
+  await tellLazer('/usage');
+  await until('the numbers', () => phone.chat.status === 'idle' && /53%[\s\S]*91%/.test(phone.chat.items.at(-1)?.text));
+  assert.equal(phone.chat.items.at(-2).text, '/usage');
+  assert.equal(lazer.messages().length, told);
 
   // ⏹ stop; a late tap does nothing
   await tellLazer('wait');
@@ -580,6 +613,38 @@ test('the app: finger, tabs, a task, answer a session, reset the lock', { skip: 
   await page.click('Only the last one');
   await page.hides('again 24');
 
+  // ⏰ later: at the reset or a time; [Cancel]
+  await type('textarea', 'Go on with step 2');
+  await until('[⏰ Send later] wakes up', () => page.run(`!document.querySelector('.later-open').disabled`));
+  await page.click('Send later');
+  await page.shows('When the limit resets (');
+  await page.run(`document.querySelector('.later').scrollIntoView({ block: 'center' })`);
+  await shot('later-pick');
+  await page.click('When the limit resets');
+  await page.shows('GOES IN LATER');
+  assert.equal(await page.run(`document.querySelector('textarea').value`), '');
+  await type('textarea', 'And then step 3, with the long list of everything that is still open there');
+  await until('[⏰ Send later] wakes up', () => page.run(`!document.querySelector('.later-open').disabled`));
+  await page.click('Send later');
+  await until('[Send] is gone', () => page.run(`!document.querySelector('.send')`)); // nothing there that sends it right now
+  await page.click('Send at', '.later');
+  await page.shows('And then step 3');
+  await page.run(`[...document.querySelectorAll('h2')].find((h) => h.innerText.includes('GOES IN LATER')).scrollIntoView()`);
+  await shot('later');
+  assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+  await page.run('history.back()');
+  await page.shows('WAITING FOR YOU');
+  await page.hides('Goes in at');
+  await page.run(`[...document.querySelectorAll('h2')].find((h) => h.innerText.includes('SESSIONS')).scrollIntoView({ block: 'center' })`);
+  await shot('later-list');
+  await page.click('Fix the login', `#item-${FOX}`);
+  await page.shows('GOES IN LATER');
+  for (const left of [1, 0]) {
+    await page.click('Cancel');
+    await until('one less', async () => (await sessionOf(FOX)).scheduled.length === left);
+    await until('gone from the page too', () => page.run(`[...document.querySelectorAll('button')].filter((b) => b.innerText.includes('Send now')).length === ${left}`));
+  }
+
   // 🔐 a permission: the whole change, a second tap, and Claude goes on · ❓ a choice
   const edit = claudeAsks('Edit', { file_path: 'c:\\project\\login.ts', old_string: 'const wait = 10;', new_string: 'const wait = 30;\nconst retries = 3;' });
   await page.shows('Claude wants to use Edit');
@@ -614,6 +679,15 @@ test('the app: finger, tabs, a task, answer a session, reset the lock', { skip: 
   await page.shows('All 20 words.');
   assert.ok(await until('the newest words are in view', () => page.run('document.documentElement.scrollHeight - innerHeight - scrollY < 5')));
   await shot('lazer');
+  await tell('wait for it');
+  await page.shows('Lazer is writing');
+  await shot('lazer-thinking');
+  await page.click('Stop');
+  await page.hides('Lazer is writing');
+  for (const cut of lazerLines) cut(); // the line dies without a word: what you send opens a new one
+  await tell('Still there?');
+  await page.shows('You said: Still there?');
+  await page.shows('Ready');
   await tell('permit it');
   await page.shows('Lazer wants to use Bash');
   await shot('lazer-permission');
@@ -641,6 +715,8 @@ test('the app: finger, tabs, a task, answer a session, reset the lock', { skip: 
   await page.shows('BRAIN DUMP');
   await page.hides('YOUR ANSWER');
   assert.ok(await page.run(`document.body.innerText.indexOf('Test connection') < document.body.innerText.indexOf('BREAK')`));
+  await page.shows('CLAUDE’S LIMITS');
+  await page.shows('91%');
   await shot('misc');
   assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true); // nothing sticks out
 

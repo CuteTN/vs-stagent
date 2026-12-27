@@ -9,10 +9,11 @@ import { cleanSub, vapidPublicKey } from './webpush.ts';
 import { testPush } from './push.ts';
 import { phoneAct, phoneView } from './phoneView.ts';
 import { finishLock, lockState, startLock, usedNow } from './phoneLock.ts';
-import { phoneAnswer, phonePermit, phoneRecap, phoneReply, phoneSent, phoneSession } from './phoneSession.ts';
+import { phoneAnswer, phonePermit, phoneRecap, phoneReply, phoneSchedule, phoneSent, phoneSession } from './phoneSession.ts';
 import { lazerPermit, lazerSayOnce, lazerStop, lazerUndoLog, readLazer } from './phoneLazer.ts';
 import { findNamed, listChanged, listFolder, readChanges, readLines, searchFiles, sendMedia } from './phoneFiles.ts';
 import { fileOf } from './store.ts';
+import { checkUsage } from './usageCheck.ts';
 
 // 📱 The phone's door (Phase 29b…29d, D-1080). Requests whose Host is this PC's Tailscale name came through `tailscale
 // serve` (D-1079) and are handled here, and only here: they never reach the PC page's routes. An allowlist:
@@ -40,7 +41,7 @@ import { fileOf } from './store.ts';
 // Everything else is a 404, whoever asks. Every POST must come from the phone page itself (Origin = https://<host>), as JSON.
 
 export const COOKIE = 'stagent_device';
-const CLAUDE_ROUTES = ['/phone/api/session', '/phone/api/reply', '/phone/api/sent', '/phone/api/answer', '/phone/api/recap', '/phone/api/permit'];
+const CLAUDE_ROUTES = ['/phone/api/session', '/phone/api/reply', '/phone/api/sent', '/phone/api/answer', '/phone/api/recap', '/phone/api/permit', '/phone/api/schedule'];
 const FILES = '/phone/api/files/';
 const FILE_ROUTES = ['list', 'text', 'media', 'named', 'changed', 'find', 'diff'].map((what) => FILES + what);
 const LAZER = '/phone/api/lazer/';
@@ -177,7 +178,7 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
   // ---- paired devices only ----
   if (!p.startsWith('/phone/api/')) return send(res, 404, { error: 'not found' });
   const d: Device | undefined = deviceByKey(cookieKey(req));
-  const known = ['/phone/api/state', '/phone/api/events', '/phone/api/push', '/phone/api/push/test', '/phone/api/act', '/phone/api/lock/start', '/phone/api/lock/finish', '/phone/api/here', ...CLAUDE_ROUTES, ...FILE_ROUTES, ...LAZER_ROUTES];
+  const known = ['/phone/api/state', '/phone/api/events', '/phone/api/push', '/phone/api/push/test', '/phone/api/act', '/phone/api/lock/start', '/phone/api/lock/finish', '/phone/api/here', '/phone/api/usage', ...CLAUDE_ROUTES, ...FILE_ROUTES, ...LAZER_ROUTES];
   if (!known.includes(p)) return send(res, 404, { error: 'not found' });
   if (!d) return send(res, 401, { paired: false });
   if (!hooks) return send(res, 503, { error: 'starting' });
@@ -187,7 +188,7 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
     const r = finishLock(d, host, await readBody(req));
     return send(res, r.ok ? 200 : 400, r);
   }
-  const body = req.method === 'POST' ? await readBody(req, p === '/phone/api/answer' || p === '/phone/api/permit' || p.startsWith(LAZER) ? 150_000 : 8_000) : {};
+  const body = req.method === 'POST' ? await readBody(req, p === '/phone/api/answer' || p === '/phone/api/permit' || p === '/phone/api/schedule' || p.startsWith(LAZER) ? 150_000 : 8_000) : {};
   const fromNotification = p === '/phone/api/act' && (body.action === 'seen' || body.action === 'cont');
   const lock = lockState(d);
   if (lock !== 'open' && !fromNotification) return send(res, 423, { lock });
@@ -239,11 +240,18 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'method' });
     usedNow(d);
-    const r = p === '/phone/api/answer' ? await phoneAnswer(hooks.snap(), body, hooks.answered) : p === '/phone/api/permit' ? phonePermit(hooks.snap(), body) : phoneRecap(hooks.snap(), String(body.id ?? ''));
+    const r = p === '/phone/api/answer' ? await phoneAnswer(hooks.snap(), body, hooks.answered) : p === '/phone/api/permit' ? phonePermit(hooks.snap(), body) : p === '/phone/api/schedule' ? await phoneSchedule(hooks.snap(), body) : phoneRecap(hooks.snap(), String(body.id ?? ''));
     hooks.changed();
     return send(res, r.ok ? 200 : 400, r);
   }
 
+  if (req.method === 'POST' && p === '/phone/api/usage') {
+    // ⛽ fresh numbers: no Claude run, no tokens (D-1185). They come with the next view
+    usedNow(d);
+    const ok = await checkUsage();
+    hooks.changed();
+    return send(res, ok ? 200 : 502, ok ? { ok } : { ok, message: 'Claude didn’t answer. Try again in a moment.' });
+  }
   if (req.method === 'GET' && p === '/phone/api/state') return send(res, 200, phoneView(hooks.snap()));
   if (req.method === 'GET' && p === '/phone/api/events') {
     openStream(req, res, d, streams);

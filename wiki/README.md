@@ -25,7 +25,8 @@
 | 9f | [achievements.md](achievements.md) | 🏅 Achievements: badges only (Phase 24, planning) |
 | 9g | [devices.md](devices.md) | 📱 Your phone gets notifications; pairing + your OK (Phase 29, built) |
 | 9i | [phone.md](phone.md) | 📱 The phone app does more: answer Claude, tasks, Allow / Deny, Lazer (Phase 30, planned) |
-| 9h | [limits.md](limits.md) | ⛽ Capped: a session stopped by the usage limit + Auto continue (Phase 29e, built) |
+| 9h | [limits.md](limits.md) | ⛽ Capped: a session stopped by the usage limit + Auto continue (Phase 29e, built) · ⏰ messages for later (Phase 35, built) |
+| 9j | [lessons.md](lessons.md) | 🩹 What went wrong once, one line each |
 | 9b | [roadmap.md](roadmap.md) | Phases |
 | 10 | [decisions.md](decisions.md) | ✅ decided · 🟡 default (going ahead unless you object) · ❌ rejected |
 | 11 | [open-questions.md](open-questions.md) | What's still open |

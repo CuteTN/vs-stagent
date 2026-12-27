@@ -62,6 +62,18 @@ export interface SessionView {
   redoxRun?: RunLabel; // ▶️ the ♾️ Redox run it's on → "♾️ step 3/8: …" on its card, opens the live chart (D-903)
   feel?: Feel; // 🥪 your 😖 ugh / 😍 like tap (D-774, D-785)
   capped?: CappedView; // ⛽ stopped by the usage limit, while it hasn't moved since (Phase 29e)
+  scheduled?: ScheduledView[]; // ⏰ messages that go in later, the next one first (D-1186)
+  resetAt?: number; // ⏰ "when the limit resets", if we know (open sessions)
+}
+
+/** ⏰ a message you wrote for later */
+export interface ScheduledView {
+  id: string;
+  text: string;
+  at: number;
+  atReset?: boolean; // goes in when the limit resets
+  missed?: string; // it couldn't go in: 'tab-closed', else why
+  missedAt?: number;
 }
 
 /** ⛽ Capped: a session the usage limit stopped (Phase 29e, wiki/limits.md, D-1092…D-1103) */
@@ -416,7 +428,7 @@ export interface UsageLimits {
   fiveHour?: UsageWindow;
   week?: UsageWindow;
   at: number; // ms: when this was measured
-  source: 'run' | 'cache'; // a live run of ours, or Claude's own (often stale) cache in ~/.claude.json
+  source: 'run' | 'cache' | 'asked'; // a live run of ours, Claude's own (often stale) cache in ~/.claude.json, or you asked just then (D-1185)
 }
 
 /** 🎗️ your own reminder (D-312…D-314, D-416, D-417, D-469): not a task — no score, no win, no ledger. */

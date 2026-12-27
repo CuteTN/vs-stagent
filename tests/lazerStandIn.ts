@@ -17,6 +17,7 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', as
   fs.appendFileSync(log, line + '\\n');
   const message = JSON.parse(line);
   if (message.type === 'control_response') return reply('Got: ' + JSON.stringify(message.response.response));
+  if (message.type === 'control_request' && message.request.subtype === 'get_usage') return say({ type: 'control_response', response: { subtype: 'success', request_id: message.request_id, response: { rate_limits: { five_hour: { utilization: 53, resets_at: new Date(Date.now() + 2 * 3600000).toISOString() }, seven_day: { utilization: 91.4, resets_at: new Date(Date.now() + 3 * 86400000).toISOString() } } } } });
   if (message.type === 'control_request') return say({ type: 'result' });
   const text = message.message.content[0].text.split('\\n\\n(VS-Stagent')[0];
   if (text.startsWith('permit')) return askTool('Bash', { command: 'node stagent.mjs jump fox\\n&& ' + 'a'.repeat(500) + ' last', description: 'Jump to it' });

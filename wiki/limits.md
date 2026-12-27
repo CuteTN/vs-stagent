@@ -41,3 +41,21 @@
 **Checked automatically:** 80 checks (the reset words: `3:45pm`, `3pm`, a past time → tomorrow, `Mon 12:00am`, `Dec 12, 3pm (zone)`, `Jan 2` → next year, `15:30`; ⛽'s windows and the guess; a server_error isn't capped; a second StopFailure is the same stop; the Stop of that turn keeps it; scheduled at reset + 1 min, nothing before, `continue` after; our prompt keeps it on, capped again → again by itself, stops after 3; your own prompt / a normal Stop end it; Claude's own fired → ours steps aside; busy before our timer → nothing sent; past the reset → now; tab closed → Prefill + a phone note; a reset missed while off → sent late on start; saved in state.json; install adds StopFailure and keeps your own hooks) · a test server with temp data: the card, the phone page at 360 and 340 px ([▶ Auto cont]), the service worker's buttons in a real Edge · the 29a–29d tests again: all pass (one old check still expected the first test-push title).
 
 **Your test:** restart the server → ❔ → 🔧 Prerequisites → **[Update]** on Hooks → restart your Claude sessions (an open one keeps its old hooks). Then, whenever a real limit hits: does the card say ⛽ Capped with the right reset time? Press [▶ Auto continue] (or let Claude's own go first) and tell me what happened. `hooks.log` in the data folder has the raw event.
+
+## What real limits showed (2026-12-27: 14 of them, `hooks.log` + transcripts)
+- **Why ⛽ got lost:** when a background job or agent ends, Claude starts a turn by itself. The hook says `UserPromptSubmit`, its text starts with `<task-notification>`. We took it for your prompt and dropped the label. The limit then holds that turn back with no hook at all, so it never came back. Fixed: D-1191.
+- **Claude's own auto-continue didn't move any session in VS Code:** each one stayed still until the user came back. The one that did go on had set its own timer while it still had tokens.
+- VS Code was closed ~23 and ~37 min after two of the limits: a closed tab can't receive anything.
+
+## Messages for later (Phase 35)
+Is there something built in that sends a message later without tokens? Not that we found, 2026-12-27: no command or setting of the extension does it. `autoContinueAtUsageLimit` can't carry your words, `/loop` and `/schedule` need tokens to set up. So VS-Stagent does it (D-1186…D-1190).
+
+| | |
+|---|---|
+| `server/scheduled.ts` | the list (in `state.json`, so a restart keeps it), a look every 5 s, sending through the inbox. A time missed while the PC slept is caught up |
+| When | reset + 1 min, or your time. The limit still on then → after its reset. Stopped within 2 min → once more after the next one, 3 tries |
+| What Claude sees | your words + a line in brackets: typed ahead of time by the user, gives no permission by itself. From the phone: the phone's line ([phone.md](phone.md#being-trusted-33a-33b)) |
+| `POST /api/schedule` · `/phone/api/schedule` | `{id, op: 'add', text, at: time \| 'reset'}` · `{id, op: 'now' \| 'cancel', messageId}`. The phone needs its Claude switch and sends its own `messageId`, so a tap sent twice schedules once |
+| `server/usageCheck.ts` | `get_usage` over stream-json with `skip_behaviors`: ~2 s. Without it, or with `/usage`, Claude reads every chat on the PC first: 80–95 s here |
+
+Limits of it: the PC must be awake, VS-Stagent on and the session's tab open. Opening a closed tab by itself through the 🧩 extension is possible, not built.

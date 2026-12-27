@@ -1,9 +1,10 @@
-import type { SessionView, Snapshot } from '../shared/types.ts';
+import type { ScheduledView, SessionView, Snapshot } from '../shared/types.ts';
 import { isBusy } from '../shared/types.ts';
 import { cardsReachPhone, hooksMissing } from './hooks.ts';
 import { asksOf, decidePermission, type Ask } from './permits.ts';
 import { requestRecap } from './moma.ts';
 import { phoneNote, sentFromPhone, type SentMessage } from './phoneMessages.ts';
+import { schedule, scheduledView, sendScheduledNow, unschedule } from './scheduled.ts';
 import { sendToSession } from './send.ts';
 import { meta, saveState, state } from './state.ts';
 import { logActivity } from './stats.ts';
@@ -24,6 +25,8 @@ export interface PhoneSession {
   waits: boolean; // a permission or question is open on the PC
   asks: Ask[]; // 🔐 … and you can answer it here (30c)
   sent?: { last: SentMessage; earlier: number }; // 💬 what you sent it from the phone (D-1165)
+  scheduled: ScheduledView[]; // ⏰ what goes in later (D-1186)
+  resetAt?: number; // ⏰ when the limit resets, if we know
   oldHooks: boolean; // you can't: ❔ 🔧 Prerequisites → [Update] on the PC
 }
 
@@ -49,6 +52,8 @@ export async function phoneSession(snap: Snapshot, id: string, file: string | un
     waits: s.state === 'needs-you',
     asks: asksOf(id),
     ...(sent.length ? { sent: { last: sent.at(-1)!, earlier: sent.length - 1 } } : {}),
+    scheduled: scheduledView(id) ?? [], // not the view's: you just changed it, and that one is a moment old
+    ...(s.resetAt ? { resetAt: s.resetAt } : {}),
     oldHooks: hooksMissing().includes('PermissionRequest'),
   };
 }
@@ -81,6 +86,17 @@ export function phonePermit(snap: Snapshot, body: Record<string, unknown>): { ok
     saveState();
   }
   return r;
+}
+
+/** ⏰ add / cancel / send now, only on a session your lens shows */
+export async function phoneSchedule(snap: Snapshot, body: Record<string, unknown>): Promise<{ ok: boolean; message: string }> {
+  const s = find(snap, String(body.id ?? ''));
+  if (!s) return { ok: false, message: 'That session isn’t there any more.' };
+  if (body.op === 'cancel') return unschedule(s.id, body.messageId);
+  if (body.op === 'now') return sendScheduledNow(s.id, body.messageId, s.state !== 'ended');
+  if (body.op !== 'add' || !/^[\w-]{8,64}$/.test(String(body.messageId ?? ''))) return { ok: false, message: 'That didn’t work.' };
+  if (s.state === 'ended') return { ok: false, message: 'Its tab is closed on the PC, so it can’t get messages.' };
+  return schedule(s.id, body.text, body.at, 'phone', String(body.messageId));
 }
 
 type Answer = { ok: boolean; message: string; kept?: boolean };

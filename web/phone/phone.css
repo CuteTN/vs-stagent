@@ -212,3 +212,16 @@ button.line-number { position: sticky; left: 0; background: #12141a; }
 .pdf-box { margin: 0 -14px; overflow-x: auto; }
 .pdf-page { margin: 0 0 6px; }
 .pdf-paper { background: #fff; } .pdf-paper canvas { display: block; width: 100%; height: 100%; }
+
+/* 35: ⛽ Claude’s limits, ⏰ messages for later, 👽 he is thinking */
+.limit + .limit { margin-top: 12px; }
+.limit-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.limit-bar { height: 8px; margin-top: 6px; border-radius: 999px; background: #12141a; overflow: hidden; }
+.limit-bar span { display: block; height: 100%; border-radius: inherit; }
+.later-chip { color: var(--accent); margin-top: 2px; }
+.later-open { width: 100%; margin-top: 8px; }
+.later { margin-top: 10px; }
+.later > .pill { width: 100%; white-space: normal; }
+.later .field { width: 100%; min-width: 0; margin: 14px 0 8px; }
+.dots::after { content: "…"; animation: dots 1.2s steps(1) infinite; display: inline-block; width: 1.2em; text-align: left; }
+@keyframes dots { 0% { content: "."; } 33% { content: ".."; } 66% { content: "…"; } }
