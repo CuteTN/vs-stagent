@@ -4,6 +4,7 @@ import type { PhoneLazerItem, PhoneLazerStep } from '../../server/phoneLazer.ts'
 import { chatMd } from '../chatMd.ts';
 import { onFileLink } from './files/Files.tsx';
 import { api, post, useKept, useMessageId } from './api.ts';
+import { ALLOWED_ROUTE, useLine } from './line.ts';
 import { PermissionCard, QuestionCard } from './AskCard.tsx';
 import { NotAllowed } from './NotAllowed.tsx';
 
@@ -12,10 +13,7 @@ import { NotAllowed } from './NotAllowed.tsx';
 
 type Chat = Pick<PhoneLazerStep, 'status' | 'error' | 'workingOn' | 'logs'> & { items: PhoneLazerItem[] };
 const ROUTE = '/phone/api/lazer';
-const NEAR_END_PX = 120, RETRY_MS = 3000;
-// his line can die without a word, like the main one (D-1106): the PC pings every 20 s, so silence = open a new one.
-// And what you send shows up in the chat at once; if it doesn't, the line is dead now (D-1192)
-const DEAD_MS = 50_000, STALE_MS = 25_000, ECHO_MS = 4_000;
+const NEAR_END_PX = 120;
 
 interface Props {
   up: boolean; // the line to the PC is up: a fresh one after a break opens his again too
@@ -29,51 +27,18 @@ interface Props {
 function useLazerChat(up: boolean, refresh: unknown, onStatus: Props['onStatus']): { chat: Chat | null; allowed: boolean; expectWord: () => void } {
   const [chat, setChat] = useState<Chat | null>(null);
   const [allowed, setAllowed] = useState(true);
-  const [attempt, setAttempt] = useState(0);
-  const lastWord = useRef(Date.now()); // from the PC, a ping too
-  const lastStep = useRef(0); // something new in the chat
-  const echo = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    if (!up || !allowed) return;
-    const source = new EventSource(`${ROUTE}/events`);
-    let fresh = true;
-    let retry: number | undefined;
-    lastWord.current = Date.now();
-    const reopen = () => setAttempt((n) => n + 1);
-    source.addEventListener('ping', () => void (lastWord.current = Date.now()));
-    const watch = window.setInterval(() => Date.now() - lastWord.current > DEAD_MS && reopen(), 5_000);
-    const back = () => document.visibilityState === 'visible' && Date.now() - lastWord.current > STALE_MS && reopen();
-    document.addEventListener('visibilitychange', back);
-    source.addEventListener('lazer', (e) => {
-      const { drop, from, items, ...rest } = JSON.parse((e as MessageEvent).data) as PhoneLazerStep;
-      lastWord.current = lastStep.current = Date.now();
-      const first = fresh;
-      fresh = false;
-      setChat((before) => ({ ...rest, items: [...(first ? [] : (before?.items ?? []).slice(drop, drop + from)), ...items] }));
-    });
-    source.onerror = () => {
-      fresh = true; // the next line starts with the whole chat
-      // refused, locked, or just a blink? (an EventSource doesn't say which)
-      void api<{ allowed?: boolean }>(`${ROUTE}/allowed`).then(
-        (r) => !onStatus(r.status) && r.status === 403 && (source.close(), setAllowed(false)),
-        () => undefined,
-      );
-      // given up by the browser while the main line is fine: open it again ourselves
-      clearTimeout(retry);
-      if (source.readyState === EventSource.CLOSED) retry = window.setTimeout(reopen, RETRY_MS);
-    };
-    return () => (clearTimeout(retry), clearInterval(watch), document.removeEventListener('visibilitychange', back), source.close());
-  }, [up, allowed, attempt]);
+  const expectWord = useLine<PhoneLazerStep>({
+    url: `${ROUTE}/events`,
+    event: 'lazer',
+    on: up && allowed,
+    onStatus,
+    onRefused: () => setAllowed(false),
+    onStep: ({ drop, from, items, ...rest }, first) => setChat((before) => ({ ...rest, items: [...(first ? [] : (before?.items ?? []).slice(drop, drop + from)), ...items] })),
+  });
   useEffect(() => {
     if (allowed) return;
-    void api(`${ROUTE}/allowed`).then((r) => !onStatus(r.status) && r.status === 200 && setAllowed(true), () => undefined);
+    void api(ALLOWED_ROUTE).then((r) => !onStatus(r.status) && r.status === 200 && setAllowed(true), () => undefined);
   }, [refresh]);
-  useEffect(() => () => clearTimeout(echo.current), []);
-  const expectWord = () => {
-    const asked = Date.now();
-    clearTimeout(echo.current);
-    echo.current = window.setTimeout(() => lastStep.current < asked && setAttempt((n) => n + 1), ECHO_MS);
-  };
   return { chat, allowed, expectWord };
 }
 
@@ -81,7 +46,7 @@ export function LazerPage({ up, refresh, say, onStatus, onFile, onFiles }: Props
   const { chat, allowed, expectWord } = useLazerChat(up, refresh, onStatus);
   const [text, setText] = useKept('lazer');
   const [busy, setBusy] = useState(false);
-  const message = useMessageId();
+  const message = useMessageId('lazer');
   const follow = useRef(true); // new messages scroll into view, unless you scrolled up to read
 
   useEffect(() => {

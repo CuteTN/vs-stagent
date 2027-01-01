@@ -7,19 +7,27 @@
 //
 // Hooks answer with {} and time out after 2 s; if VS-Stagent isn't running, sessions carry on normally (S4).
 // PermissionRequest waits up to a day: it runs next to Claude's own dialog, so your phone can answer too (Phase 30c).
+// It's a small program, scripts/ask-phone.mjs, so the question survives a restart of VS-Stagent (D-1201).
 // Without a phone that may answer, VS-Stagent says {} at once.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const PORT = Number(process.env.PORT ?? 4777);
 const FILE = path.join(process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude'), 'settings.json');
 // StopFailure: a turn that ended on an API error; `rate_limit` = ⛽ capped by the usage limit (Phase 29e)
 const EVENTS = ['Notification', 'Stop', 'StopFailure', 'UserPromptSubmit', 'PostToolUse', 'SessionEnd', 'PermissionRequest'];
-const timeoutOf = (event) => (event === 'PermissionRequest' ? 86_400 : 2); // seconds
+const DAY_S = 86_400;
+const quoted = (file) => `"${file.replaceAll('\\', '/')}"`; // Claude runs it in Git Bash; this node, because VSCode may not have one on its PATH
+const ASK_PHONE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'ask-phone.mjs');
+const hookFor = (event) =>
+  event === 'PermissionRequest'
+    ? { type: 'command', command: `${quoted(process.execPath)} ${quoted(ASK_PHONE)} ${PORT}`, timeout: DAY_S }
+    : { type: 'http', url: `http://127.0.0.1:${PORT}/hook`, timeout: 2 };
 const uninstall = process.argv.includes('--uninstall');
 
-const isOurs = (h) => h?.type === 'http' && /^http:\/\/127\.0\.0\.1:\d+\/hook$/.test(h.url ?? '');
+const isOurs = (h) => (h?.type === 'http' && /^http:\/\/127\.0\.0\.1:\d+\/hook$/.test(h.url ?? '')) || (h?.type === 'command' && /\/ask-phone\.mjs" \d+$/.test(h.command ?? ''));
 
 const settings = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : {};
 if (fs.existsSync(FILE)) {
@@ -34,7 +42,7 @@ for (const event of EVENTS) {
   const groups = (settings.hooks[event] ?? [])
     .map((g) => ({ ...g, hooks: (g.hooks ?? []).filter((h) => !isOurs(h)) }))
     .filter((g) => g.hooks.length > 0);
-  if (!uninstall) groups.push({ hooks: [{ type: 'http', url: `http://127.0.0.1:${PORT}/hook`, timeout: timeoutOf(event) }] });
+  if (!uninstall) groups.push({ hooks: [hookFor(event)] });
   if (groups.length) settings.hooks[event] = groups;
   else delete settings.hooks[event];
 }

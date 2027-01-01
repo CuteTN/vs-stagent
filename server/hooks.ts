@@ -14,6 +14,8 @@ const SETTINGS = path.join(CLAUDE_DIR, 'settings.json');
 
 /** the events scripts/install-hooks.mjs installs (keep in step) */
 export const HOOK_EVENTS = ['Notification', 'Stop', 'StopFailure', 'UserPromptSubmit', 'PostToolUse', 'SessionEnd', 'PermissionRequest'];
+/** in `missing` when PermissionRequest is still the plain http hook: a restart takes its card off the phone for good (D-1201) */
+export const CARDS_SURVIVE = 'cards that survive a restart';
 const OUR_URL = /^http:\/\/127\.0\.0\.1:\d+\/hook$/;
 
 let installedCache: { mtime: number; installed: boolean; missing: string[] } = { mtime: -1, installed: false, missing: [] };
@@ -25,8 +27,11 @@ function readInstalled() {
       let missing: string[] = [];
       try {
         const hooks = JSON.parse(text).hooks ?? {};
-        const ours = (e: string) => (hooks[e] ?? []).some((g: any) => (g?.hooks ?? []).some((h: any) => h?.type === 'http' && OUR_URL.test(h.url ?? '')));
-        missing = HOOK_EVENTS.filter((e) => !ours(e));
+        const has = (e: string, is: (h: any) => boolean) => (hooks[e] ?? []).some((g: any) => (g?.hooks ?? []).some(is));
+        const overHttp = (h: any) => h?.type === 'http' && OUR_URL.test(h.url ?? '');
+        const asksAgain = (h: any) => h?.type === 'command' && String(h.command).includes('ask-phone.mjs');
+        missing = HOOK_EVENTS.filter((e) => !has(e, overHttp) && !has(e, asksAgain));
+        if (!missing.includes('PermissionRequest') && !has('PermissionRequest', asksAgain)) missing.push(CARDS_SURVIVE);
       } catch {
         /* unreadable JSON: only "installed or not" below */
       }

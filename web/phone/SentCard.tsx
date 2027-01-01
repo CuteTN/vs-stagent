@@ -7,6 +7,7 @@ export interface Sent {
   text: string;
   at: number;
   read: boolean;
+  handled: boolean;
 }
 
 const when = (at: number) => {
@@ -22,7 +23,7 @@ function Message({ sent, closed }: { sent: Sent; closed: boolean }) {
     <div className="sent">
       <p className={long && !whole ? 'sent-text short' : 'sent-text'}>{sent.text}</p>
       <div className="muted small">
-        {when(sent.at)} · {sent.read ? '✓ Claude read it' : closed ? '✕ Not read: the tab was closed' : '⏳ Waiting in line'}
+        {when(sent.at)} · {sent.handled ? '✅ Claude handled it' : sent.read ? '✓ Claude read it' : closed ? '✕ Not read: the tab was closed' : '⏳ Waiting in line'}
         {long && (
           <button className="link" aria-expanded={whole} onClick={() => setWhole(!whole)}>
             {whole ? 'Show less' : 'Show all'}
@@ -43,7 +44,7 @@ export function SentCard({ id, last, earlier, closed, say, onStatus }: { id: str
       .then((r) => current && !onStatus(r.status) && setAll(r.body.sent ?? []))
       .catch(() => current && say('Can’t reach your PC (Tailscale off?)', true));
     return () => void (current = false);
-  }, [open, id, last.at, last.read]);
+  }, [open, id, last.at, last.read, last.handled]);
   return (
     <section className="card">
       <h2>📨 You sent</h2>

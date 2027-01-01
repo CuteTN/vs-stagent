@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import type { AddressInfo } from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { openBrowser, skipPages, type Browser } from './browser.ts';
@@ -111,7 +112,7 @@ test('only a paired phone, only from its own page, only its own routes', async (
 test('🔐 closed until your finger: nothing to read, nothing to do', async () => {
   assert.deepEqual((await ask('/phone/api/me')).body, { paired: true, name: 'Test phone', lock: 'setup' });
   const closed = async (lock: string) => {
-    for (const route of ['/phone/api/state', '/phone/api/events', '/phone/api/push', `/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`, `/phone/api/sent?id=${FOX}`, ...FILE_ROUTES, '/phone/api/lazer/allowed', '/phone/api/lazer/events']) assert.deepEqual(await ask(route), { status: 423, body: { lock } }, route);
+    for (const route of ['/phone/api/state', '/phone/api/events', '/phone/api/push', `/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`, `/phone/api/sent?id=${FOX}`, `/phone/api/talk?id=${FOX}`, ...FILE_ROUTES, '/phone/api/lazer/allowed', '/phone/api/lazer/events']) assert.deepEqual(await ask(route), { status: 423, body: { lock } }, route);
     for (const route of ['/phone/api/here', '/phone/api/push', '/phone/api/push/test', '/phone/api/answer', '/phone/api/recap', '/phone/api/permit', '/phone/api/usage', '/phone/api/schedule', ...['send', 'permit', 'stop', 'undo-log'].map((what) => `/phone/api/lazer/${what}`)]) assert.equal((await ask(route, { id: FOX, text: 'x' })).status, 423, route);
     for (const action of ['task-add', 'dump', 'ghost-start', 'cont-cancel', undefined]) assert.equal((await ask('/phone/api/act', { action, text: 'x' })).status, 423, action);
     // the buttons on a notification still work
@@ -135,7 +136,7 @@ const sessionOf = async (id: string) => (await ask(`/phone/api/session?id=${id}`
 const answer = (id: string, text: string, messageId: string) => ask('/phone/api/answer', { id, text, messageId });
 
 test('💬 only a phone you allowed reads and answers Claude', async () => {
-  for (const route of [`/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`, `/phone/api/sent?id=${FOX}`, ...FILE_ROUTES, '/phone/api/lazer/events']) assert.equal((await ask(route)).status, 403);
+  for (const route of [`/phone/api/session?id=${FOX}`, `/phone/api/reply?id=${FOX}`, `/phone/api/sent?id=${FOX}`, `/phone/api/talk?id=${FOX}`, ...FILE_ROUTES, '/phone/api/lazer/events']) assert.equal((await ask(route)).status, 403);
   assert.equal((await ask('/phone/api/lazer/send', { text: 'Hello', messageId: 'message-000' })).status, 403);
   assert.equal((await ask('/phone/api/schedule', { id: FOX, op: 'add', text: 'Hello', at: FAR, messageId: 'message-000' })).status, 403);
   assert.equal((await answer(FOX, 'Hello', 'message-000')).status, 403);
@@ -183,6 +184,10 @@ test('📨 with the card hook installed, your words say how Claude gets your OK;
 /** what Claude Code writes when a message from the inbox gets in line, and when Claude reads it */
 const queued = (content: string) => fox.record({ type: 'queue-operation', operation: 'enqueue', content });
 const readAsTurn = (content: string) => fox.record({ type: 'user', isMeta: true, origin: { kind: 'peer', from: 'unknown' }, message: { role: 'user', content: `Another Claude session sent a message:\n${content}\n\nThis came from another Claude session` } });
+/** Claude says something: in the middle of its work, or as its answer */
+const claudeSays = (text: string, stop_reason = 'tool_use', more: object = {}) => fox.record({ type: 'assistant', message: { content: [{ type: 'text', text }], stop_reason }, ...more });
+/** a short note between two steps, as Claude Code often keeps it; without words it's real thinking */
+const claudeNotes = (thinking: string, stop_reason = 'tool_use') => fox.record({ type: 'assistant', message: { content: [{ type: 'thinking', thinking, signature: 'x' }], stop_reason } });
 const readMidTurn = (prompt: string) => fox.record({ type: 'attachment', attachment: { type: 'queued_command', prompt } });
 
 test('💬 what you sent from the phone, and whether Claude read it', async () => {
@@ -212,6 +217,73 @@ test('💬 what you sent from the phone, and whether Claude read it', async () =
   for (let count = 0; count < 25; count++) queued(second.replace(/^x+/, `again ${count}`));
   assert.deepEqual([(await sent()).length, (await sent())[0].text], [20, 'again 24']);
   assert.equal((await ask('/phone/api/sent?id=nope')).status, 404);
+});
+
+/** a session's live line, as the page keeps it */
+function openTalk(id: string) {
+  const talk = { said: [] as any[], live: false, sent: undefined as any, steps: 0, closed: false };
+  const req = http.request({ host: '127.0.0.1', port: server.port, path: `/phone/api/talk?id=${id}`, headers: { host: HOST, cookie: COOKIE } }, (res) => {
+    let text = '';
+    res.setEncoding('utf8').on('data', (chunk) => {
+      const events = (text += chunk).split('\n\n');
+      text = events.pop()!;
+      for (const event of events.filter((e) => e.startsWith('event: talk'))) {
+        const { from, said, ...rest } = JSON.parse(event.slice(event.indexOf('data: ') + 6));
+        const changed = said.map((one: any) => one.number);
+        Object.assign(talk, { sent: undefined }, rest, { steps: talk.steps + 1, said: [...talk.said.filter((one) => one.number >= from && !changed.includes(one.number)), ...said] });
+      }
+    });
+    res.on('close', () => (talk.closed = true));
+  });
+  req.on('error', () => (talk.closed = true)).end();
+  return { talk, close: () => req.destroy() };
+}
+
+test('💬 live: each message of Claude as it writes it, no tools; yours are handled when its turn ends', async () => {
+  const { talk, close } = openTalk(FOX);
+  await until('the line', () => talk.steps);
+  assert.equal(talk.live, false);
+  const texts = () => talk.said.map((one) => one.text);
+  const note = fox.inbox().at(-1)!.replace(/^x+/, 'Handle this');
+  queued(note);
+  await until('in line', () => talk.sent?.last.text === 'Handle this' && !talk.sent.last.read);
+  fox.setStatus('busy');
+  readAsTurn(note);
+  await until('read', () => talk.sent.last.read);
+  await until('it works', () => talk.live);
+  fox.record({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'npm test' } }], stop_reason: 'tool_use' } });
+  claudeSays('First I look at the **tests**.');
+  await until('its first words', () => texts().at(-1) === 'First I look at the **tests**.');
+  claudeNotes('');
+  claudeNotes('The cause is the **clock**.', 'end_turn'); // the answer is still to come
+  await until('a note between two steps', () => texts().at(-1) === 'The cause is the **clock**.');
+  assert.ok(texts().every(Boolean));
+  assert.deepEqual([talk.sent.last.handled, talk.said.at(-1).ends], [false, undefined]);
+  claudeSays('An agent talks', 'end_turn', { isSidechain: true });
+  claudeSays('Two are red.');
+  await until('the next', () => texts().at(-1) === 'Two are red.');
+  assert.ok(!texts().some((text) => /agent|npm/.test(text)));
+  assert.equal(talk.sent.last.handled, false);
+  claudeSays('Both are green now.', 'end_turn');
+  fox.setStatus('idle');
+  await until('handled', () => talk.sent.last.handled);
+  await until('it rests', () => !talk.live);
+  assert.equal((await sessionOf(FOX)).sent.last.handled, true);
+  // the next turn starts with that answer; the limit cuts it short: read, not handled
+  queued(note);
+  readAsTurn(note);
+  claudeSays('You’ve hit your limit', 'stop_sequence');
+  await until('a new turn', () => texts().at(-1) === 'You’ve hit your limit');
+  assert.deepEqual(texts(), ['Both are green now.', 'You’ve hit your limit']);
+  assert.deepEqual([talk.sent.last.read, talk.sent.last.handled], [true, false]);
+  claudeSays(FULL_REPLY, 'end_turn');
+  await until('handled later', () => talk.sent.last.handled);
+
+  await pcPage('/api/devices/claude', { id: 'd1', on: false });
+  await until('closed by the switch', () => talk.closed);
+  await pcPage('/api/devices/claude', { id: 'd1', on: true });
+  assert.equal((await ask('/phone/api/talk?id=nope')).status, 404);
+  close();
 });
 
 test('⏰ a message for later: once, however often the tap is sent; it says it came from the phone', async () => {
@@ -334,18 +406,82 @@ test('answered on the PC: the card goes, Claude gets no opinion from us', async 
   await asks(0);
 });
 
+/** the program Claude runs for a question: `answer` is what it tells Claude */
+function claudeRunsHook(tool_name: string, tool_input: object) {
+  fox.setStatus('waiting');
+  const child = spawn(process.execPath, ['scripts/ask-phone.mjs', String(server.port)], { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
+  child.stdin.end(JSON.stringify({ hook_event_name: 'PermissionRequest', session_id: FOX, cwd: fox.cwd, tool_name, tool_input }));
+  let text = '';
+  child.stdout.setEncoding('utf8').on('data', (chunk) => (text += chunk));
+  return new Promise<any>((resolve) => child.on('close', () => resolve(JSON.parse(text))));
+}
+
+test('❓ a question stays on the phone when VS-Stagent restarts', async () => {
+  const questions = [{ question: 'Màu nào? 🎨', options: [{ label: 'Blue' }, { label: 'Red' }] }];
+  const answer = claudeRunsHook('AskUserQuestion', { questions });
+  const [before] = await asks();
+  await server.post('/api/quit');
+  await until('it stopped', () => server.child!.exitCode !== null);
+  await server.start();
+  await openLock();
+  const [again] = await asks();
+  assert.deepEqual([again.at, again.questions[0].question], [before.at, 'Màu nào? 🎨']);
+  assert.equal((await permit(again.id, 'allow', { 'Màu nào? 🎨': 'Red' })).ok, true);
+  assert.deepEqual(decisionOf(await answer), { behavior: 'allow', updatedInput: { questions, answers: { 'Màu nào? 🎨': 'Red' } } });
+
+  // answered on the PC while VS-Stagent was off: no card comes back
+  const other = claudeRunsHook('Bash', { command: 'npm test' });
+  await asks();
+  await server.post('/api/quit');
+  await until('it stopped', () => server.child!.exitCode !== null);
+  fox.setStatus('busy');
+  await server.start();
+  await openLock();
+  assert.deepEqual(await other, {});
+  await asks(0);
+});
+
+test('🔌 installing the hooks: an older set is updated, yours stay, [Uninstall] takes only ours', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'vs-stagent-hooks-'));
+  const file = path.join(home, 'settings.json');
+  const mine = { hooks: [{ type: 'command', command: 'echo mine' }] };
+  fs.writeFileSync(file, JSON.stringify({ hooks: { PermissionRequest: [mine, { hooks: [{ type: 'http', url: 'http://127.0.0.1:4777/hook', timeout: 86400 }] }] } }));
+  const run = (...args: string[]) => execFileSync(process.execPath, ['scripts/install-hooks.mjs', ...args], { env: { ...process.env, CLAUDE_CONFIG_DIR: home, PORT: '4777' } });
+  const now = () => JSON.parse(fs.readFileSync(file, 'utf8')).hooks;
+  run();
+  run(); // twice: still one of ours
+  assert.equal(now().PermissionRequest.length, 2);
+  assert.deepEqual(now().PermissionRequest[0], mine);
+  assert.match(now().PermissionRequest[1].hooks[0].command, /^"[^"\\]+" "[^"\\]+\/scripts\/ask-phone\.mjs" 4777$/);
+  assert.equal(now().Stop[0].hooks[0].type, 'http');
+  run('--uninstall');
+  assert.deepEqual(now(), { PermissionRequest: [mine] });
+  fs.rmSync(home, { recursive: true });
+});
+
 test('no phone may answer, or VS-Stagent stops: the PC’s dialog decides', async () => {
   await pcPage('/api/devices/claude', { id: 'd1', on: false });
   assert.deepEqual(await claudeAsks('Bash', { command: 'ls' }), {});
   await pcPage('/api/devices/claude', { id: 'd1', on: true });
   const open = claudeAsks('Bash', { command: 'ls' });
   await asks();
+  const input = { questions: [{ question: 'Which ending?', options: [{ label: 'A', description: 'Short', preview: 'They wave.\nThe end.' }, { label: 'B' }] }] };
+  fox.record({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'question-1', name: 'AskUserQuestion', input }], stop_reason: 'tool_use' } });
+  assert.equal((await sessionOf(FOX)).onPc, undefined); // a card is there: no second one
   await server.post('/api/quit');
   assert.deepEqual(await open, {});
   await until('it stopped', () => server.child!.exitCode !== null);
-  fox.setStatus('idle');
+  // ❓ an older hook: after the restart its card can't come back (Claude waits for the PC only): you can still read it
   await server.start();
   await openLock();
+  await server.post('/hook', { hook_event_name: 'Notification', notification_type: 'permission_prompt', session_id: FOX, message: 'Claude needs you' });
+  const shown = await until('the question', async () => (await sessionOf(FOX)).onPc);
+  assert.equal(shown[0].question, 'Which ending?');
+  assert.equal(shown[0].options[0].preview, 'They wave.\nThe end.');
+  fox.record({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'question-1', content: 'A' }] } });
+  assert.equal((await sessionOf(FOX)).onPc, undefined);
+  fox.setStatus('idle');
+  await server.post('/hook', { hook_event_name: 'PostToolUse', session_id: FOX, tool_name: 'AskUserQuestion' });
 });
 
 test('its tab is closed: your words wait in its 💬 box on the PC', async () => {
@@ -524,14 +660,16 @@ test('🕶️ a task your lens hides can’t be seen or touched', async () => {
   await until('back', () => taskOf('Secret plan'));
 });
 
+/** typed into a box, as React sees it */
+const type = (selector: string, text: string) =>
+  page.run(`(() => {
+    const box = document.querySelector(${JSON.stringify(selector)});
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(box), 'value').set.call(box, ${JSON.stringify(text)});
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+
 test('the app: finger, tabs, a task, answer a session, reset the lock', { skip: skipPages }, async () => {
   const shot = async (name: string) => process.env.SHOTS && (await page.screenshot(path.join(process.env.SHOTS, `phone-${name}.png`)));
-  const type = (selector: string, text: string) =>
-    page.run(`(() => {
-      const box = document.querySelector(${JSON.stringify(selector)});
-      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(box), 'value').set.call(box, ${JSON.stringify(text)});
-      box.dispatchEvent(new Event('input', { bubbles: true }));
-    })()`);
   await pcPage('/api/devices/reset-lock', { id: 'd1' });
   await pcPage('/api/devices/claude', { id: 'd1', on: false });
   const port = await openGateway();
@@ -606,6 +744,24 @@ test('the app: finger, tabs, a task, answer a session, reset the lock', { skip: 
   await page.shows('Waiting in line');
   readMidTurn(goOn);
   await page.shows('Claude read it');
+  // 💬 what it says while it works, then the answer: handled. The box you write in stays where it is
+  fox.setStatus('busy');
+  await page.shows('CLAUDE, LIVE');
+  const textareaAt = () => page.run(`Math.round(document.querySelector('textarea').getBoundingClientRect().top + scrollY)`);
+  for (let count = 1; count <= 12; count++) claudeSays(count === 12 ? 'Now I change `login.ts`:\n\n- a longer wait\n- **three** tries' : `Step ${count}: I read one more file of the login and compare it with the page.`);
+  await page.shows('three tries');
+  assert.ok(await page.run(`(() => { const box = document.querySelector('.live'); return box.scrollHeight - box.clientHeight - box.scrollTop < 5; })()`)); // the newest is in view
+  await page.run('scrollTo(0, 0)');
+  await shot('live');
+  const before = await textareaAt();
+  claudeSays('One more thing.');
+  await page.shows('One more thing.');
+  assert.equal(await textareaAt(), before);
+  assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+  claudeSays('The login waits longer now.', 'end_turn');
+  await page.shows('Claude handled it');
+  fox.setStatus('idle');
+  await page.hides('CLAUDE, LIVE');
   await page.click('Earlier ones (19)');
   await page.shows('again 24');
   await page.run(`[...document.querySelectorAll('h2')].find((h) => h.innerText.includes('YOU SENT')).scrollIntoView()`);
@@ -655,7 +811,7 @@ test('the app: finger, tabs, a task, answer a session, reset the lock', { skip: 
   await page.shows('Allowed');
   assert.equal(decisionOf(await edit).behavior, 'allow');
   await page.hides('Claude wants to use Edit');
-  const choice = claudeAsks('AskUserQuestion', { questions: [{ question: 'Which colour?', options: [{ label: 'Blue', description: 'Calm, like the rest of the page' }, { label: 'Red', description: 'Louder' }] }] });
+  const choice = claudeAsks('AskUserQuestion', { questions: [{ question: 'Which colour?', options: [{ label: 'Blue', description: 'Calm, like the rest of the page', preview: 'Nữ: Muội thấy trên đầu có một chấm nhỏ,\n    bên phải có một nét vươn dài ra.\n\nNam: Đó, muội vừa nhìn hình rồi đấy.' }, { label: 'Red', description: 'Louder' }] }] });
   await page.shows('Which colour?');
   await page.click('Blue');
   await shot('question');
@@ -816,14 +972,31 @@ test('the app: 📄 files, from a name in Claude’s reply to a question about i
 
   // ask about it: the lines land in the answer box
   await page.click('Ask about it', '.files');
+  const boxes = () => page.run(`['.file-composer textarea', 'main textarea'].map((box) => document.querySelector(box)?.value)`);
+  await until('in both boxes', async () => (await boxes()).every((words: string) => words === 'src/login.ts:700-702 ')); // here, and on the page underneath
+  await type('.file-composer textarea', 'src/login.ts:700-702 why three of them? And is the last one still used anywhere else?');
+  const gap = () => page.run(`(() => { const toast = document.querySelector('.toast'), box = document.querySelector('.file-composer'); return toast ? box.getBoundingClientRect().top - toast.getBoundingClientRect().bottom : 1; })()`);
+  await until('nothing covers the box', async () => (await gap()) > 0);
+  await shot('file-chat');
+  assert.match((await boxes())[1], /why three/);
+  assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+  await until('[Send] wakes up', () => page.run(`!document.querySelector('.file-composer .yes').disabled`));
+  await page.click('Send', '.file-composer');
+  await until('it arrives', () => fox.inbox().at(-1)!.startsWith('src/login.ts:700-702 why three'));
+  await until('both empty', async () => (await boxes()).every((words: string) => words === ''));
+  // half a sentence stays when you go back, and comes along to the next page
+  await page.click('+ 📄', '.file-composer');
+  await until('the name', async () => (await boxes())[0] === 'src/login.ts ');
+  await page.click('✕', '.files');
   await until('back on the page', () => page.run(`!document.querySelector('.files')`));
-  assert.equal(await page.run(`document.querySelector('textarea').value`), 'src/login.ts:700-702 ');
+  assert.equal(await page.run(`document.querySelector('textarea').value`), 'src/login.ts ');
   assert.equal(await page.run('history.state.session'), FOX);
 
   // what changed
   await page.click('Changed files');
   await showsFile('login.ts');
   await showsFile('not committed yet');
+  assert.equal((await boxes())[0], 'src/login.ts ');
   await shot('changed');
   await page.click('login.ts', '.files');
   await showsFile('Since the last commit');

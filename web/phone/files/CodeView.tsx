@@ -156,7 +156,7 @@ export function CodeView({ root, path, say, onStatus, line, lastLine, onAsk }: F
           <button className="pill" onClick={() => setPicked(null)}>
             ✕ Clear
           </button>
-          <button className="pill yes" onClick={() => onAsk(picked.first, picked.last)}>
+          <button className="pill yes" onClick={() => (onAsk(picked.first, picked.last), setPicked(null))}>
             💬 Ask about it
           </button>
         </div>

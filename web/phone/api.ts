@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 // 📱 The phone app's line to the PC's phone door (server/phone.ts): /phone/api/* only
 
@@ -16,15 +16,16 @@ export async function api<T>(path: string, body?: unknown): Promise<{ status: nu
 }
 export const post = <T = { ok?: boolean; message?: string; error?: string }>(path: string, body: unknown) => api<T>(path, body);
 
-/** a number per message: the same words sent again after a lost answer carry the same one, so they arrive once */
-export function useMessageId() {
-  const last = useRef<{ text: string; id: string }>(undefined);
+const messageIds = new Map<string, { text: string; id: string }>();
+/** a number per message: the same words sent again after a lost answer carry the same one, so they arrive once. `name` = the
+ *  box's, as in useKept: two boxes can show the same words */
+export function useMessageId(name: string) {
   return {
     of: (text: string) => {
-      if (last.current?.text !== text) last.current = { text, id: Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => byte.toString(16).padStart(2, '0')).join('') };
-      return last.current.id;
+      if (messageIds.get(name)?.text !== text) messageIds.set(name, { text, id: Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => byte.toString(16).padStart(2, '0')).join('') });
+      return messageIds.get(name)!.id;
     },
-    done: () => void (last.current = undefined),
+    done: () => void messageIds.delete(name),
   };
 }
 
@@ -52,6 +53,7 @@ export function useKept(name: string): [string, (text: string) => void] {
       setText(next);
       if (next) sessionStorage.setItem(key, next);
       else sessionStorage.removeItem(key);
+      window.dispatchEvent(new CustomEvent(KEPT, { detail: key })); // the same box on the page underneath
     },
   ];
 }

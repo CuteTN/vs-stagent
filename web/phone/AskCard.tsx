@@ -117,6 +117,7 @@ export function QuestionCard(props: Props & { questions: AskQuestion[] }) {
                 <button key={option.label} className={`option ${on ? 'on' : ''}`} aria-pressed={on} disabled={off} onClick={() => pick(i, option.label, !!q.multiSelect)}>
                   <b>{option.label}</b>
                   {option.description && <span className="muted small">{option.description}</span>}
+                  {option.preview && <span className="option-preview">{option.preview}</span>}
                 </button>
               );
             })}
@@ -131,6 +132,28 @@ export function QuestionCard(props: Props & { questions: AskQuestion[] }) {
           Answer
         </button>
       </div>
+    </section>
+  );
+}
+
+/** ❓ open on the PC only: you can read it here, not answer it (D-1199) */
+export function PcQuestionCard({ questions }: { questions: AskQuestion[] }) {
+  return (
+    <section className="card ask">
+      <h2>❓ Claude asks, on your PC</h2>
+      {questions.map((q) => (
+        <div key={q.question} className="ask-question">
+          <p>{q.question}</p>
+          {q.options.map((option) => (
+            <div key={option.label} className="option">
+              <b>{option.label}</b>
+              {option.description && <span className="muted small">{option.description}</span>}
+              {option.preview && <span className="option-preview">{option.preview}</span>}
+            </div>
+          ))}
+        </div>
+      ))}
+      <p className="hint">You can only answer this one on the PC: VS-Stagent was restarted, or off, while it was open. The next question can be answered here again.</p>
     </section>
   );
 }

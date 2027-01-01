@@ -1092,7 +1092,7 @@ export const STAGENT: Quiz[] = [
     explain: 'It asks when it opens, and again after 15 minutes without use. Once locked, it shows nothing of your list, even on an unlocked phone.',
     tags: ['stagent'],
     guide: 'phone-app',
-    guideHash: '5e2e210c',
+    guideHash: '589c7fd3',
     status: 'unverified',
   },
   {
@@ -1103,7 +1103,7 @@ export const STAGENT: Quiz[] = [
     explain: 'The question stays open in both places until one of them is answered. On the phone, the card shows the whole command or file change first.',
     tags: ['stagent', 'ai'],
     guide: 'phone-app',
-    guideHash: '5e2e210c',
+    guideHash: '589c7fd3',
     status: 'unverified',
   },
   {
@@ -1114,7 +1114,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Each new phone starts without it: tick its [May use Claude and see its files] checkbox in the [📱 Devices] section in ⚙ Settings. 👽 Lazer’s chat on the phone needs it too.',
     tags: ['stagent'],
     guide: 'phone-app',
-    guideHash: '5e2e210c',
+    guideHash: '589c7fd3',
     status: 'unverified',
   },
   {
@@ -1125,7 +1125,7 @@ export const STAGENT: Quiz[] = [
     explain: 'It sees them as a message from VS-Stagent, not from you, so it’s careful with big steps. The question comes as a card on the session’s page, and your tap there counts as your own OK.',
     tags: ['stagent', 'ai'],
     guide: 'phone-app',
-    guideHash: '5e2e210c',
+    guideHash: '589c7fd3',
     status: 'unverified',
   },
   {
@@ -1170,7 +1170,7 @@ export const STAGENT: Quiz[] = [
     explain: 'It’s on the session’s page in the phone app. Tap a file there: new lines are green, removed ones red.',
     tags: ['stagent'],
     guide: 'phone-files',
-    guideHash: '626a6ccd',
+    guideHash: 'd402b82f',
     status: 'unverified',
   },
   {
@@ -1181,7 +1181,7 @@ export const STAGENT: Quiz[] = [
     explain: 'Files like that show their name only. What’s in them never leaves your PC.',
     tags: ['stagent'],
     guide: 'phone-files',
-    guideHash: '626a6ccd',
+    guideHash: 'd402b82f',
     status: 'unverified',
   },
   {
@@ -1189,10 +1189,10 @@ export const STAGENT: Quiz[] = [
     q: 'You’re reading code on the phone and one line looks odd. What’s the quickest way to ask Claude about it?',
     choices: ['Copy the line into your answer', 'Take a screenshot of it', 'Tap its line number'],
     answer: 2,
-    explain: 'Then tap the [💬 Ask about it] button: the file and the line land in your answer box, and you write your question after them.',
+    explain: 'Then tap the [💬 Ask about it] button: the file and the line land in the message box at the bottom, and you write your question after them.',
     tags: ['stagent', 'ai'],
     guide: 'phone-files',
-    guideHash: '626a6ccd',
+    guideHash: 'd402b82f',
     status: 'unverified',
   },
   {

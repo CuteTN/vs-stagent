@@ -13,6 +13,7 @@ import { phoneAnswer, phonePermit, phoneRecap, phoneReply, phoneSchedule, phoneS
 import { lazerPermit, lazerSayOnce, lazerStop, lazerUndoLog, readLazer } from './phoneLazer.ts';
 import { findNamed, listChanged, listFolder, readChanges, readLines, searchFiles, sendMedia } from './phoneFiles.ts';
 import { fileOf } from './store.ts';
+import { readTalk } from './phoneTalk.ts';
 import { checkUsage } from './usageCheck.ts';
 
 // 📱 The phone's door (Phase 29b…29d, D-1080). Requests whose Host is this PC's Tailscale name came through `tailscale
@@ -32,6 +33,7 @@ import { checkUsage } from './usageCheck.ts';
 // … and allowed by [May use Claude and see its files] on the PC, else 403 (D-1127, D-1155):
 //   GET  /phone/api/session?id= · /phone/api/reply?id=  one session, Claude's whole last reply (30b)
 //   GET  /phone/api/sent?id=    💬 your last 20 messages from the phone, read or not (33, server/phoneMessages.ts)
+//   GET  /phone/api/talk?id=    💬 what Claude says while it works, and how far your messages got, live (36, server/phoneTalk.ts)
 //   POST /phone/api/answer {id, text, messageId} · /phone/api/recap {id}
 //   POST /phone/api/permit {id, ask, decision, answers}   🔐 Allow / Deny, ❓ a choice (30c, server/permits.ts)
 //   GET  /phone/api/files/list · /text · /media ?root=<session id, or lazer>&path=   📄 its project's files (33c, server/phoneFiles.ts)
@@ -41,7 +43,7 @@ import { checkUsage } from './usageCheck.ts';
 // Everything else is a 404, whoever asks. Every POST must come from the phone page itself (Origin = https://<host>), as JSON.
 
 export const COOKIE = 'stagent_device';
-const CLAUDE_ROUTES = ['/phone/api/session', '/phone/api/reply', '/phone/api/sent', '/phone/api/answer', '/phone/api/recap', '/phone/api/permit', '/phone/api/schedule'];
+const CLAUDE_ROUTES = ['/phone/api/session', '/phone/api/reply', '/phone/api/sent', '/phone/api/talk', '/phone/api/answer', '/phone/api/recap', '/phone/api/permit', '/phone/api/schedule'];
 const FILES = '/phone/api/files/';
 const FILE_ROUTES = ['list', 'text', 'media', 'named', 'changed', 'find', 'diff'].map((what) => FILES + what);
 const LAZER = '/phone/api/lazer/';
@@ -100,7 +102,7 @@ function readBody(req: http.IncomingMessage, max = 8_000): Promise<Record<string
 
 // ---- the live stream (29d): each paired phone that has the page open -----------------------------------------------
 const streams = new Map<http.ServerResponse, Device>();
-const lazerStreams = new Map<http.ServerResponse, Device>(); // 👽 his tab is open (30d)
+const claudeStreams = new Map<http.ServerResponse, Device>(); // 👽 his tab (30d) or a session's page (36) is open: needs the PC's switch
 export const PING_MS = 20_000; // the app calls the line dead after ~2.5 pings without a word (web/phone/main.tsx)
 let lastSent = '';
 
@@ -123,7 +125,7 @@ function openStream(req: http.IncomingMessage, res: http.ServerResponse, device:
 
 // [Remove] on the PC: that phone's live stream is cut at once (D-1083)
 onDeviceRemoved((id) => {
-  for (const open of [streams, lazerStreams]) for (const [res, device] of open) if (device.id === id) (open.delete(res), res.end());
+  for (const open of [streams, claudeStreams]) for (const [res, device] of open) if (device.id === id) (open.delete(res), res.end());
 });
 
 /** 🔐 15 min without use, or [Reset lock] on the PC: the page is told, and its stream ends */
@@ -134,7 +136,7 @@ function closeLocked(): void {
     res.end('event: locked\ndata: 1\n\n');
   }
   // 👽 also when [May use Claude and see its files] goes off
-  for (const [res, device] of lazerStreams) if (lockState(device) !== 'open' || !device.claude) (lazerStreams.delete(res), res.end());
+  for (const [res, device] of claudeStreams) if (lockState(device) !== 'open' || !device.claude) (claudeStreams.delete(res), res.end());
 }
 setInterval(closeLocked, 10_000).unref();
 // a switch or a lock changed on the PC: open pages look again
@@ -198,7 +200,7 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
   if (!d.claude && (CLAUDE_ROUTES.includes(p) || FILE_ROUTES.includes(p) || LAZER_ROUTES.includes(p))) return send(res, 403, { allowed: false });
   if (req.method === 'GET' && p === `${LAZER}allowed`) return send(res, 200, { allowed: true });
   if (req.method === 'GET' && p === `${LAZER}events`) {
-    openStream(req, res, d, lazerStreams);
+    openStream(req, res, d, claudeStreams);
     return readLazer(res);
   }
   if (req.method === 'POST' && LAZER_ROUTES.includes(p)) {
@@ -229,6 +231,12 @@ export async function handlePhone(req: http.IncomingMessage, res: http.ServerRes
     if (req.method === 'GET' && p === '/phone/api/session') {
       const session = await phoneSession(hooks.snap(), id, fileOf(id));
       return session ? send(res, 200, session) : send(res, 404, { error: 'gone' });
+    }
+    if (req.method === 'GET' && p === '/phone/api/talk') {
+      const { snap } = hooks;
+      if (!snap().sessions.some((s) => s.id === id && !s.archived)) return send(res, 404, { error: 'gone' });
+      openStream(req, res, d, claudeStreams);
+      return readTalk(res, id, snap, fileOf);
     }
     if (req.method === 'GET' && p === '/phone/api/reply') {
       const reply = await phoneReply(hooks.snap(), id, fileOf(id));

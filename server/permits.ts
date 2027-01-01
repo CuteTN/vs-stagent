@@ -22,11 +22,14 @@ interface Held extends Ask {
   input: Record<string, unknown>;
   release: (answer: object) => void;
   sawWaiting?: boolean;
+  asksAgain?: boolean; // held by scripts/ask-phone.mjs: after a restart it asks us once more (D-1201)
+  sessionGoneAt?: number;
 }
 
 const held = new Map<string, Held>();
 const MAX_SHOWN = 100_000;
 const KEEP_ALIVE_MS = 25_000;
+const GONE_MS = 30_000; // its session isn't there any more: Claude was killed, and nobody waits for the answer
 const SETTLE_MS = 5_000; // Claude writes "waiting" into its session file a moment after it asks
 
 let changed: () => void = () => {};
@@ -44,7 +47,7 @@ export function shownWhole(input: Record<string, unknown>): Pick<Ask, 'fields' |
 }
 
 /** a PermissionRequest hook came in. true = the question stays open and `res` is ours; false = no phone may answer it */
-export function holdPermission(body: any, res: http.ServerResponse, now = Date.now()): boolean {
+export function holdPermission(body: any, res: http.ServerResponse, firstAskedAt?: number, now = Date.now()): boolean {
   if (!phoneMayAnswer() || typeof body?.session_id !== 'string' || typeof body.tool_name !== 'string') return false;
   const input: Record<string, unknown> = body.tool_input && typeof body.tool_input === 'object' ? body.tool_input : {};
   const questions = body.tool_name === 'AskUserQuestion' ? questionsOf(input) : undefined;
@@ -61,7 +64,8 @@ export function holdPermission(body: any, res: http.ServerResponse, now = Date.n
   held.set(id, {
     id,
     sessionId: body.session_id,
-    at: now,
+    at: firstAskedAt ? Math.min(firstAskedAt, now) : now,
+    ...(firstAskedAt ? { asksAgain: true } : {}),
     tool: visible(body.tool_name),
     folder: typeof body.cwd === 'string' ? visible(body.cwd) : '',
     ...shownWhole(input),
@@ -121,12 +125,17 @@ export function permissionOver(sessionId: string, ran?: { tool_name?: unknown; t
 export function sweepPermissions(sessionOf: (id: string) => { status?: string; statusUpdatedAt?: number } | undefined, now = Date.now()): void {
   for (const ask of [...held.values()]) {
     const session = sessionOf(ask.sessionId);
+    if (session) ask.sessionGoneAt = undefined;
+    else if (ask.asksAgain && now - (ask.sessionGoneAt ??= now) > GONE_MS) {
+      ask.release({});
+      continue;
+    }
     if (session?.status === 'waiting') ask.sawWaiting = true;
     else if (session && (ask.sawWaiting || now - ask.at > SETTLE_MS) && (session.statusUpdatedAt ?? 0) > ask.at) ask.release({});
   }
 }
 
-/** VS-Stagent stops: every open question goes back to the dialog on the PC */
+/** VS-Stagent stops: an open question goes back to the dialog on the PC. One that can ask again gets no answer, only the end of the line */
 export function releasePermissions(): void {
-  for (const ask of [...held.values()]) ask.release({});
+  for (const ask of [...held.values()]) if (!ask.asksAgain) ask.release({});
 }

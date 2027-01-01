@@ -573,6 +573,10 @@ function Home({ name, wanted, onHandled, onGone, onLocked }: { name: string; wan
   const openFiles = (view: 'folder' | 'changed', root: string) => files.go({ view, root, askIn: root, path: '' });
 
   const v = view;
+  const whoIs = (askIn: string) => {
+    const session = v?.sessions?.find((s) => s.id === askIn);
+    return askIn === 'lazer' ? '👽 Lazer' : session ? `${session.emoji} ${session.name}` : 'Claude';
+  };
   const tasks = v?.tasks ?? [];
   const restTasks = tasks.filter((t) => !t.doing && !v?.next.some((i) => i.id === t.id));
   const waitingCount = v ? v.waiting.length + v.reminders.length : 0;
@@ -590,6 +594,7 @@ function Home({ name, wanted, onHandled, onGone, onLocked }: { name: string; wan
           id={session}
           row={v.sessions?.find((s) => s.id === session)}
           changed={v}
+          up={link.down === null}
           waits={v.waiting.some((w) => w.id === session)}
           say={say}
           onBack={() => history.back()}
@@ -820,7 +825,7 @@ function Home({ name, wanted, onHandled, onGone, onLocked }: { name: string; wan
           </p>
         </>
       )}
-      {v && files.place && <Files place={files.place} go={files.go} back={files.back} close={files.close} say={say} onStatus={onStatus} />}
+      {v && files.place && <Files who={whoIs(files.place.askIn)} place={files.place} go={files.go} back={files.back} close={files.close} say={say} onStatus={onStatus} />}
       {toast && (
         <div className={`toast ${toast.bad ? 'bad' : ''}`} role="status">
           <span>{toast.text}</span>

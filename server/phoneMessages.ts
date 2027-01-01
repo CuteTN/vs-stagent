@@ -15,9 +15,24 @@ export interface SentMessage {
   text: string;
   at: number;
   read: boolean;
+  handled: boolean; // … and the turn it was read in is over: Claude answered (D-1195)
 }
 
-const KEEP = 20;
+/** one of Claude's own messages, without its tools */
+export interface Said {
+  number: number; // counts up
+  text: string;
+  at: number;
+  ends?: boolean; // the last one of its turn: the answer
+}
+interface PhoneChat {
+  messages: SentMessage[];
+  said: Said[];
+  question?: { id: string; input: unknown }; // ❓ asked with a card, no answer yet (D-1199)
+}
+
+const KEEP = 20, KEEP_SAID = 60;
+const MAX_SAID = 20_000; // characters
 const PEER_INTRO = /^Another Claude session sent a message[^\n]*\n/;
 
 /** your own words in it, or undefined when it isn't one of yours */
@@ -38,7 +53,7 @@ function take(messages: SentMessage[], line: string): void {
   const at = Date.parse(entry.timestamp) || Date.now();
   if (entry.type === 'queue-operation' && entry.operation === 'enqueue') {
     const text = wordsOf(entry.content);
-    if (text !== undefined) messages.push({ text, at, read: false });
+    if (text !== undefined) messages.push({ text, at, read: false, handled: false });
     return;
   }
   // read: as a new turn, or slipped in while Claude was working
@@ -47,13 +62,58 @@ function take(messages: SentMessage[], line: string): void {
   if (text === undefined) return;
   const waiting = messages.find((message) => !message.read && message.text === text);
   if (waiting) waiting.read = true;
-  else messages.push({ text, at, read: true });
+  else messages.push({ text, at, read: true, handled: false });
 }
 
-const sentIn = followTranscripts<SentMessage[]>(() => [], (messages, line) => {
-  take(messages, line);
-  if (messages.length > KEEP) messages.shift();
+/** ❓ the question card that's open on the PC: from Claude asking until its answer is written down */
+function followQuestion(chat: PhoneChat, line: string): void {
+  if (chat.question && line.includes(`"tool_use_id":"${chat.question.id}"`)) chat.question = undefined;
+  if (!line.includes('"name":"AskUserQuestion"') || !line.includes('"type":"assistant"')) return;
+  try {
+    const entry = JSON.parse(line);
+    const asked = !entry.isSidechain && entry.message?.content?.find?.((part: any) => part?.type === 'tool_use' && part.name === 'AskUserQuestion');
+    if (asked) chat.question = { id: String(asked.id), input: asked.input };
+  } catch {
+    /* half a line */
+  }
+}
+
+/** Claude's words in one part of a message. Its short notes between two steps are often kept as `thinking` with words in it;
+ *  its real thinking is there too, but empty (D-1200) */
+const wordsIn = (part: any): string => (part?.type === 'text' ? part.text : part?.type === 'thinking' ? part.thinking : undefined) ?? '';
+
+/** Claude's words, and the end of a turn. A turn that an error, the limit or Esc cut short has no end: nothing was handled */
+function listen(chat: PhoneChat, line: string): void {
+  const speaks = line.includes('"type":"assistant"') && (line.includes('"type":"text"') || (line.includes('"type":"thinking"') && !line.includes('"thinking":""')));
+  if (!speaks && !line.includes('"stop_hook_summary"')) return;
+  let entry: any;
+  try {
+    entry = JSON.parse(line);
+  } catch {
+    return;
+  }
+  if (entry.isSidechain) return; // an agent's words, not Claude's to you
+  let over = entry.type === 'system' && entry.subtype === 'stop_hook_summary';
+  if (entry.type === 'assistant' && Array.isArray(entry.message?.content)) {
+    const text = entry.message.content.map(wordsIn).filter(Boolean).join('\n\n').trim();
+    if (!text || text === 'No response requested.') return;
+    chat.said.push({ number: (chat.said.at(-1)?.number ?? 0) + 1, text: text.slice(0, MAX_SAID), at: Date.parse(entry.timestamp) || Date.now() });
+    if (chat.said.length > KEEP_SAID) chat.said.shift();
+    over = entry.message.stop_reason === 'end_turn' && entry.message.content.some((part: any) => part?.type === 'text'); // after a note, the answer still comes
+  }
+  if (!over) return;
+  if (chat.said.length) chat.said.at(-1)!.ends = true;
+  for (const message of chat.messages) if (message.read) message.handled = true;
+}
+
+const chatIn = followTranscripts<PhoneChat>(() => ({ messages: [], said: [] }), (chat, line) => {
+  take(chat.messages, line);
+  if (chat.messages.length > KEEP) chat.messages.shift();
+  listen(chat, line);
+  followQuestion(chat, line);
 });
 
+export const followPhoneChat = async (file: string | undefined): Promise<PhoneChat> => (file ? chatIn(file) : { messages: [], said: [] });
+
 /** the last 20, oldest first */
-export const sentFromPhone = async (file: string | undefined): Promise<SentMessage[]> => (file ? sentIn(file) : []);
+export const sentFromPhone = async (file: string | undefined): Promise<SentMessage[]> => (await followPhoneChat(file)).messages;

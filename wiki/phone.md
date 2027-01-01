@@ -54,6 +54,7 @@ Claude Code's `PermissionRequest` hook runs **next to** the host's dialog (VSCod
 - Letters that don't show, or that turn text around, are shown by their number (`⟦U+202E⟧`): they could hide what a command does. Over 100,000 characters → [Deny] only.
 - Code: [permits.ts](../server/permits.ts), [AskCard.tsx](../web/phone/AskCard.tsx).
 - Needs the new hook: ❔ 🔧 Prerequisites → [Update], then restart open sessions.
+- **A question survives a restart (D-1201):** the hook is a small program, [ask-phone.mjs](../scripts/ask-phone.mjs), one per open question. It asks VS-Stagent and waits; the line breaks → it asks again every second, with the time it first asked, for 10 min. Answered on the PC meanwhile → the session's file says so and the card doesn't come back. Claude was killed → let go 30 s later. Tried with a real Claude (Haiku, 2.1.358, 2027-01-01): a permission and a choice question, VS-Stagent gone for 2–4 s, both answered afterwards. With the older http hook the card is lost, and only readable (D-1199).
 
 ## Being trusted (33a, 33b)
 **The rule of Claude Code:** a message from the inbox is never your OK. We leave that rule alone. Your message carries one more line: typed on the phone, no permission by itself, and *if you need the user's OK, ask with a question card*. The card goes through Claude's own dialog (30c), so your tap there is a real answer from you.
@@ -112,11 +113,18 @@ Three ways in, all on a session's page: **[🟩 Changed files]**, **[📂 Browse
 | 🟩 Changes | against the last commit; when all is committed: Claude's edits in this session, the newest first |
 
 - **Changed files** = what Claude wrote with its file tools (from the transcript) + everything git says isn't committed. Changes Claude made with a command and then committed don't show: neither of the two knows them as this session's.
-- **💬 Ask about it**: tap a line number, a second one for more lines → `src/a.ts:12-20` lands in the answer box of the chat you came from.
+- **💬 Ask about it**: tap a line number, a second one for more lines → `src/a.ts:12-20` lands in the message box at the bottom (D-1197).
 - A full path may be in another session's project: 👽 Lazer names files of any of them. The PC finds which one; only sessions in your list count.
 - Can't be shown: Word, Excel, Jupyter (D-1156), videos the phone's browser can't play (some `.mkv`, `.mov`).
 - New packages: highlight.js (colours), pdfjs-dist (PDF). Both load only when you open such a file.
 - Code: [web/phone/files/](../web/phone/files/), [phoneFiles.ts](../server/phoneFiles.ts), [changedFiles.ts](../server/changedFiles.ts), [findFiles.ts](../server/findFiles.ts), [gitFiles.ts](../server/gitFiles.ts).
+
+## Live (Phase 36)
+- `GET /phone/api/talk?id=` (`server/phoneTalk.ts`): a live line while a session's page is open. Every 0.7 s it reads what's new in the transcript and sends only the messages that are new. Claude's short notes between two steps count too: Claude Code often keeps them as `thinking` with words in it (real thinking is there, but empty; D-1200). An agent's words and all tools stay out. It closes with the lock, the switch or [Remove], like 👽 Lazer's.
+- A turn is over when Claude's text has `stop_reason: end_turn` (or its Stop hook ran): your read messages become "handled" (D-1195). The limit or an error has another reason, so they don't.
+- The live card shows only in the middle of a turn: not while the session only waits for a background job, nor while ⛽ capped.
+- `web/phone/line.ts`: one watched line for both this and Lazer's chat (silent or no echo → a new one, D-1192).
+- `web/phone/files/Composer.tsx`: the box under the file pages. One draft per chat, in every box that shows it (`useKept`), and one message number, so a retry from the other box doesn't send twice.
 
 ## 👽 Lazer on the phone (30d)
 - The same chat as on the PC: a message from either side shows on both. Needs the lock open **and** [May use Claude and see its files] (D-1137).

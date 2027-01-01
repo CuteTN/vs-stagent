@@ -1,6 +1,7 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Named } from '../../../server/phoneFiles.ts';
 import { addToKept, api } from '../api.ts';
+import { Composer, draftOf } from './Composer.tsx';
 import { CodeView } from './CodeView.tsx';
 import { DiffView } from './DiffView.tsx';
 import { ChangedPage, FolderPage } from './Lists.tsx';
@@ -12,6 +13,7 @@ import { fileUrl, folderOf, kindOf, nameOf, type Place } from './where.ts';
 
 interface Props {
   place: Place;
+  who: string; // who gets what you write here
   go: (place: Place) => void;
   back: () => void;
   close: () => void;
@@ -39,7 +41,7 @@ export const onFileLink = (open: (name: string) => void) => (e: React.MouseEvent
 };
 
 export function Files(props: Props) {
-  const { place, back, close } = props;
+  const { place, who, back, close, say, onStatus } = props;
   useEffect(() => {
     document.body.classList.add('files-open'); // the page underneath stays where it was
     return () => document.body.classList.remove('files-open');
@@ -64,14 +66,22 @@ export function Files(props: Props) {
       <Safe key={`${place.view} ${place.root} ${place.path}`}>
         {place.view === 'folder' ? <FolderPage {...props} /> : place.view === 'changed' ? <ChangedPage {...props} /> : <FilePage {...props} />}
       </Safe>
+      <Composer key={place.askIn} askIn={place.askIn} who={who} nameOfFile={place.view === 'file' ? () => nameForChat(place) : undefined} say={say} onStatus={onStatus} />
     </div>
   );
+}
+
+/** the file's name as the one you write to knows it: 👽 Lazer, or another session, needs the project too */
+async function nameForChat({ root, path, askIn }: Place): Promise<string> {
+  if (askIn === root) return path;
+  const { body } = await api<{ project?: string }>(fileUrl('text', root, path)).catch(() => ({ body: {} as { project?: string } }));
+  return body.project ? `${body.project}/${path}` : path;
 }
 
 const PAGES = { markdown: '📖 Page', table: '📊 Table', html: '🌐 Page', image: '🖼️ Picture' } as const;
 type Tab = 'page' | 'source' | 'changes';
 
-function FilePage({ place, go, close, say, onStatus }: Props) {
+function FilePage({ place, go, say, onStatus }: Props) {
   const { root, path, askIn } = place;
   const kind = kindOf(path);
   const isText = !['image', 'video', 'audio', 'pdf'].includes(kind) || /\.svg$/i.test(path);
@@ -80,15 +90,8 @@ function FilePage({ place, go, close, say, onStatus }: Props) {
   const [tab, setTab] = useState<Tab>(place.changes && isText ? 'changes' : page && !place.line ? 'page' : 'source');
   const file = { root, path, say, onStatus };
   const ask = async (first: number, last: number) => {
-    let name = path;
-    if (askIn !== root) {
-      // 👽 Lazer, or a file of another session: he needs to know which project
-      const { body } = await api<{ project?: string }>(fileUrl('text', root, path)).catch(() => ({ body: {} as { project?: string } }));
-      if (body.project) name = `${body.project}/${path}`;
-    }
-    addToKept(askIn === 'lazer' ? 'lazer' : `answer:${askIn}`, `${name}:${first === last ? first : `${first}-${last}`}`);
-    close();
-    say('📄 It’s in your message box. Now write your question.');
+    addToKept(draftOf(askIn), `${await nameForChat(place)}:${first === last ? first : `${first}-${last}`}`);
+    document.querySelector<HTMLTextAreaElement>('.file-composer textarea')?.focus(); // the box is right below
   };
   if (!isText) return kind === 'image' ? <ImageView {...file} /> : kind === 'pdf' ? <PdfView {...file} /> : <PlayerView {...file} kind={kind} />;
   const tabs: [Tab, string][] = [...(page ? [['page', page] as [Tab, string]] : []), ['source', page ? '📄 Source' : '📄 File'], ['changes', '🟩 Changes']];

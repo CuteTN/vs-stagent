@@ -110,7 +110,7 @@ export function questionsOf(input: unknown): AskQuestion[] | undefined {
     out.push({
       question: q.question,
       header: typeof q.header === 'string' ? q.header : undefined,
-      options: q.options.filter((o: any) => typeof o?.label === 'string').map((o: any) => ({ label: o.label, description: typeof o.description === 'string' ? o.description : undefined })),
+      options: q.options.filter((o: any) => typeof o?.label === 'string').map((o: any) => ({ label: o.label, description: typeof o.description === 'string' ? o.description : undefined, ...(typeof o.preview === 'string' ? { preview: o.preview } : {}) })),
       multiSelect: q.multiSelect === true,
     });
   }

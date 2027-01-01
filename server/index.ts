@@ -369,7 +369,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
   if (url.pathname === '/hook' && req.method === 'POST') {
     const body = await readBody(req, 32_000_000); // a whole file can be in there
     const own = isOwnAgent(body?.session_id, body?.cwd);
-    if (own || body?.hook_event_name !== 'PermissionRequest' || !holdPermission(body, res)) sendJson(res, 200, {});
+    if (own || body?.hook_event_name !== 'PermissionRequest' || !holdPermission(body, res, Number(req.headers['x-vs-stagent-asked-at']) || undefined)) sendJson(res, 200, {});
     if (own) return; // 👽 🪬 our own agents' events: no queue item, no recaps, no activity (D-556)
     const o = handleHook(body, typeof body?.session_id === 'string' ? fileOf(body.session_id) : undefined);
     if (o.id && body.hook_event_name === 'PostToolUse') permissionOver(o.id, body);

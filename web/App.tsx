@@ -126,7 +126,7 @@ function HookStatus({ hooks, now }: { hooks: Snapshot['hooks']; now: number }) {
     );
   if (hooks.missing?.length)
     return (
-      <span className="hook wait" title={`An older set of hooks: ❔ → 🔧 Prerequisites → [Update] adds ${hooks.missing.join(', ')} (⛽ Capped: a session the usage limit stopped)`}>
+      <span className="hook wait" title={`An older set of hooks: ❔ → 🔧 Prerequisites → [Update] adds ${hooks.missing.join(', ')}${hooks.missing.includes('StopFailure') ? ' (⛽ Capped: a session the usage limit stopped)' : ''}`}>
         <span className="dark-emoji">🔌</span> update hooks
       </span>
     );

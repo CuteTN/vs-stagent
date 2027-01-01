@@ -35,17 +35,20 @@ function alive(pid: number): boolean {
  * Windows reuses pids: a Claude process that died leaves its sessions/<pid>.json behind, and once some other program
  * gets that pid the file looked live, so one session showed up twice and its animal flipped on every scan.
  * Undefined until the first read that works (never, when not on Windows): then only the pid check is left.
+ * tasklist can take 40 s on a PC in a bad mood (seen 2027-01-01), and every look at the sessions comes through here: so
+ * once we have a list, nobody waits for the next one, and the first one holds things up for 5 s at most (D-1198).
  */
 let procNames: Map<number, string> | undefined;
 let procAt = 0;
 let procLoad: Promise<void> | undefined;
-const PROCESS_TTL = 3_000;
+let firstList: Promise<void> | undefined; // there, or not worth waiting for any longer
+const PROCESS_TTL = 3_000, FIRST_WAIT_MS = 5_000, GIVE_UP_MS = 90_000;
 
 export function refreshProcesses(): Promise<void> {
   if (Date.now() - procAt < PROCESS_TTL) return Promise.resolve();
-  return (procLoad ??= new Promise<void>((done) => {
-    execFile('tasklist', ['/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 5_000, maxBuffer: 8 << 20 }, (err, out) => {
-      // slow (a busy PC) or failed: the last list still knows most pids, better than forgetting them all
+  procLoad ??= new Promise<void>((done) => {
+    execFile('tasklist', ['/FO', 'CSV', '/NH'], { windowsHide: true, timeout: GIVE_UP_MS, maxBuffer: 8 << 20 }, (err, out) => {
+      // failed: the last list still knows most pids, better than forgetting them all
       if (!err) {
         const names = new Map<number, string>();
         for (const m of out.matchAll(/^"([^"]*)","(\d+)"/gm)) names.set(Number(m[2]), m[1].toLowerCase());
@@ -55,7 +58,9 @@ export function refreshProcesses(): Promise<void> {
       procLoad = undefined;
       done();
     });
-  }));
+  });
+  firstList ??= Promise.race([procLoad, new Promise<void>((resolve) => setTimeout(resolve, FIRST_WAIT_MS))]);
+  return firstList;
 }
 
 /** alive AND the right program. A pid missing from the list started after it was read: the pid check decides. */

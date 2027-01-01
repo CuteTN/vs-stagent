@@ -104,7 +104,7 @@ export function SetupCard({ setup, setSetup, first, onTour, onClose }: { setup: 
       detail: !setup.hooks
         ? 'not installed yet, so [🔴 Needs you] can’t show'
         : old
-          ? `installed, but an older set: [Update] adds ${[setup.hooksMissing!.includes('StopFailure') && '⛽ Capped (a session the usage limit stopped)', setup.hooksMissing!.includes('PermissionRequest') && '📱 Allow / Deny from your phone'].filter(Boolean).join(' and ') || 'what’s missing'}. Then restart your open sessions`
+          ? `installed, but an older set: [Update] adds ${[setup.hooksMissing!.includes('StopFailure') && '⛽ Capped (a session the usage limit stopped)', setup.hooksMissing!.includes('PermissionRequest') && '📱 Allow / Deny from your phone', setup.hooksMissing!.includes('cards that survive a restart') && '📱 questions that stay on your phone when VS-Stagent restarts'].filter(Boolean).join(' and ') || 'what’s missing'}. Then restart your open sessions`
           : 'installed, sessions can say [🔴 Needs you] and ⛽ Capped',
       fix: (!setup.hooks || old) && (
         <button className="btn small" disabled={busy === 'hooks'} onClick={install}>

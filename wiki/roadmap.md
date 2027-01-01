@@ -526,3 +526,12 @@ A context-free review (2026-11-27) found holes; its fixes are D-743…D-760. Pla
 - [x] 👽 Lazer on the phone: you see that he heard you
 - [x] 📖 Guide part "Messages for later" + 2 quizzes (115, 116) and a new 066 (all unverified)
 - [ ] 🧪 You: at your next real limit, does ⛽ stay on the card, and does a message for the reset go in by itself?
+
+## Phase 36 — 📱 the phone follows Claude live (D-1195…D-1201, spec: [phone.md](phone.md#live-phase-36)) — built 2027-01-01
+- [x] "✅ Claude handled it" on what you sent
+- [x] 💬 Claude's messages live while it works (`server/phoneTalk.ts`)
+- [x] 📄 a message box under every file page, with your draft
+- [x] 🩹 Claude's short notes between two steps show live too (D-1200)
+- [x] ❓ open questions stay on the phone over a restart (`scripts/ask-phone.mjs`, D-1201)
+- [ ] 🧪 You: [Update] in ❔ 🔧 Prerequisites, reopen your sessions
+- [ ] 🧪 You: send a longer job from the sofa and watch it; then write about a file without leaving it

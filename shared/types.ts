@@ -543,7 +543,7 @@ export type LazerItem =
 export interface AskQuestion {
   question: string;
   header?: string;
-  options: { label: string; description?: string }[];
+  options: { label: string; description?: string; preview?: string }[]; // preview = the thing itself: a text, a drawing in letters
   multiSelect?: boolean;
 }
 

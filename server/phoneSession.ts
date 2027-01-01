@@ -1,9 +1,10 @@
-import type { ScheduledView, SessionView, Snapshot } from '../shared/types.ts';
+import type { AskQuestion, ScheduledView, SessionView, Snapshot } from '../shared/types.ts';
 import { isBusy } from '../shared/types.ts';
+import { questionsOf } from './chatKit.ts';
 import { cardsReachPhone, hooksMissing } from './hooks.ts';
 import { asksOf, decidePermission, type Ask } from './permits.ts';
 import { requestRecap } from './moma.ts';
-import { phoneNote, sentFromPhone, type SentMessage } from './phoneMessages.ts';
+import { followPhoneChat, phoneNote, sentFromPhone, type SentMessage } from './phoneMessages.ts';
 import { schedule, scheduledView, sendScheduledNow, unschedule } from './scheduled.ts';
 import { sendToSession } from './send.ts';
 import { meta, saveState, state } from './state.ts';
@@ -24,6 +25,7 @@ export interface PhoneSession {
   busy: boolean;
   waits: boolean; // a permission or question is open on the PC
   asks: Ask[]; // 🔐 … and you can answer it here (30c)
+  onPc?: AskQuestion[]; // ❓ … or you can't: VS-Stagent was off or restarted meanwhile. Then at least you can read it (D-1199)
   sent?: { last: SentMessage; earlier: number }; // 💬 what you sent it from the phone (D-1165)
   scheduled: ScheduledView[]; // ⏰ what goes in later (D-1186)
   resetAt?: number; // ⏰ when the limit resets, if we know
@@ -39,7 +41,9 @@ export async function phoneSession(snap: Snapshot, id: string, file: string | un
   const s = find(snap, id);
   if (!s) return undefined;
   const current = s.recap && !s.recap.old ? s.recap : undefined;
-  const sent = await sentFromPhone(file);
+  const { messages: sent, question } = await followPhoneChat(file);
+  const asks = asksOf(id);
+  const onPc = s.state === 'needs-you' && !asks.length && question ? questionsOf(question.input) : undefined;
   return {
     ...(current ? { recap: { lines: current.lines, ...(current.needsFromYou ? { needsFromYou: current.needsFromYou } : {}) } } : {}),
     ...(!current && s.lastReply ? { short: shortOf(s.lastReply) } : {}),
@@ -50,7 +54,8 @@ export async function phoneSession(snap: Snapshot, id: string, file: string | un
     closed: s.state === 'ended',
     busy: isBusy(s.state),
     waits: s.state === 'needs-you',
-    asks: asksOf(id),
+    asks,
+    ...(onPc ? { onPc } : {}),
     ...(sent.length ? { sent: { last: sent.at(-1)!, earlier: sent.length - 1 } } : {}),
     scheduled: scheduledView(id) ?? [], // not the view's: you just changed it, and that one is a moment old
     ...(s.resetAt ? { resetAt: s.resetAt } : {}),

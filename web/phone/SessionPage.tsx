@@ -3,10 +3,11 @@ import { chatMd } from '../chatMd.ts';
 import { onFileLink } from './files/Files.tsx';
 import { api, post, useKept, useMessageId } from './api.ts';
 import { NotAllowed } from './NotAllowed.tsx';
+import { LiveCard, useTalk } from './LiveCard.tsx';
 import { SentCard, type Sent } from './SentCard.tsx';
-import { PermissionCard, QuestionCard, type Ask } from './AskCard.tsx';
+import { PcQuestionCard, PermissionCard, QuestionCard, type Ask } from './AskCard.tsx';
 import { LaterCard, SendLater } from './LaterCard.tsx';
-import type { ScheduledView } from '../../shared/types.ts';
+import type { AskQuestion, ScheduledView } from '../../shared/types.ts';
 
 // 📱 💬 One session (Phase 30b, D-1120…D-1123): 🌰 the recap, Claude's whole last reply on a tap, and your answer
 
@@ -29,6 +30,7 @@ interface Detail {
   busy: boolean;
   waits: boolean;
   asks: Ask[];
+  onPc?: AskQuestion[];
   sent?: { last: Sent; earlier: number };
   scheduled: ScheduledView[];
   resetAt?: number;
@@ -40,6 +42,7 @@ interface Props {
   row?: SessionRow; // gone from the list when its tab closes
   changed: unknown; // a new view came in: look again
   waits: boolean;
+  up: boolean; // the line to the PC is up
   say: (text: string, bad?: boolean) => void;
   onBack: () => void;
   onSeen: () => void;
@@ -48,17 +51,15 @@ interface Props {
   onStatus: (status: number) => boolean; // locked / not paired any more: true = handled
 }
 
-const LOOK_AGAIN_MS = 5_000;
-
-export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onFile, onFiles, onStatus }: Props) {
+export function SessionPage({ id, row, changed, waits, up, say, onBack, onSeen, onFile, onFiles, onStatus }: Props) {
   const [detail, setDetail] = useState<Detail | 'not-allowed' | 'gone' | null>(null);
   const [reply, setReply] = useState<string | null>(null);
   const [replyOpen, setReplyOpen] = useState(false);
   const [text, setText] = useKept(`answer:${id}`);
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false); // ⏰ a time for it
-  const message = useMessageId();
-  const [again, setAgain] = useState(0); // look again: you sent something, or it's still waiting in line
+  const message = useMessageId(`answer:${id}`);
+  const [again, setAgain] = useState(0); // look again: you changed something
   const lastRow = useRef(row);
   if (row) lastRow.current = row;
 
@@ -73,13 +74,9 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onFi
     return () => void (current = false);
   }, [id, changed, again]);
 
-  // Claude reads a message in the middle of its work: nothing else on the page changes then
-  const inLine = !!detail && typeof detail === 'object' && !!detail.sent && !detail.sent.last.read && !detail.closed;
-  useEffect(() => {
-    if (!inLine) return;
-    const timer = setInterval(() => document.visibilityState === 'visible' && setAgain((count) => count + 1), LOOK_AGAIN_MS);
-    return () => clearInterval(timer);
-  }, [inLine]);
+  // what Claude says while it works, and how far your messages got, live
+  const readable = !!detail && typeof detail === 'object' && !detail.closed;
+  const { talk, expectWord } = useTalk(id, up && readable, onStatus, () => setDetail('not-allowed'));
 
   // open: read it, and again when Claude says something new
   const state = row?.word;
@@ -97,7 +94,7 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onFi
     try {
       const r = await post<{ ok?: boolean; message?: string; kept?: boolean }>('/phone/api/answer', { id, text, messageId: message.of(text) });
       if (onStatus(r.status)) return;
-      if (r.body.ok || r.body.kept) (setText(''), message.done(), setTimeout(() => setAgain((count) => count + 1), 500)); // Claude writes it down a moment later
+      if (r.body.ok || r.body.kept) (setText(''), message.done(), setAgain((count) => count + 1), r.body.ok && expectWord());
       say(r.body.message ?? 'That didn’t work.', !r.body.ok);
     } catch {
       say('Can’t reach your PC. Your words are still here.', true);
@@ -113,6 +110,7 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onFi
 
   const later = { id, say, onStatus, onDone: () => setAgain((count) => count + 1) };
   const head = lastRow.current;
+  const sent = (readable && talk?.sent) || (detail && typeof detail === 'object' ? detail.sent : undefined);
   return (
     <>
       <button className="link back" onClick={onBack}>
@@ -148,6 +146,10 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onFi
           {detail.asks.map((ask) =>
             ask.questions ? <QuestionCard key={ask.id} questions={ask.questions} who="Claude" route="/phone/api/permit" target={{ id }} ask={ask} say={say} onStatus={onStatus} /> : <PermissionCard key={ask.id} who="Claude" route="/phone/api/permit" target={{ id }} ask={ask} say={say} onStatus={onStatus} />,
           )}
+          {detail.onPc && <PcQuestionCard questions={detail.onPc} />}
+          {readable && talk?.live ? (
+            <LiveCard talk={talk} waits={detail.waits} onFile={onFile} />
+          ) : (
           <section className="card">
             <h2>{detail.recap ? '🌰 Recap' : 'Claude’s last words'}</h2>
             {detail.recap ? (
@@ -190,6 +192,7 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onFi
                 <p className="muted">Nothing from Claude yet.</p>
               ))}
           </section>
+          )}
 
           <section className="card">
             <h2>📄 Files</h2>
@@ -203,7 +206,7 @@ export function SessionPage({ id, row, changed, waits, say, onBack, onSeen, onFi
             </div>
           </section>
 
-          {detail.sent && <SentCard id={id} last={detail.sent.last} earlier={detail.sent.earlier} closed={detail.closed} say={say} onStatus={onStatus} />}
+          {sent && <SentCard id={id} last={sent.last} earlier={sent.earlier} closed={detail.closed} say={say} onStatus={onStatus} />}
           {detail.scheduled.length > 0 && <LaterCard messages={detail.scheduled} {...later} />}
           <section className="card">
             <h2>💬 Your answer</h2>
